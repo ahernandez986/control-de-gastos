@@ -1,0 +1,11 @@
+title = "Control de Gastos"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "control-de-gastos-token"
+description = "Control de Gastos capture or refresh token"
+# 256 bits take 43 base64url characters or 64 hexadecimal ones.
+regex = '''\bcdg_(?:ing|rt)_[A-Za-z0-9_-]{43,}'''
+keywords = ["cdg_ing_", "cdg_rt_"]

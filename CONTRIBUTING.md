@@ -1,0 +1,38 @@
+# Contributing
+
+The owner acts as Tech Lead: approves plans, reviews and merges. Claude Code agents do part of the work. The specification is [docs/PROYECTO.md](docs/PROYECTO.md) (Spanish).
+
+## Workflow
+
+1. Start from an issue with acceptance criteria.
+2. Create a branch, such as `feat/card-periods` or `docs/1.1-spec-corrections`.
+3. Make small commits that follow [Conventional Commits](https://www.conventionalcommits.org/), in English.
+4. Open one pull request per task and fill in the template.
+5. The `qa` agent reviews every pull request. `security` also reviews those that touch authentication or sensitive data. Both post their findings as comments.
+6. Resolve every conversation. The owner then merges.
+
+## Protection of `main`
+
+| Rule | Setting |
+|---|---|
+| Pull request | Required |
+| Approvals | 0 required |
+| CI checks | Required |
+| Conversations | Must be resolved |
+| Direct pushes, force pushes and deletion | Blocked, with no bypass |
+
+**Why 0 approvals:** one person maintains this project, and GitHub does not let authors approve their own pull requests. Requiring an approval would block every merge. CI, the agent reviews and the owner's decision to merge take its place. If another maintainer joins, require one approval.
+
+Agent reviews are comments, not GitHub approvals. Only CI and unresolved conversations block a merge automatically.
+
+## Secrets and real data
+
+This repository is public. Never commit tokens, bank statements, screenshots or real notifications. Use invented examples.
+
+Install [gitleaks](https://github.com/gitleaks/gitleaks) 8.30.1 and enable the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+The hook scans history before each push, and CI scans it again. If a secret is ever pushed, revoke it first: deleting the commit is not enough.
