@@ -85,6 +85,21 @@ class AgentDefinitions(unittest.TestCase):
             self.assertEqual(guard_args(name, "Bash"), ["issues"])
 
 
+class ProjectPermissions(unittest.TestCase):
+    def test_publishing_asks_and_secrets_are_denied(self):
+        rules = json.loads((HOOKS.parent / "settings.json").read_text(encoding="utf-8"))["permissions"]
+        for action in ("create", "new", "edit", "comment"):
+            self.assertIn(f"Bash(gh issue {action} *)", rules["ask"])
+        for path in (
+            ".env", ".env.*", "//**/.env", "//**/.env.local", "//**/.env.production",
+            "//**/*.pem", "//**/*.key", "//**/*.p8", "//**/*.p12", "/private/**",
+            "~/.ssh/**", "~/.aws/**", "~/.config/gh/**", "~/.docker/config.json",
+        ):
+            self.assertIn(f"Read({path})", rules["deny"])
+        # The exception only works when it comes after the rule it narrows.
+        self.assertGreater(rules["deny"].index("Read(!.env.example)"), rules["deny"].index("Read(.env.*)"))
+
+
 class Guard(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
