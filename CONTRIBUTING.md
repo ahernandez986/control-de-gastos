@@ -11,6 +11,19 @@ The owner acts as Tech Lead: approves plans, reviews and merges. Claude Code age
 5. The `qa` agent reviews every pull request. `security` also reviews those that touch authentication or sensitive data. Both post their findings as comments.
 6. Resolve every conversation. The owner then merges.
 
+## Backend structure
+
+Each module in `backend/` uses these packages. Tests fail if a class breaks the rules.
+
+| Package | Contents | May not use |
+|---|---|---|
+| `<module>` | Public API for other modules | Adapters, web or database |
+| `<module>.domain` | Business rules | Anything except plain Java and domain classes |
+| `<module>.application` | Use cases and ports | Adapters, web or database |
+| `<module>.adapter` | Web and other technology | Database, except in `adapter.persistence` |
+
+A module can only use the public API of another one, without cycles. The rules cannot see which tables an SQL query names, so review that by hand. If a rule gets in the way, propose an ADR instead of disabling it.
+
 ## Protection of `main`
 
 | Rule | Setting |
