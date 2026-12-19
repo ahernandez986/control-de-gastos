@@ -1,0 +1,760 @@
+# Control de Gastos: especificación del proyecto
+
+> Documento de entrada para Claude Code. Fecha: 17 de diciembre de 2026.
+>
+> - **[Decidido]**: aprobado por el dueño del proyecto. No cambiar sin preguntarle.
+> - **[Propuesto]**: detalle técnico agregado al escribir este documento. Se puede mejorar; si cambia, documentarlo en un ADR.
+> - **[Por validar]**: no está comprobado. Probarlo antes de depender de ello.
+
+## 1. Qué es
+
+App personal que registra automáticamente las compras hechas con **tarjeta de crédito** a partir de las notificaciones de Banamex y Banorte, y muestra el gasto por fecha de corte, incluidos los meses sin intereses (MSI).
+
+**Objetivos**
+
+1. Resolver un problema real: saber cuánto llevo gastado en este corte sin anotar nada.
+2. Servir como portafolio público en GitHub para reclutadores.
+3. Operar con costo de $0.
+
+**Nombre:** Control de Gastos. Repositorio: `control-de-gastos`. Es un nombre descriptivo; si algún día se publica en tiendas, revisar si conviene agregarle un distintivo. No usar nombres ni logos de los bancos en la marca de la app.
+
+## 2. Alcance
+
+### MVP [Decidido]
+
+- Inicio de sesión solo con Google y modo demo sin cuenta.
+- Alta de tarjetas de crédito.
+- Captura automática en iPhone mediante Atajos (iOS 27) y captura manual.
+- Solo dos tipos de movimiento: **compra** y **devolución**.
+- Edición de compras, incluido convertirlas a MSI.
+- Gasto por periodo de corte, límite opcional y categorías.
+- Dos agentes de IA: extractor y categorizador, con Gemini gratuito.
+
+### Fase 2 [Decidido]
+
+- Login con GitHub; correo y contraseña, con verificación y recuperación.
+- Face ID (no funciona en Expo Go).
+- **Descartado por costo:** Secure Enclave, App Attest y cifrado por columna, porque requieren compilación nativa o la cuenta de 99 USD.
+- Tema oscuro y categorías personalizadas.
+- Chat sobre los gastos ("¿cuánto gasté en restaurantes?").
+- Transferencias, depósitos y pagos de tarjeta.
+- Módulo nativo en Swift (App Intents) y compilación de iOS con GitHub Actions.
+- Android con `NotificationListenerService` en Kotlin.
+
+### Fuera de alcance
+
+- Conectarse al banco o pedir sus credenciales.
+- Débito, retiros e intereses o comisiones.
+- Sustituir el estado de cuenta. La app debe indicar que el total es una estimación.
+
+## 3. Arquitectura
+
+```mermaid
+flowchart LR
+  N[Notificación del banco] --> A[Atajos en iPhone]
+  A -->|POST con token de captura| API[API Java / Spring Boot]
+  API --> DB[(PostgreSQL)]
+  API --> P[Parser por banco]
+  P -->|no reconoce el texto| E[Agente extractor]
+  P --> C[Agente categorizador]
+  E --> C
+  C --> DB
+  APP[App React Native] <-->|JWT| API
+  APP -->|login en navegador| API
+  API <-->|OIDC| G[Google]
+```
+
+| Parte | Tecnología |
+|---|---|
+| Backend | Java 21, Spring Boot, Spring Security, Spring AI, Flyway |
+| App | React Native, Expo, TypeScript |
+| Base de datos | PostgreSQL en Docker (local) y Neon (nube) |
+| Hosting | Render, plan gratuito |
+| IA | Gemini API, nivel gratuito |
+| CI | GitHub Actions |
+
+Usar las versiones estables más recientes que sean compatibles entre sí y verificarlas en la documentación oficial antes de fijarlas. La versión de Expo SDK debe ser compatible con el Expo Go disponible en la App Store.
+
+### Estructura del repo
+
+```text
+control-de-gastos/
+├── CLAUDE.md
+├── README.md            # inglés
+├── README.es.md
+├── LICENSE              # MIT
+├── SECURITY.md          # políticas y cobertura OWASP
+├── docker-compose.yml   # incluye Grafana y OpenTelemetry
+├── load-tests/          # k6
+├── .env.example
+├── .claude/agents/
+├── .github/workflows/
+├── backend/
+├── mobile/
+└── docs/
+    ├── adr/
+    ├── threat-model.md
+    ├── aviso-de-privacidad.md
+    ├── ai-team.md
+    ├── design/
+    ├── rfc/
+    └── observability/
+    ├── shortcut-setup.md
+    └── PROYECTO.md      # este documento
+```
+
+Backend como monolito modular **[Decidido]**: `auth`, `cards`, `ingestion`, `transactions`, `installments`, `categories`, `ai`, `demo`.
+
+### Prácticas de nivel senior [Decidido]
+
+El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazgo técnico, no solo funcionalidad. Todo es gratuito.
+
+**Arquitectura**
+
+1. **Hexagonal por módulo:** dominio, aplicación, puertos y adaptadores. El dominio no depende de Spring ni de JPA. Pruebas con ArchUnit que fallan si se rompen esas reglas o si un módulo accede a la base o a las clases internas de otro.
+2. **Eventos internos con Outbox:** Spring Modulith con su registro de publicación en PostgreSQL. **[Propuesto]** Eventos iniciales: compra recibida, compra confirmada, compra cancelada y categoría corregida. Sin broker externo.
+3. **Procesamiento asíncrono confiable:** reintentos con espera exponencial y variación aleatoria, cola de errores en una tabla, reproceso manual e idempotencia en todos los consumidores.
+4. **API contract-first:** el archivo OpenAPI es la fuente de verdad. El cliente TypeScript de la app se genera desde él. Errores con RFC 9457 (Problem Details). Pruebas de contrato en CI que fallan si la API no cumple el archivo.
+
+**Rendimiento y calidad**
+
+5. **k6 en CI:** pruebas de carga contra el entorno en Docker. **[Propuesto]** Metas iniciales: ingesta con p95 menor a 200 ms y consulta del periodo con p95 menor a 300 ms. Si no se cumplen, el build falla. Publicar resultados en el README.
+6. **Caché con Caffeine** para categorías y reglas de comercio, con invalidación al editar y métricas de aciertos.
+7. **Índices justificados:** cada índice relevante se documenta en un ADR con su `EXPLAIN ANALYZE` antes y después.
+8. **Calidad medible:** SonarCloud y JaCoCo con umbral de cobertura. **[Propuesto]** 80% en dominio y aplicación. Pruebas de mutación con PIT en el dominio, con umbral propio.
+
+**Operación**
+
+9. **Observabilidad con OpenTelemetry:** trazas, métricas y logs JSON con ID de correlación de la app al backend. Grafana local con Docker y un dashboard versionado en el repo. Sin datos sensibles en trazas ni logs.
+
+**Liderazgo técnico**
+
+10. **El repo como si dirigiera un equipo:** issues y tablero de GitHub Projects por fase, plantillas de issue, PR y RFC, CODEOWNERS, ramas protegidas, commits convencionales, releases semánticos y CHANGELOG automático.
+11. **Agentes de Claude Code como equipo:** documentar en `docs/ai-team.md` cómo el dueño los coordinó como Tech Lead: roles, criterios de aceptación, revisiones, decisiones rechazadas y métricas (tareas, retrabajo y defectos encontrados en revisión).
+
+**Fuera por decisión, con ADR:** microservicios, Kubernetes, Redis y NATS. El ADR explica por qué un monolito modular es suficiente para este caso y cuándo convendría separar servicios.
+
+## 4. Login y sesión
+
+### Decidido
+
+- Solo Google en el MVP, manejado por el backend con Spring Security (OIDC).
+- El usuario se identifica por el `sub` de Google, nunca por el correo.
+- Tabla `user_identities` desde el inicio para sumar métodos después.
+- No unir cuentas automáticamente porque coincida el correo.
+- JWT de acceso de 15 minutos.
+- Token de renovación de 30 días: rota en cada uso, es revocable y se guarda en la base solo como hash.
+- En el teléfono, tokens en SecureStore. Nunca en AsyncStorage.
+- Límite de intentos y aislamiento de datos por usuario.
+
+### Flujo
+
+1. La app genera `state` y un par PKCE, y abre el navegador en el backend.
+2. El backend completa el login con Google.
+3. El backend redirige a la app con un código de un solo uso, de 60 segundos, guardado como hash.
+4. La app envía el código y el verificador PKCE, y recibe sus tokens.
+
+### Cuidados [Propuesto]
+
+- Nunca poner JWT ni token de renovación en la URL de regreso.
+- Lista cerrada de direcciones de regreso. `exp://` solo en desarrollo o staging; en producción, solo el esquema propio de la app.
+- Si se reutiliza un token de renovación ya rotado, revocar toda esa sesión.
+- Google no acepta una IP de red local como dirección de retorno. Para probar en el iPhone, usar el backend desplegado o un túnel HTTPS.
+
+### Seguridad avanzada [Decidido]
+
+Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
+
+**JWT con llaves asimétricas**
+- Firmar con ES256. Exponer la llave pública en `/.well-known/jwks.json` con `kid`.
+- Rotar llaves sin cerrar sesiones: la anterior sigue válida hasta que venzan sus tokens.
+- Validar `iss`, `aud`, `exp` y `nbf`, con tolerancia de reloj pequeña.
+
+**Sesiones y actividad, en una pantalla "Seguridad"**
+- Lista de sesiones activas: dispositivo, fecha de inicio y último uso. Cerrar una o todas.
+- Eventos: inicio de sesión, cierre, sesión revocada, reúso de token detectado, correo no autorizado, token de Atajos creado o revocado y reautenticación.
+- **[Propuesto]** Sin datos sensibles en los eventos. Conservarlos 90 días.
+
+**Reautenticación**
+- Borrar la cuenta o crear un token de Atajos exige un login con Google reciente.
+- **[Propuesto]** Pedir a Google un inicio de sesión nuevo (`prompt=login` y `max_age`), validar `auth_time` y aceptar si fue hace menos de 5 minutos.
+
+**Tokens con prefijo**
+- **[Propuesto]** Formatos `cdg_ing_…` para Atajos y `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
+- Registrar el patrón en el escaneo de secretos de GitHub y en gitleaks.
+
+**Tokens atados al dispositivo (DPoP, RFC 9449)**
+- La app genera una llave P-256, la guarda en SecureStore y firma una prueba DPoP en cada petición. El token de acceso queda ligado a esa llave (`cnf.jkt`).
+- El backend valida firma, método, URL, `iat`, el `jti` contra reúso y, cuando aplique, el `nonce`.
+- Usar una librería criptográfica auditada en JavaScript que funcione en Expo Go. Nunca implementar criptografía propia.
+- El token de Atajos no usa DPoP; se protege con su alcance limitado y su revocación.
+- Se implementa en la **Fase 8**, para no retrasar el resto. La app debe funcionar sin DPoP hasta entonces.
+
+### Quién puede entrar [Decidido]
+
+Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
+
+- **[Propuesto]** Lista en una variable de entorno, nunca en el repo.
+- **[Propuesto]** Revisarla en cada inicio de sesión y renovación, usando el correo verificado por Google. Después de autorizar, la identidad sigue siendo el `sub`.
+- A quien no esté autorizado: mensaje claro, acceso al demo y no guardar sus datos.
+
+### Modo demo [Decidido]
+
+Botón "Probar demo" sin cuenta de Google. **[Propuesto]** Crea un usuario temporal con datos inventados, aislado de los demás, que se borra a las 24 horas.
+
+## 5. Captura de compras
+
+### Cómo llega el dato
+
+iOS no permite que una app lea directamente las notificaciones de otra. En iOS 27, Atajos puede ejecutarse al llegar una notificación de una app elegida y usar su título, subtítulo y mensaje.
+
+1. El usuario crea la automatización y elige la app de su banco.
+2. Atajos usa "Obtener contenido de URL" para enviar un `POST` al backend.
+3. El backend guarda el evento, responde y después lo procesa.
+
+```http
+POST /api/v1/ingestions
+Authorization: Bearer <token de captura>
+Content-Type: application/json
+
+{
+  "source": "BANAMEX_APP",
+  "title": "...",
+  "subtitle": "...",
+  "body": "...",
+  "receivedAt": "2026-12-17T12:54:00-06:00"
+}
+```
+
+### Formato observado de Banamex
+
+Basado en una captura real del dueño. **Todos los ejemplos son inventados y conservan solo el formato.** Los espacios pueden variar al recibir el texto desde Atajos; confirmarlo en la Fase 0.
+
+```text
+Retiro/Compra TIENDA AZUL            CIU - CLASICA BANAMEX ADICIONAL 111 monto $ 150.00 el 05/01/27 01:10:20 PM. Auto. 012345
+Retiro/Compra GASOLINERA SOL 1       CUA CLASICA BANAMEX222 monto $1,400.00 el 05/01/27 03:15:30 PM. Auto. 654321
+Retiro/Compra PAGOS *TIENDAROJATep - CLASICA BANAMEX ADICIONAL 111 monto $ 275.50 el 05/01/27 05:20:10 PM. Auto. 112233
+CANCELADA compra por $ 150.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL el 05/01/2027 02:00:00 PM
+Retiro/Compra Cheques M.N. 333 monto $500.00 el 05/01/27 12:00:00 PM. Auto. 12345
+Deposito Cheques M.N. 333 monto $2,000.00 el 05/01/27 11:00:00 AM No. Autorizacion 223344. En operaciones con cheque valida tu saldo antes de realizar cualquier operacion.
+```
+
+| Ejemplo, en orden | Resultado |
+|---|---|
+| Compra, tarjeta adicional | Compra de $150.00, tarjeta 111 |
+| Compra, terminación pegada | Compra de $1,400.00, tarjeta 222 |
+| Comercio con asterisco | Compra de $275.50, tarjeta 111 |
+| Cancelación | Cancela la primera compra |
+| Cargo a cuenta de cheques | Ignorar |
+| Depósito | Ignorar |
+
+**Reglas**
+
+- El título siempre dice "Notificacion"; no sirve para clasificar. Usar el mensaje.
+- "Retiro/Compra" no distingue un retiro de una compra. Aceptar solo si corresponde a una tarjeta de crédito registrada. Si el comercio parece cajero, `POR_REVISAR`.
+- "Cheques M.N." es cuenta de cheques: ignorar. "Deposito": ignorar.
+- La terminación tiene 3 dígitos y puede venir pegada al producto.
+- El comercio trae relleno de espacios y un sufijo de ciudad (`CIU`, `CUA`, `Tep`, `UAU`), a veces pegado al nombre. Guardar el original y mostrar uno limpio. Quitar el sufijo solo si está separado por espacios o se distingue por minúsculas; si está pegado en mayúsculas, dejarlo, para no cortar nombres reales.
+- Un mismo comercio puede llegar distinto desde cada banco, con sufijo o número de sucursal. Las reglas de categoría usan el nombre normalizado y el usuario puede corregirlo.
+- El `$` puede llevar espacio o no, y los miles llevan coma.
+- El año puede tener 2 o 4 dígitos. Usar la hora de la operación, no la de llegada.
+- La autorización varía en longitud y puede empezar con cero: guardarla como texto.
+
+**Cancelaciones**
+
+- "CANCELADA" no trae autorización y puede omitir la palabra "ADICIONAL".
+- Buscar una compra previa con la misma terminación, monto y comercio normalizado. **[Propuesto]** Ventana de 30 días.
+- Una coincidencia: marcar la compra como `CANCELADO` y excluirla del total, conservando el historial.
+- Ninguna o varias: `POR_REVISAR`.
+
+**Expresiones de partida**, probadas con los seis ejemplos. Solo cubren el producto "CLASICA BANAMEX"; generalizar al conocer otros.
+
+```regex
+^Retiro/Compra\s+(?P<merchant>.+?)(?:\s+-)?\s+(?P<product>CLASICA BANAMEX(?:\s+ADICIONAL)?)\s*(?P<last3>\d{3})\s+monto\s+\$\s*(?P<amount>[\d,]+\.\d{2})\s+el\s+(?P<date>\d{2}/\d{2}/\d{2})\s+(?P<time>\d{2}:\d{2}:\d{2}\s+[AP]M)\.\s+Auto\.\s+(?P<auth>\d+)$
+```
+
+```regex
+^CANCELADA compra por\s+\$\s*(?P<amount>[\d,]+\.\d{2})\s+con su tarjeta\s+(?P<product>CLASICA BANAMEX(?:\s+ADICIONAL)?)\s*(?P<last3>\d{3})\s+en\s+(?P<merchant>.+?)\s+el\s+(?P<date>\d{2}/\d{2}/\d{4})\s+(?P<time>\d{2}:\d{2}:\d{2}\s+[AP]M)$
+```
+
+### Formato observado de Banorte
+
+Las capturas del dueño confirman que la notificación push muestra el mismo texto que el detalle dentro de la app. Su título es "Notificacion de Operacion". Ejemplos inventados:
+
+```text
+Hola NOMBRE INVENTADO
+
+Realizaste una COMPRA con tu tarjeta
+************4444 en FARMACIA LUNA de
+$1,120.50M.N. el 05/Ene/2027 a las 13:10:20
+```
+
+```text
+Realizaste una COMPRA con tu tarjeta ************4444 en CASA DE TE de $85.00M.N. el 06/Ene/2027 a las 09:05:00
+```
+
+**Reglas**
+
+- La terminación tiene 4 dígitos, precedida por asteriscos.
+- El texto no dice si la tarjeta es de crédito o débito. Aceptar solo si es una tarjeta de crédito registrada.
+- `M.N.` son pesos (MXN) y puede venir pegado al monto. Otra moneda: `POR_REVISAR`.
+- El mes es una abreviatura en español (`Ene`, `Dic`) y la hora usa 24 horas. Interpretar con un mapa propio de meses.
+- No trae autorización: usar la regla de duplicados sin autorización, con terminación, comercio, monto, fecha y hora con segundos.
+- Incluye el nombre completo del usuario. Quitar el saludo **antes de guardar**; nunca enviarlo a la IA ni a logs.
+- iOS recorta visualmente los textos largos con "…" y a veces oculta la hora. **[Por validar]** si Atajos recibe el texto completo. Si la hora no llega, usar `receivedAt` y marcarla como aproximada.
+- El comercio puede contener " de "; cubrirlo con pruebas.
+- Cancelaciones, devoluciones y rechazos: formato desconocido. Mientras tanto, `POR_REVISAR`.
+
+Expresión de partida, probada con los dos ejemplos y con textos recortados:
+
+```regex
+Realizaste una (?P<type>COMPRA) con tu tarjeta\s+\*+(?P<last4>\d{4})\s+en\s+(?P<merchant>.+?)\s+de\s+\$\s*(?P<amount>[\d,]+\.\d{2})\s*(?P<currency>M\.N\.)\s+el\s+(?P<date>\d{2}/[A-Za-z]{3}/\d{4})(?:\s+a las\s+(?P<time>\d{2}:\d{2}:\d{2}))?
+```
+
+### Apple Pay
+
+Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app del banco, con el formato normal, y otra de Wallet, con menos datos. Confirmado por el dueño con una compra.
+
+- **[Decidido]** El MVP usa solo la app del banco. No crear automatización para Wallet, porque duplicaría las compras.
+- La guía de Atajos debe decirlo: elegir la app del banco, no Wallet.
+- **[Por validar]** que Banorte se comporte igual.
+- Si algún banco no notificara sus compras con Apple Pay, evaluar Wallet como fuente en una versión posterior, con conciliación entre fuentes.
+
+### Token de captura [Decidido]
+
+- Distinto al de sesión y revocable desde Ajustes.
+- Solo permite **registrar** notificaciones; no puede leer ni editar nada.
+- **[Propuesto]** Se muestra una sola vez y se guarda como hash.
+- La guía debe advertir que no se comparta el atajo, porque contiene el token.
+
+### Reglas [Decidido]
+
+- El teléfono manda el texto tal cual; el backend lo interpreta.
+- **[Propuesto]** `source` indica el origen: `BANAMEX_APP` o `BANORTE_APP`. Cada uno tiene su parser.
+- Excepción al guardado: quitar el nombre del usuario antes de escribir en la base.
+- Guardar primero, procesar después. Si falla el parser, queda `POR_REVISAR`.
+- Un parser independiente por banco, con sus propias pruebas.
+- Ignorar compras rechazadas y cualquier movimiento que no sea compra o devolución.
+- Tarjeta no registrada: `POR_REVISAR`, para no mezclar débito.
+- Moneda extranjera sin monto en pesos: `POR_REVISAR`.
+- El texto original se borra a los 30 días. De la tarjeta, solo la terminación (3 dígitos en Banamex, 4 en Banorte).
+- Captura manual siempre disponible.
+
+### Duplicados
+
+- Reenvío de la misma notificación: se registra una vez.
+- Si hay duda, por ejemplo dos cafés iguales seguidos: se guarda como posible duplicado y la app pregunta. Nunca borrar en silencio.
+- **[Propuesto]** Si la notificación trae número de autorización, es duplicado cuando coinciden banco, tarjeta, autorización, monto y fecha de operación.
+- **[Propuesto]** Sin autorización: mismo texto y misma hora de operación es duplicado. Mismo comercio y monto con otra hora, dentro de 10 minutos, es posible duplicado. Guardar un HMAC del texto para comparar después de borrarlo.
+
+### Devoluciones [Decidido]
+
+- Restan del gasto y se ligan a la compra original si se encuentra.
+- Se pueden capturar a mano.
+
+## 6. Tarjetas y periodos
+
+### Decidido
+
+- Alta con banco, alias, terminación (3 dígitos en Banamex, 4 en Banorte), día de corte y días para pagar.
+- Nunca pedir ni guardar número completo, CVV o vigencia.
+- Límite de gasto opcional por cuenta, con aviso dentro de la app al 80%.
+- Pantalla principal: gasto del periodo por cuenta, días para el corte y últimas compras.
+
+### Cuenta con varias tarjetas [Decidido]
+
+Una cuenta de crédito puede tener varias tarjetas con terminación distinta. En el caso del dueño, una física y una virtual comparten fecha de corte. Banamex muestra la virtual como "ADICIONAL".
+
+- Corte, días para pagar y límite pertenecen a la cuenta.
+- La pantalla principal muestra el total de la cuenta y el desglose por tarjeta.
+- Tipos: física, virtual y adicional. Lo elige el usuario; no deducirlo de la palabra "ADICIONAL".
+- **[Propuesto]** Si cambia la terminación de una tarjeta, se desactiva la anterior y se agrega la nueva en la misma cuenta, sin perder historial.
+
+### Desde cuándo cuenta [Decidido]
+
+- La app registra compras desde su instalación. No importa movimientos anteriores ni pide saldo inicial.
+- El primer periodo se muestra como "corte parcial", con la fecha de inicio, para no confundirlo con el total del banco.
+
+### Compras por revisar [Decidido]
+
+No se suman al gasto. La pantalla principal muestra aparte cuántas hay y su monto conocido, por ejemplo: "2 compras por revisar: $450".
+
+### Fecha de corte variable [Decidido]
+
+Banamex corta un día fijo. Banorte tiene un día nominal y lo recorre: **confirmado por el dueño** (los datos no se guardan en el repo).
+
+- **Regla de Banorte:** si el día de corte cae en día inhábil bancario (sábado, domingo o festivo), el corte se recorre al **siguiente día hábil**. Para un día de corte N: si N cae en sábado, corta el lunes N+2; si cae en domingo y el lunes es festivo, corta el martes N+2. En día hábil corta ese mismo día. Usar días inventados en ejemplos y datos de prueba.
+- **Fecha límite de pago:** corte real + 20 días naturales; si cae en inhábil, se recorre al siguiente día hábil (por ejemplo, de domingo a lunes).
+- El periodo va del día siguiente al corte anterior real hasta el corte real, inclusive; su duración varía.
+- Cada cuenta tiene tipo de corte: `FIJO` o `SIGUIENTE_DIA_HABIL`, con días de pago configurables (20 por omisión).
+- Calendario de días inhábiles bancarios de México (sábados, domingos y los que publica la CNBV), versionado como datos y actualizable cada año.
+- El corte calculado se muestra como **estimado** hasta que el usuario confirme el real con su estado de cuenta; al confirmarlo, la app reasigna compras y avisa qué cambió.
+- Pruebas obligatorias: corte en sábado, en domingo, en domingo seguido de festivo, en 1 de enero, y pago que cae en domingo.
+
+### Fecha de operación vs. fecha de cargo [Decidido]
+
+Los estados de cuenta asignan cada compra al periodo por su **fecha de cargo**, que puede ser 1 a 3 días después de la operación. La notificación solo trae la fecha de operación.
+
+- Asignar por fecha de operación, pero marcar como **"cerca del corte"** las compras de los últimos 3 días hábiles del periodo.
+- La pantalla de inicio indica que esas compras podrían pasar al siguiente corte.
+- Al confirmar el corte real, el usuario puede mover cualquiera de ellas de periodo.
+
+### Terminación en notificaciones de Banorte [Decidido]
+
+En Banorte, la terminación que aparece en la notificación corresponde a la **cuenta**, no al plástico: el número de tarjeta cambia con una reposición o una adicional, pero la notificación sigue mostrando la misma terminación.
+
+- Para Banorte, la cuenta guarda la terminación de notificación y el parser la usa para identificar la cuenta.
+- Las tarjetas (titular, adicional, reposición) se registran solo como información; las compras de Banorte se asignan a la cuenta y opcionalmente a una tarjeta.
+- **[Por validar]** Qué terminación muestra la notificación de una compra con tarjeta adicional.
+
+### Reglas de cálculo [Propuesto]
+
+- Zona horaria: `America/Mexico_City`.
+- El periodo inicia el día siguiente al corte anterior (real si está confirmado, si no el estimado) y termina el día de corte, inclusive.
+- Si el mes no tiene ese día, usar el último del mes.
+- La fecha límite de pago es el corte más los días configurados.
+- Dinero con `NUMERIC(12,2)` y `BigDecimal`. Nunca `float` ni `double`.
+
+### Categorías [Decidido]
+
+Lista fija en el MVP: Supermercado, Restaurantes, Transporte y gasolina, Salud, Hogar y servicios, Compras en línea, Ropa, Entretenimiento, Suscripciones, Educación, Viajes y Otros.
+
+## 7. Meses sin intereses (MSI)
+
+### Decidido
+
+- Toda compra entra como pago único.
+- El usuario la edita y activa "Fue a meses": 3, 6, 9, 12, 18, 24 u otro plazo.
+- Vista previa antes de guardar: "$12,000 a 12 meses = $1,000 por corte".
+- La primera mensualidad cae en el corte de la compra y se puede cambiar (confirmado en estados de cuenta de Banorte).
+- La última mensualidad ajusta los centavos.
+- Se puede cambiar el plazo o volver a pago único; la app recalcula todo.
+- Devolución total: cancela mensualidades pendientes y acredita las que ya pasaron.
+- Devolución parcial: `POR_REVISAR`.
+- La pantalla principal muestra lo que toca en este corte y lo que falta por pagar en MSI.
+
+### Edición
+
+Se pueden cambiar comercio, categoría, fecha y monto. El valor original y cada cambio quedan en un historial.
+
+### Casos de prueba obligatorios
+
+| Caso | Resultado esperado |
+|---|---|
+| $12,000 a 12 meses | 12 mensualidades de $1,000.00 |
+| $1,000 a 3 meses | $333.33, $333.33 y $333.34 |
+| Cambiar de 12 a 6 meses | Se recalcula sin duplicar mensualidades |
+| Volver a pago único | Todo el monto en el corte de la compra |
+| Corte el día 31, en febrero | Último día de febrero |
+| Devolución total tras 3 de 12 mensualidades | Cancela 9 y acredita 3 |
+| $1,000.00 a 6 meses | 5 de $166.67 y la última de $166.65 |
+
+En todos los casos, la suma de mensualidades debe ser igual al monto de la compra.
+
+## 8. Agentes dentro de la app
+
+Principio: **primero reglas, IA solo cuando hace falta**.
+
+| Agente | Cuándo actúa | Qué devuelve |
+|---|---|---|
+| Extractor | El parser no reconoce la notificación | Tipo, monto, moneda, comercio, fecha, terminación de tarjeta y confianza |
+| Categorizador | El comercio es nuevo | Una categoría de la lista permitida y confianza |
+
+Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
+
+### Harness
+
+- Salida estructurada validada contra un esquema.
+- Tiempo máximo, límite de reintentos y límite diario por usuario.
+- El monto extraído debe aparecer en el texto original; si no, `POR_REVISAR`.
+- Confianza baja: `POR_REVISAR`. Umbral inicial de 0.80 **[Propuesto]**, por ajustar con evaluaciones.
+- Registro por ejecución: agente, modelo, versión del prompt, duración, tokens y resultado. **Nunca** el texto de la notificación.
+- El texto de la notificación se trata como dato, nunca como instrucción. Los agentes no tienen herramientas para modificar datos.
+- Evaluación con casos inventados y resultados publicados en el README.
+- Proveedor y modelo detrás de una interfaz y configurables.
+
+### Gemini gratuito [Decidido]
+
+- Google puede usar el contenido del nivel gratuito para mejorar sus productos.
+- Antes de enviar, ocultar nombres, números de tarjeta, referencias y saldos. El categorizador recibe solo el comercio.
+- El usuario activa la IA después de un aviso claro y puede apagarla.
+- Sin IA o sin cuota, la compra se guarda, queda `POR_REVISAR` y se reintenta después.
+- Verificar los límites y modelos vigentes antes de implementar.
+
+### Aviso de privacidad [Decidido]
+
+La app guarda datos financieros de personas autorizadas, así que incluye un aviso de privacidad breve, en español y en lenguaje claro.
+
+- Visible en la pantalla de bienvenida y en Ajustes. Quien entra con Google debe aceptarlo una vez; registrar versión y fecha de aceptación.
+- **Contenido mínimo [Propuesto]:** responsable y contacto; qué datos se recaban (perfil de Google, notificaciones bancarias, compras y tarjetas por terminación); para qué se usan; qué no se recaba (número completo, CVV, claves del banco); servicios que procesan datos (Google, Gemini si está activo, Neon y Render); el aviso de que Gemini gratuito puede usar el contenido enviado, ya oculto; conservación (texto original 30 días); cómo ejercer derechos de acceso, rectificación, cancelación y oposición, y cómo borrar la cuenta.
+- Borrar la cuenta elimina sus datos de forma definitiva. **[Propuesto]** Plazo máximo de 30 días para respaldos del proveedor.
+- El demo no requiere aceptación porque usa datos inventados.
+- Guardarlo como `docs/aviso-de-privacidad.md` y servirlo también desde el backend.
+- **[Por validar]** Revisarlo contra la ley mexicana vigente de protección de datos personales antes de invitar a otras personas. No es asesoría legal.
+
+## 9. Modelo de datos inicial [Propuesto]
+
+| Tabla | Contenido |
+|---|---|
+| `users` | Perfil, versión y fecha de aceptación del aviso, preferencia de IA, si es demo y cuándo vence |
+| `user_identities` | Proveedor y `sub`; combinación única |
+| `refresh_tokens` | Hash, sesión, vencimiento y revocación |
+| `login_codes` | Hash, reto PKCE, vencimiento y uso |
+| `ingestion_tokens` | Hash, nombre, último uso y revocación |
+| `credit_accounts` | Banco, alias, terminación de notificación (Banorte), día de corte, tipo de corte, días para pagar y límite |
+| `statement_cutoffs` | Corte real confirmado por periodo |
+| `bank_holidays` | Días inhábiles bancarios por año |
+| `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
+| `ingestion_events` | Origen, texto temporal, movimiento asociado, HMAC, estado y fecha de borrado |
+| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado y compra original |
+| `transaction_changes` | Historial de ediciones |
+| `installment_plans` | Plazo y primer corte |
+| `installments` | Número, monto, corte y estado |
+| `categories` | Categorías disponibles |
+| `merchant_rules` | Categoría elegida por el usuario para cada comercio |
+| `ai_runs` | Métricas de ejecución, sin datos personales |
+
+Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `POSIBLE_DUPLICADO`, `DESCARTADO`.
+
+Toda consulta de datos personales debe filtrar por el usuario autenticado.
+
+## 10. API inicial [Propuesto]
+
+| Método | Ruta | Uso |
+|---|---|---|
+| GET | `/api/v1/auth/google/start` | Iniciar login |
+| POST | `/api/v1/auth/exchange` | Cambiar código por tokens |
+| POST | `/api/v1/auth/refresh` | Renovar sesión |
+| POST | `/api/v1/auth/logout` | Cerrar sesión |
+| POST | `/api/v1/auth/demo` | Entrar al demo |
+| GET, PATCH, DELETE | `/api/v1/me` | Ver, configurar y borrar cuenta |
+| GET, POST, DELETE | `/api/v1/ingestion-tokens` | Tokens de Atajos |
+| POST | `/api/v1/ingestions` | Recibir notificación |
+| CRUD | `/api/v1/credit-accounts` | Cuentas de crédito |
+| CRUD | `/api/v1/cards` | Tarjetas de cada cuenta |
+| GET | `/api/v1/credit-accounts/{id}/periods/current` | Periodo actual |
+| CRUD | `/api/v1/transactions` | Movimientos y captura manual |
+| PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
+| POST | `/api/v1/transactions/{id}/review` | Resolver pendientes |
+| GET | `/api/v1/categories` | Categorías |
+
+Documentar con OpenAPI y usar un formato de error uniforme.
+
+## 11. Pantallas
+
+1. **Bienvenida:** entrar con Google o probar demo.
+2. **Inicio:** gasto del corte, días restantes, MSI pendientes y últimas compras.
+3. **Movimientos:** lista con filtros por tarjeta, periodo y categoría.
+4. **Detalle y edición:** datos, "Fue a meses" con vista previa e historial.
+5. **Por revisar:** compras incompletas y posibles duplicados.
+6. **Tarjetas:** alta y edición.
+7. **Conectar Atajos:** guía paso a paso, token y prueba de conexión.
+8. **Ajustes:** IA, tokens, cerrar sesión y borrar cuenta.
+
+Interfaz en español, con estados de carga, vacío y error, y soporte de accesibilidad.
+
+### Diseño [Decidido]
+
+Claro y fácil de leer, con los indicadores y las alertas principales a la vista. Tema claro en el MVP; el oscuro pasa a la versión posterior.
+
+**[Propuesto]** Color principal verde azulado. Reservar rojo y ámbar para alertas, siempre acompañados de texto o icono.
+
+**Indicadores de la pantalla principal, en orden [Propuesto]**
+
+1. Gasto del corte actual, en grande, y porcentaje del límite.
+2. Días para el corte y fecha límite de pago.
+3. Mensualidades MSI de este corte y total pendiente.
+4. Compras por revisar.
+5. Gasto por tarjeta y principales categorías.
+6. Últimas compras.
+
+**Alertas dentro de la app [Propuesto]**
+
+| Alerta | Cuándo |
+|---|---|
+| Cerca del límite | Al llegar al 80% |
+| Límite superado | Al pasar del 100% |
+| Corte próximo | 3 días antes |
+| Pago próximo | 3 días antes de la fecha límite |
+| Por revisar | Mientras haya compras pendientes |
+
+La app no sabe si ya se pagó la tarjeta; la alerta de pago es un recordatorio que el usuario puede descartar.
+
+## 12. Agentes de desarrollo en Claude Code [Decidido]
+
+Crear en `.claude/agents/`:
+
+| Agente | Responsabilidad | Permisos |
+|---|---|---|
+| `cto` | Decide el *cómo*: arquitectura, plan técnico, ADR y tickets | Lectura, documentación e issues |
+| `product` | Decide el *qué* y el *para qué*: historias de usuario, criterios de aceptación y prioridad | Lectura, documentación e issues |
+| `designer` | Convierte los mockups en tema y componentes, revisa que cada pantalla se apegue y cuida la accesibilidad | Edita `mobile/src/theme/` y `docs/design/`; revisa el resto |
+| `backend` | API, base de datos y parsers | Edita `backend/` |
+| `mobile` | Pantallas y conexión con la API | Edita `mobile/` |
+| `qa` | Pruebas y casos límite | Edita pruebas |
+| `security` | Revisa login, tokens y datos sensibles | Solo lectura |
+
+**El dueño es el Tech Lead.** No existe un agente con ese rol: el dueño aprueba planes, fusiona PR y resuelve conflictos entre agentes. Es la historia que cuenta `docs/ai-team.md`.
+
+**Límites entre roles:** si `product` y `cto` no coinciden, `product` decide el alcance y `cto` la solución técnica; si el conflicto sigue, decide el dueño. `designer` no cambia lógica ni flujos; propone y `product` aprueba.
+
+**Contexto:** los prompts de los agentes son cortos. Ninguno copia este documento: todos leen `docs/PROYECTO.md`, los ADR y `docs/design/` cuando lo necesitan. Así no se desactualizan ni gastan uso de más.
+
+**Diseño:** los mockups y la guía visual se hacen en Claude (fuera de Claude Code) y se guardan en `docs/design/`. `designer` trabaja a partir de ellos.
+
+**Coordinación:** el CTO define el plan y los criterios de aceptación. Si un subagente no puede delegar en otros, la sesión principal reparte el trabajo siguiendo ese plan. Verificar el comportamiento y el formato vigentes en la documentación de Claude Code.
+
+**Consumo:** el plan es Claude Pro y comparte límites con el chat. Son siete agentes, pero se invocan solo cuando su rol aporta: `product` al iniciar cada fase, `designer` en tareas de interfaz y `security` en PR de autenticación o datos sensibles. Trabajar en secuencia salvo que el paralelo aporte algo claro.
+
+**Tickets:** al aprobarse el plan, `cto` y `product` crean los issues con `gh`, agrupados por fase, con criterios de aceptación. El dueño los revisa antes de empezar.
+
+### Reglas para `CLAUDE.md`
+
+- Trabajar por fases y **esperar aprobación del dueño antes de pasar a la siguiente**.
+- Ninguna tarea termina sin pruebas que pasen.
+- Nunca subir claves, tokens ni notificaciones reales. Usar ejemplos inventados.
+- No registrar en logs textos de notificaciones, tokens ni correos.
+- Cambios de base de datos solo con Flyway.
+- Código, commits y README principal en inglés; app en español.
+- Commits pequeños con formato de commits convencionales; un PR por tarea, con plantilla.
+- Respetar la arquitectura hexagonal y los límites de módulo; si una regla de ArchUnit estorba, proponer un ADR, no desactivarla.
+- Registrar en `docs/ai-team.md` las decisiones y revisiones importantes de cada fase.
+- Si algo contradice este documento, preguntar.
+
+### Razones de las decisiones clave
+
+Para que los agentes no reabran decisiones ya tomadas:
+
+| Decisión | Razón |
+|---|---|
+| Solo Google en el MVP | Menos código y ninguna contraseña que proteger o recuperar |
+| Atajos envía al backend | Expo Go no admite código nativo; no se paga la cuenta de Apple |
+| Solo crédito, compras y devoluciones | Evita contar doble con pagos de tarjeta y transferencias |
+| Solo la app del banco, no Wallet | Banamex notifica también las compras con Apple Pay |
+| Reglas primero, IA después | Costo, velocidad y privacidad |
+| Gemini gratuito con datos ocultos | Costo cero; el nivel gratuito puede usar lo enviado |
+| Monolito modular | Una persona, costo cero; microservicios no aportan aquí |
+| Todo gratis; sin Apple Developer | Decisión de costo del dueño |
+| Repo público e incremental | Mostrar avance real a reclutadores |
+
+## 13. Fases
+
+### Fase 0: validar lo riesgoso
+
+- [ ] El dueño crea una automatización que guarde el texto de la notificación en Notas, **sin enviarlo a ningún servidor**.
+- [x] Conocer el formato visible de Banamex: compra, cancelación, cheques y depósito.
+- [ ] Confirmar que Atajos entrega el texto completo de Banamex, también con el teléfono bloqueado.
+- [x] Conocer el formato del detalle de compra de Banorte dentro de su app.
+- [x] Conocer el texto de la notificación push de Banorte.
+- [ ] Confirmar que Atajos entrega completo el texto de Banorte, aunque en pantalla se vea recortado.
+- [x] Apple Pay en Banamex: avisan el banco y Wallet. Se usa solo la del banco.
+- [ ] Confirmar lo mismo con Banorte.
+- [x] Regla de corte de Banorte confirmada con estados de cuenta.
+- [ ] Obtener en ambos bancos una compra rechazada y una en moneda extranjera; en Banorte, también una cancelación.
+- [ ] Crear ejemplos inventados que conserven el formato real.
+
+**Listo cuando:** se sabe si cada banco funciona con Atajos. Si uno falla, usar captura manual para ese banco y reconsiderar con el dueño.
+
+### Fase 1: base del repo
+
+- [ ] Hexagonal con pruebas de ArchUnit, Spring Modulith con Outbox y OpenAPI como fuente con cliente generado.
+- [ ] Gobierno del repo: tablero, plantillas, CODEOWNERS, ramas protegidas, commits convencionales y releases semánticos.
+- [ ] SonarCloud y JaCoCo con umbrales.
+- [ ] ADR iniciales: monolito modular, hexagonal y lo que se dejó fuera.
+- [ ] Modelo de amenazas inicial (STRIDE) y `SECURITY.md`. Actualizarlos al cerrar cada fase.
+- [ ] Seguridad en CI: CodeQL, Dependabot, gitleaks y escaneo de secretos de GitHub.
+- [ ] Estructura, licencia MIT, `CLAUDE.md`, agentes, Docker, CI, migración inicial y endpoint de salud.
+
+**Listo cuando:** un clon nuevo arranca siguiendo el README y CI pasa.
+
+### Fase 2: login
+
+- [ ] Google, sesión, demo y pantallas de bienvenida y ajustes.
+- [ ] Aviso de privacidad y su aceptación.
+- [ ] ES256 con JWKS, pantalla de Seguridad, eventos, reautenticación y tokens con prefijo.
+
+**Listo cuando:** funciona en el iPhone con Expo Go y pasan las pruebas de rotación, revocación, correos no autorizados y aislamiento entre usuarios.
+
+### Fase 3: tarjetas y movimientos manuales
+
+- [ ] Tarjetas, periodos, compras, devoluciones, edición e historial.
+
+### Fase 4: MSI
+
+- [ ] Planes, vista previa, recálculo y devoluciones, con todos los casos de la sección 7.
+- [ ] Pruebas de mutación con PIT en el cálculo de periodos y MSI.
+
+### Fase 5: captura automática
+
+- [ ] Token de captura, ingesta, parser de Banamex, duplicados, "Por revisar" y guía de Atajos.
+- [ ] Parser de Banorte cuando el primero funcione de principio a fin.
+- [ ] Procesamiento asíncrono con reintentos, cola de errores y reproceso.
+- [ ] Caché de reglas de comercio y primeros índices documentados.
+
+### Fase 6: agentes de IA
+
+- [ ] Ocultamiento de datos, extractor, categorizador, harness y evaluación.
+
+### Fase 7: portafolio
+
+- [ ] Despliegue, simulador web de notificaciones, video, capturas, diagrama, ADR y README en ambos idiomas.
+
+- [ ] OWASP ZAP (escaneo base) contra el entorno desplegado.
+- [ ] k6 en CI con metas de p95, OpenTelemetry y dashboard de Grafana.
+- [ ] `docs/ai-team.md` con métricas reales del trabajo con los agentes.
+
+**Listo cuando:** un reclutador entiende el proyecto en un minuto y puede probar el demo sin cuenta.
+
+### Fase 8: DPoP
+
+- [ ] Llave en la app, pruebas DPoP, tokens ligados a la llave y validación en el backend.
+- [ ] Pruebas: token robado sin la llave es rechazado; prueba reutilizada es rechazada.
+
+**Listo cuando:** funciona en el iPhone con Expo Go y el README explica el ataque que evita.
+
+> Las "fases" de esta sección forman el MVP. La "Fase 2" de la sección 2 es la versión posterior.
+
+## 14. Pruebas
+
+- **Unitarias:** parsers, periodos, MSI, duplicados y ocultamiento de datos.
+- **Integración:** PostgreSQL real con Testcontainers.
+- **Seguridad:** un usuario no accede a datos de otro (BOLA) y el token de captura no puede leer.
+- **OWASP acotado:** pruebas de autenticación, sesiones y control de acceso. `SECURITY.md` incluye una tabla que relaciona cada prueba con su requisito de ASVS nivel 2 o del API Security Top 10. No se busca cubrir ASVS completo.
+- **IA:** modelo simulado en CI; evaluación real aparte, para no gastar la cuota.
+- **App:** login, edición a MSI y pendientes.
+- **Arquitectura:** ArchUnit y reglas de módulos de Spring Modulith.
+- **Contrato:** la API cumple el archivo OpenAPI.
+- **Carga:** k6 con metas de p95.
+- **Mutación:** PIT en el dominio.
+
+## 15. Riesgos por validar
+
+| Riesgo | Qué hacer |
+|---|---|
+| Banamex o Banorte podrían no funcionar con el disparador de Atajos | Es la Fase 0; validar antes de programar la captura |
+| Render gratuito se duerme a los 15 minutos y tarda cerca de un minuto en despertar. **Atajos podría agotar su espera y perder la compra** | Medirlo en el iPhone. Si falla, evaluar un ping periódico que no toque la base, otro hosting, o que el atajo guarde localmente lo no enviado |
+| El banco cambia el texto de sus notificaciones | Parser por banco y "Por revisar" |
+| Expo Go necesita un servidor de desarrollo o una actualización publicada | Definir en la Fase 7 cómo lo abrirán otras personas; el video y el simulador web no dependen de esto |
+| Cambian los planes gratuitos | Verificar los límites de Neon, Render y Gemini al desplegar |
+
+## 16. Costos
+
+| Servicio | MVP |
+|---|---|
+| GitHub, Neon, Render, Expo Go, Google OAuth y Gemini | $0 dentro de sus límites gratuitos |
+| Claude Pro | Ya contratado; no incluye uso de la API |
+| Apple Developer Program | 99 USD al año, solo para TestFlight o App Store |
+
+## 17. Primer mensaje para Claude Code
+
+```text
+Lee docs/PROYECTO.md completo. Actúa como CTO del proyecto.
+
+1. Dime si encuentras contradicciones, riesgos o decisiones faltantes.
+2. Verifica en documentación oficial las versiones del stack y su compatibilidad.
+3. Dame la guía de la Fase 0 para hacerla en mi iPhone.
+4. Propón el plan de la Fase 1 con tareas y criterios de aceptación.
+
+No escribas código hasta que apruebe el plan. Al terminar cada fase,
+muéstrame qué cambió, qué pruebas pasaron y espera mi aprobación.
+```
