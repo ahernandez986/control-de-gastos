@@ -1,0 +1,65 @@
+# Source of truth of the API. Change this file first, then the code.
+openapi: 3.0.3
+info:
+  title: Control de Gastos API
+  version: 0.1.0
+  description: Every error uses Problem Details (RFC 9457).
+paths:
+  /actuator/health:
+    get:
+      operationId: getHealth
+      summary: Check whether the API and its database are available
+      responses:
+        '200':
+          description: Available
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: Unavailable
+          content:
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        default:
+          $ref: '#/components/responses/Problem'
+components:
+  responses:
+    Problem:
+      description: Error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+        groups:
+          type: array
+          items:
+            type: string
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: Absent when the status explains the problem.
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference

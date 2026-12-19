@@ -1,0 +1,218 @@
+package io.github.ahernandez986.gastos;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+import com.atlassian.oai.validator.OpenApiInteractionValidator;
+import com.atlassian.oai.validator.model.Request;
+import com.atlassian.oai.validator.model.SimpleRequest;
+import com.atlassian.oai.validator.model.SimpleResponse;
+import com.atlassian.oai.validator.report.ValidationReport;
+import io.github.ahernandez986.apiprobe.ApiProbe;
+import io.swagger.v3.parser.OpenAPIV3Parser;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Import;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.function.RouterFunction;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
+
+/** Compares the running API with api/openapi.yaml, in both directions. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import({ BackendIntegrationTests.Database.class, ApiProbe.class })
+class ContractTests {
+
+	private static final Path CONTRACT = Path.of("../api/openapi.yaml");
+
+	/** A successful request for every operation. A new operation fails the tests until it has one. */
+	private static final Map<String, Example> EXAMPLES = Map.of("GET /actuator/health",
+			new Example("GET", "/actuator/health", ""));
+
+	/** Routes that clients do not use. */
+	private static final Set<String> INTERNAL_ROUTES = Set.of("ANY /error", "GET /actuator",
+			"GET /actuator/health/**");
+
+	private static final Set<String> PROBE_ROUTES = Set.of("GET /probe/failure", "POST /probe/input");
+
+	private record Example(String method, String path, String body) {
+	}
+
+	private final OpenApiInteractionValidator validator = validator();
+
+	@LocalServerPort
+	int port;
+
+	@Autowired
+	ApplicationContext context;
+
+	@Autowired
+	ApiProbe probe;
+
+	@Test
+	void routesAndContractDescribeTheSameOperations() {
+		Set<String> undocumented = routes();
+		undocumented.removeAll(operations());
+		Set<String> missing = operations();
+		missing.removeAll(routes());
+
+		assertThat(missing).isEmpty();
+		// The probe routes prove that an undocumented route is detected.
+		undocumented.removeAll(INTERNAL_ROUTES);
+		assertThat(undocumented).containsExactlyInAnyOrderElementsOf(PROBE_ROUTES);
+		assertThat(context.getBeansOfType(RouterFunction.class)).as("routes this test cannot list").isEmpty();
+	}
+
+	@Test
+	void everyOperationAnswersAsTheContractSays() throws Exception {
+		assertThat(EXAMPLES.keySet()).isEqualTo(operations());
+
+		for (Example example : EXAMPLES.values()) {
+			HttpResponse<String> response = send(example, "*/*");
+
+			assertThat(response.statusCode()).isBetween(200, 299);
+			assertMatchesContract(response);
+		}
+	}
+
+	@Test
+	void unavailableHealthMatchesTheContractWithoutDetails() throws Exception {
+		probe.down.set(true);
+		try {
+			HttpResponse<String> response = send(new Example("GET", "/actuator/health", ""), "*/*");
+
+			assertThat(response.statusCode()).isEqualTo(503);
+			assertThat(response.body()).contains("DOWN").doesNotContain(ApiProbe.PRIVATE_TEXT);
+			assertMatchesContract(response);
+		}
+		finally {
+			probe.down.set(false);
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "404, GET, /missing, ''", //
+			"404, GET, /error, ''", //
+			"405, POST, /actuator/health, ''", //
+			"400, POST, /probe/input, '{\"number\": \"invented private text\"}'", //
+			"400, POST, /probe/input, '{'", //
+			"500, GET, /probe/failure, ''" })
+	void errorsAreProblemDetailsWithoutPrivateText(int status, String method, String path, String body)
+			throws Exception {
+		for (String accept : List.of("*/*", "application/json", "text/html")) {
+			HttpResponse<String> response = send(new Example(method, path, body), accept);
+
+			assertThat(response.statusCode()).isEqualTo(status);
+			assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+			assertThat(response.body()).contains("\"status\":" + status).doesNotContain(ApiProbe.PRIVATE_TEXT, "Exception");
+			// Every operation shares the same error response, so any of them can validate it.
+			assertThat(errors(validator.validateResponse("/actuator/health", Request.Method.GET, simple(response))))
+				.isEmpty();
+		}
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "200, application/vnd.spring-boot.actuator.v3+json, {}",
+			"200, application/vnd.spring-boot.actuator.v3+json, '{\"status\": \"INVENTED\"}'",
+			"200, application/vnd.spring-boot.actuator.v3+json, '{\"status\": \"UP\", \"undocumented\": 1}'",
+			"200, text/plain, '{\"status\": \"UP\"}'", //
+			"500, application/json, '{\"title\": \"Error\", \"status\": 500}'",
+			"500, application/problem+json, '{\"status\": 500}'" })
+	void responsesThatBreakTheContractAreDetected(int status, String contentType, String body) {
+		SimpleResponse response = SimpleResponse.Builder.status(status)
+			.withContentType(contentType)
+			.withBody(body)
+			.build();
+
+		assertThat(errors(validator.validateResponse("/actuator/health", Request.Method.GET, response))).isNotEmpty();
+	}
+
+	private static OpenApiInteractionValidator validator() {
+		try {
+			return OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(CONTRACT)).build();
+		}
+		catch (IOException ex) {
+			throw new UncheckedIOException(ex);
+		}
+	}
+
+	private static Set<String> operations() {
+		Set<String> operations = new TreeSet<>();
+		new OpenAPIV3Parser().read(CONTRACT.toString())
+			.getPaths()
+			.forEach((path, item) -> item.readOperationsMap()
+				.keySet()
+				.forEach(method -> operations.add(method + " " + path)));
+		return operations;
+	}
+
+	private Set<String> routes() {
+		Set<String> routes = new TreeSet<>();
+		for (var mapping : context.getBeansOfType(RequestMappingInfoHandlerMapping.class).values()) {
+			for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
+				Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+				for (String path : info.getPatternValues()) {
+					if (methods.isEmpty()) {
+						routes.add("ANY " + path);
+					}
+					methods.forEach(method -> routes.add(method + " " + path));
+				}
+			}
+		}
+		return routes;
+	}
+
+	private HttpResponse<String> send(Example example, String accept) throws Exception {
+		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + example.path()))
+			.header("Accept", accept);
+		if (example.body().isEmpty()) {
+			request.method(example.method(), BodyPublishers.noBody());
+		}
+		else {
+			request.header("Content-Type", "application/json")
+				.method(example.method(), BodyPublishers.ofString(example.body()));
+		}
+		try (HttpClient client = HttpClient.newHttpClient()) {
+			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+		}
+	}
+
+	private void assertMatchesContract(HttpResponse<String> response) {
+		HttpRequest request = response.request();
+		SimpleRequest.Builder sent = new SimpleRequest.Builder(request.method(), request.uri().getPath());
+		request.headers().map().forEach(sent::withHeader);
+		assertThat(errors(validator.validate(sent.build(), simple(response)))).isEmpty();
+	}
+
+	private static SimpleResponse simple(HttpResponse<String> response) {
+		SimpleResponse.Builder builder = SimpleResponse.Builder.status(response.statusCode()).withBody(response.body());
+		response.headers().map().forEach(builder::withHeader);
+		return builder.build();
+	}
+
+	private static List<ValidationReport.Message> errors(ValidationReport report) {
+		return report.getMessages()
+			.stream()
+			.filter(message -> message.getLevel() == ValidationReport.Level.ERROR)
+			.toList();
+	}
+
+}
