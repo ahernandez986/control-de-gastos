@@ -29,5 +29,5 @@ Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agre
   - `security` no tiene shell ni edición. `cto` y `product` solo usan una lista corta de opciones de `gh issue`, que no permite adjuntar archivos ni elegir otro repositorio.
   - Claude Code pide confirmación antes de crear, editar o comentar issues, y niega la lectura de `.env`, llaves y credenciales (`.claude/settings.json`).
   - Todo cambio de código llega por PR, con CI y revisión del dueño. Los issues y comentarios no pasan por ahí.
-- **Riesgo restante:** el límite por carpetas evita errores, pero no contiene a un agente que siga instrucciones maliciosas. Un comando de shell también puede leer un archivo negado sin nombrarlo, por ejemplo desde un script.
+- **Riesgo restante:** el límite por carpetas evita errores, pero no contiene a un agente que siga instrucciones maliciosas. La confirmación cubre los comandos `gh issue`, no otras vías como `gh api` o `gh pr comment`. Un comando de shell también puede leer un archivo negado sin nombrarlo, por ejemplo desde un script.
 - **Verificación:** `.claude/hooks/test_agent_guard.py`, también en CI.

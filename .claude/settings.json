@@ -3,6 +3,7 @@
   "permissions": {
     "ask": [
       "Bash(gh issue create *)",
+      "Bash(gh issue new *)",
       "Bash(gh issue edit *)",
       "Bash(gh issue comment *)"
     ],
@@ -10,10 +11,13 @@
       "Read(.env)",
       "Read(.env.*)",
       "Read(!.env.example)",
-      "Read(*.pem)",
-      "Read(*.key)",
-      "Read(*.p8)",
-      "Read(*.p12)",
+      "Read(//**/.env)",
+      "Read(//**/.env.local)",
+      "Read(//**/.env.production)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.key)",
+      "Read(//**/*.p8)",
+      "Read(//**/*.p12)",
       "Read(/private/**)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
