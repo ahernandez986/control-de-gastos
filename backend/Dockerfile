@@ -1,10 +1,12 @@
 FROM eclipse-temurin:25-jdk AS build
+# The Maven wrapper needs unzip to check the download against its SHA-256.
+RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN ./mvnw -B -q dependency:go-offline
 COPY src src
-# Tests need Docker, so CI runs them before building this image.
+# Tests need Docker, so they run in their own CI job instead of here.
 RUN ./mvnw -B -q package -DskipTests
 
 FROM eclipse-temurin:25-jre
