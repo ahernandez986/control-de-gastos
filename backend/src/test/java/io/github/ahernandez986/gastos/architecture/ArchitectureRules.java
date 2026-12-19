@@ -1,12 +1,17 @@
 package io.github.ahernandez986.gastos.architecture;
 
+import static com.tngtech.archunit.base.DescribedPredicate.describe;
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.lang.ArchRule;
+import org.springframework.modulith.ApplicationModule;
+import org.springframework.modulith.NamedInterface;
 
 /**
  * Hexagonal rules for every module under a root package.
@@ -29,20 +34,35 @@ enum ArchitectureRules {
 			return classes().that()
 				.resideInAPackage(root + ".*.domain..")
 				.should()
-				.onlyDependOnClassesThat(resideInAPackage(root + ".*.domain..")
-					.or(resideInAPackage("java..").and(not(resideInAnyPackage("java.sql..", "java.net..")))));
+				.onlyDependOnClassesThat(resideInAPackage(root + ".*.domain..").or(PLAIN_JAVA));
 		}
 	},
 
-	CORE_DOES_NOT_USE_ADAPTERS {
+	/** An allowlist, so a new technology is rejected until someone decides where it belongs. */
+	CORE_DOES_NOT_USE_TECHNOLOGY {
+		@Override
+		ArchRule in(String root) {
+			return classes().that()
+				.resideInAnyPackage(root + ".*", root + ".*.application..")
+				.should()
+				.onlyDependOnClassesThat(
+						resideInAnyPackage(root + ".*", root + ".*.domain..", root + ".*.application..", "org.slf4j..",
+								"org.springframework.stereotype..", "org.springframework.transaction..",
+								"org.springframework.context..", "org.springframework.modulith..")
+							.or(PLAIN_JAVA));
+		}
+	},
+
+	ADAPTERS_DO_NOT_BYPASS_THE_APPLICATION {
 		@Override
 		ArchRule in(String root) {
 			return noClasses().that()
-				.resideInAnyPackage(root + ".*", root + ".*.application..")
+				.resideInAPackage(root + ".*.adapter..")
+				.and()
+				.resideOutsideOfPackage(root + ".*.adapter.persistence..")
 				.should()
 				.dependOnClassesThat()
-				.resideInAnyPackage(root + ".*.adapter..", "org.springframework.web..", "org.springframework.http..",
-						"jakarta.servlet..");
+				.resideInAPackage(root + ".*.adapter.persistence..");
 		}
 	},
 
@@ -56,7 +76,8 @@ enum ArchitectureRules {
 				.should()
 				.dependOnClassesThat()
 				.resideInAnyPackage("java.sql..", "javax.sql..", "jakarta.persistence..", "org.hibernate..",
-						"org.springframework.data..", "org.springframework.jdbc..", "org.springframework.orm..");
+						"org.springframework.data..", "org.springframework.jdbc..", "org.springframework.orm..",
+						"org.springframework.boot.jdbc..", "org.flywaydb..", "org.postgresql..", "com.zaxxer.hikari..");
 		}
 	},
 
@@ -64,12 +85,31 @@ enum ArchitectureRules {
 		@Override
 		ArchRule in(String root) {
 			return classes().that()
-				.resideInAPackage(root + ".*..")
+				.resideInAPackage(root + "..")
 				.should()
 				.resideInAnyPackage(root + ".*", root + ".*.domain..", root + ".*.application..",
-						root + ".*.adapter..");
+						root + ".*.adapter..")
+				.orShould()
+				.beAnnotatedWith("org.springframework.boot.autoconfigure.SpringBootApplication");
+		}
+	},
+
+	/** Opening a module or a package would hide violations from Spring Modulith. */
+	MODULES_STAY_CLOSED {
+		@Override
+		ArchRule in(String root) {
+			return noClasses().that()
+				.resideInAPackage(root + "..")
+				.should()
+				.beAnnotatedWith(describe("@NamedInterface or an open @ApplicationModule",
+						annotation -> annotation.getRawType().isEquivalentTo(NamedInterface.class)
+								|| annotation.getRawType().isEquivalentTo(ApplicationModule.class)
+										&& annotation.get("type").toString().contains("OPEN")));
 		}
 	};
+
+	private static final DescribedPredicate<JavaClass> PLAIN_JAVA = resideInAPackage("java..")
+		.and(not(resideInAnyPackage("java.sql..", "java.net..", "java.io..", "java.nio..")));
 
 	/** The rule for the modules under the root package. Modules may still be empty. */
 	abstract ArchRule in(String root);

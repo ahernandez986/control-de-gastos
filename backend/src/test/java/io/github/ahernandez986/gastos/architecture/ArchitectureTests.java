@@ -47,10 +47,16 @@ class ArchitectureTests {
 	@CsvSource({ "domainusesspring, DOMAIN_IS_PLAIN_JAVA", //
 			"domainusesapplication, DOMAIN_IS_PLAIN_JAVA", //
 			"domainusesjpa, DOMAIN_IS_PLAIN_JAVA DATABASE_ACCESS_ONLY_IN_PERSISTENCE_ADAPTERS", //
-			"applicationusesadapter, CORE_DOES_NOT_USE_ADAPTERS", //
-			"applicationusesweb, CORE_DOES_NOT_USE_ADAPTERS", //
-			"apiusesadapter, CORE_DOES_NOT_USE_ADAPTERS", //
+			"applicationusesadapter, CORE_DOES_NOT_USE_TECHNOLOGY", //
+			"applicationusesweb, CORE_DOES_NOT_USE_TECHNOLOGY", //
+			"apiusesadapter, CORE_DOES_NOT_USE_TECHNOLOGY", //
 			"webusesdatabase, DATABASE_ACCESS_ONLY_IN_PERSISTENCE_ADAPTERS", //
+			"domainusesfiles, DOMAIN_IS_PLAIN_JAVA", //
+			"applicationuseshttpclient, CORE_DOES_NOT_USE_TECHNOLOGY", //
+			"webusespersistence, ADAPTERS_DO_NOT_BYPASS_THE_APPLICATION", //
+			"rootclass, CLASSES_LIVE_IN_A_KNOWN_LAYER", //
+			"namedinterface, MODULES_STAY_CLOSED", //
+			"openmodule, MODULES_STAY_CLOSED", //
 			"unknownlayer, CLASSES_LIVE_IN_A_KNOWN_LAYER", //
 			"moduleinternals, MODULE_BOUNDARIES", //
 			"modulecycle, MODULE_BOUNDARIES" })
