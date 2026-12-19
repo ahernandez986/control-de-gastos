@@ -20,6 +20,9 @@ You need Java 25 and Docker.
 ```bash
 cd backend && ./mvnw verify   # tests with a real PostgreSQL 18
 scripts/smoke-test.sh         # from the root: starts the full stack and checks it
+scripts/check-api-client.sh   # from the root, with Node 24: checks the generated TypeScript client
 ```
+
+The API contract is [api/openapi.yaml](api/openapi.yaml).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and [docs/PROYECTO.md](docs/PROYECTO.md) for the specification (Spanish).

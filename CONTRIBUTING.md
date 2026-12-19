@@ -22,13 +22,23 @@ Each module in `backend/` uses these packages. Tests fail if a class breaks the 
 | `<module>.application` | Use cases and ports | Any technology except a few Spring annotations and events |
 | `<module>.adapter` | Web and other technology | Database or persistence classes, except in `adapter.persistence` |
 
-A module can only use the public API of another one, without cycles, and cannot be opened with `@NamedInterface` or an open `@ApplicationModule`. Ports use their own paging types instead of Spring Data ones. Shared configuration and generated code also belong to the adapter of a module. The rules cannot see which tables an SQL query names, so review that by hand. If a rule gets in the way, propose an ADR instead of disabling it.
+A module can only use the public API of another one, without cycles, and cannot be opened with `@NamedInterface` or an open `@ApplicationModule`. Ports use their own paging types instead of Spring Data ones. Shared configuration and generated code also belong to the adapter of a module: web security and error responses live in `auth.adapter`. The rules cannot see which tables an SQL query names, so review that by hand. If a rule gets in the way, propose an ADR instead of disabling it.
 
 ### Events between modules
 
 Publish a record such as `PurchaseConfirmedEvent` from the public API of its module, inside the transaction that makes the change. Its fields can only be `UUID` identifiers. Consume it with `@ApplicationModuleListener`.
 
 An event stays in `event_publication` until its listener finishes. Unfinished events run again when the application starts, so a listener can receive the same event twice and must be idempotent. There is no polling, to let the database suspend. Retries with backoff while the application runs arrive in phase 5.
+
+## API contract
+
+[api/openapi.yaml](api/openapi.yaml) is the source of truth. To change the API:
+
+1. Edit the contract. Errors use the shared `Problem` response (RFC 9457). List each error status that the app must handle, because `default` accepts any of them.
+2. Regenerate the TypeScript client with `scripts/check-api-client.sh` (Node 24). The first run fails because the client changed; commit the new files in `mobile/src/api/generated` and never edit them by hand.
+3. Implement the change in the backend and add a request for each new operation to `ContractTests`, with only the required fields. Never copy an exception message into a `ProblemDetail` or a `ResponseStatusException`; tests cannot detect it.
+
+CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
 
 ## Protection of `main`
 
