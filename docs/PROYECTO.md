@@ -68,7 +68,7 @@ flowchart LR
 |---|---|
 | Backend | Java 25 (LTS), Spring Boot, Spring Security, Spring AI, Flyway |
 | App | React Native, Expo, TypeScript |
-| Base de datos | PostgreSQL en Docker (local y CI) y Neon (nube), con la misma versión mayor en todos. **[Por confirmar]** 18 o 19 |
+| Base de datos | PostgreSQL 18 **[Decidido]** en Docker (local y CI) y Neon (nube), con la misma versión mayor en todos |
 | Hosting | Render, plan gratuito |
 | IA | Gemini API, nivel gratuito |
 | CI | GitHub Actions |
