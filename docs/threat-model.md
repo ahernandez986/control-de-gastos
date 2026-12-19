@@ -31,3 +31,14 @@ Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agre
   - Todo cambio de código llega por PR, con CI y revisión del dueño. Los issues y comentarios no pasan por ahí.
 - **Riesgo restante:** el límite por carpetas evita errores, pero no contiene a un agente que siga instrucciones maliciosas. La confirmación cubre los comandos `gh issue`, no otras vías como `gh api` o `gh pr comment`. Un comando de shell también puede leer un archivo negado sin nombrarlo, por ejemplo desde un script.
 - **Verificación:** `.claude/hooks/test_agent_guard.py`, también en CI.
+
+### RP-02: texto sensible en eventos guardados o en logs
+
+- **Estado:** controles implementados en la tarea 1.6.
+- **Riesgo:** los eventos entre módulos se guardan en PostgreSQL hasta procesarse. Si llevaran el texto de una notificación, sobreviviría al borrado de 30 días. Un error de la base también podría copiarlo a los logs.
+- **Controles:**
+  - Los eventos son `record` con campos `UUID`. Las reglas de arquitectura lo comprueban en CI.
+  - Los eventos terminados se borran.
+  - El detalle de los errores de PostgreSQL, que puede incluir valores de la fila, no se registra.
+- **Riesgo restante:** un evento que siempre falla queda guardado sin fecha límite, solo con su identificador. La cola de errores llega en la Fase 5. Un mensaje de error escrito en el código también podría incluir texto; revisarlo en cada PR.
+- **Verificación:** `OutboxTests` y `ArchitectureTests`.

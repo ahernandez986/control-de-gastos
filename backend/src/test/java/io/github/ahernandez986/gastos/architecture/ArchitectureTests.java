@@ -59,6 +59,9 @@ class ArchitectureTests {
 			"openmodule, MODULES_STAY_CLOSED", //
 			"eventwithtext, EVENTS_CARRY_ONLY_IDENTIFIERS", //
 			"listenerwithtext, LISTENERS_RECEIVE_PUBLIC_EVENTS", //
+			"listenerwithinterface, LISTENERS_RECEIVE_PUBLIC_EVENTS", //
+			"listenerwithsuperclass, LISTENERS_RECEIVE_PUBLIC_EVENTS", //
+			"programmaticlistener, LISTENERS_ARE_DECLARED_WITH_ANNOTATIONS", //
 			"unknownlayer, CLASSES_LIVE_IN_A_KNOWN_LAYER", //
 			"moduleinternals, MODULE_BOUNDARIES", //
 			"modulecycle, MODULE_BOUNDARIES" })

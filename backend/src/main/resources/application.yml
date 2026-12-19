@@ -11,6 +11,9 @@ spring:
       minimum-idle: 0
       idle-timeout: 60000 # milliseconds
       keepalive-time: 0
+      data-source-properties:
+        # PostgreSQL error details can contain row values, and errors reach the logs.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:

@@ -2,6 +2,8 @@ package io.github.ahernandez986.gastos;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.util.Throwables.getStackTrace;
 import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
@@ -63,6 +66,12 @@ class OutboxTests {
 		setStatus(ids.get(0), "PUBLISHED");
 		setStatus(ids.get(1), "PROCESSING");
 
+		try (ConfigurableApplicationContext failingAgain = start(true)) {
+			await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication WHERE status = 'FAILED'") == 3);
+		}
+		assertThat(count("probe_effect")).isZero();
+		setStatus(ids.get(2), "RESUBMITTED");
+
 		try (ConfigurableApplicationContext healthy = start(false)) {
 			awaitNoPendingEvents();
 		}
@@ -100,6 +109,18 @@ class OutboxTests {
 			HikariDataSource pool = healthy.getBean(HikariDataSource.class);
 			assertThat(pool.getMinimumIdle()).isZero();
 			assertThat(pool.getKeepaliveTime()).isZero();
+		}
+	}
+
+	@Test
+	void databaseErrorsDoNotRevealRowValues() {
+		try (ConfigurableApplicationContext context = start(false)) {
+			jdbc.execute("CREATE TABLE probe_text (value TEXT CHECK (value = ''))");
+			JdbcTemplate application = context.getBean(JdbcTemplate.class);
+
+			assertThatThrownBy(() -> application.update("INSERT INTO probe_text VALUES (?)", "invented text"))
+				.isInstanceOf(DataIntegrityViolationException.class)
+				.satisfies(error -> assertThat(getStackTrace(error)).contains("probe_text").doesNotContain("invented text"));
 		}
 	}
 

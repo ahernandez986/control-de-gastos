@@ -115,7 +115,10 @@ enum ArchitectureRules {
 		}
 	},
 
-	/** Keeps every stored event under the naming convention that the previous rule checks. */
+	/**
+	 * Keeps every stored event under the convention that the previous rule checks. A record is final
+	 * and inherits no fields, so no other type can be delivered in its place.
+	 */
 	LISTENERS_RECEIVE_PUBLIC_EVENTS {
 		@Override
 		ArchRule in(String root) {
@@ -125,9 +128,22 @@ enum ArchitectureRules {
 				.and()
 				.areMetaAnnotatedWith(TransactionalEventListener.class)
 				.should()
-				.haveRawParameterTypes(describe("one event from the public API of a module",
-						(List<JavaClass> types) -> types.size() == 1 && types.getFirst().getSimpleName().endsWith("Event")
+				.haveRawParameterTypes(describe("one event record from the public API of a module",
+						(List<JavaClass> types) -> types.size() == 1 && types.getFirst().isRecord()
+								&& types.getFirst().getSimpleName().endsWith("Event")
 								&& resideInAPackage(root + ".*").test(types.getFirst())));
+		}
+	},
+
+	/** Listeners registered in code are also stored, but the previous rule cannot see their event type. */
+	LISTENERS_ARE_DECLARED_WITH_ANNOTATIONS {
+		@Override
+		ArchRule in(String root) {
+			return noClasses().that()
+				.resideInAPackage(root + "..")
+				.should()
+				.dependOnClassesThat()
+				.haveNameMatching("org\\.springframework\\.transaction\\.event\\.TransactionalApplicationListener.*");
 		}
 	},
 
