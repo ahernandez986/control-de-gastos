@@ -17,18 +17,17 @@ Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agre
 - **Se elimina cuando:** exista compilación nativa. Entonces se retira `exp://` y se acepta solo el esquema propio.
 - **Verificación:** pruebas de la Fase 2 para URL no listada, verificador ausente o incorrecto, código vencido y código reutilizado.
 
-## Riesgos por aceptar
+## Riesgos con controles
 
 ### RP-01: instrucciones maliciosas dirigidas a los agentes de desarrollo
 
-- **Estado:** pendiente de decisión del dueño.
+- **Estado:** controles aprobados por el dueño el 19 de diciembre de 2026.
 - **Riesgo:** el repositorio es público y un issue o comentario ajeno podría contener instrucciones para un agente.
   - `backend`, `mobile` y `qa` necesitan un shell para ejecutar pruebas, y con él pueden escribir fuera de sus carpetas.
   - `cto` y `product` pueden leer archivos locales y escribir issues: podrían publicar datos sin pasar por un PR.
 - **Controles:**
   - `security` no tiene shell ni edición. `cto` y `product` solo usan una lista corta de opciones de `gh issue`, que no permite adjuntar archivos ni elegir otro repositorio.
-  - Los permisos de Claude Code siguen aplicando a cada comando.
+  - Claude Code pide confirmación antes de crear, editar o comentar issues, y niega la lectura de `.env`, llaves y credenciales (`.claude/settings.json`).
   - Todo cambio de código llega por PR, con CI y revisión del dueño. Los issues y comentarios no pasan por ahí.
-- **Riesgo restante:** el límite por carpetas evita errores, pero no contiene a un agente que siga instrucciones maliciosas.
-- **Mitigación propuesta:** pedir confirmación antes de crear, editar o comentar issues, y negar la lectura de `.env` y otros secretos.
+- **Riesgo restante:** el límite por carpetas evita errores, pero no contiene a un agente que siga instrucciones maliciosas. Un comando de shell también puede leer un archivo negado sin nombrarlo, por ejemplo desde un script.
 - **Verificación:** `.claude/hooks/test_agent_guard.py`, también en CI.
