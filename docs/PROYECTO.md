@@ -30,11 +30,11 @@ App personal que registra automáticamente las compras hechas con **tarjeta de c
 - Gasto por periodo de corte, límite opcional y categorías.
 - Dos agentes de IA: extractor y categorizador, con Gemini gratuito.
 
-### Fase 2 [Decidido]
+### Versión posterior (v2) [Decidido]
 
 - Login con GitHub; correo y contraseña, con verificación y recuperación.
 - Face ID (no funciona en Expo Go).
-- **Descartado por costo:** Secure Enclave, App Attest y cifrado por columna, porque requieren compilación nativa o la cuenta de 99 USD.
+- **Descartado por costo:** Secure Enclave, App Attest y cifrado por columna, porque requieren compilación nativa o la cuenta de 99 USD. El módulo Swift de esta lista también exige compilación nativa: al abordarlo, revisar este descarte con el dueño.
 - Tema oscuro y categorías personalizadas.
 - Chat sobre los gastos ("¿cuánto gasté en restaurantes?").
 - Transferencias, depósitos y pagos de tarjeta.
@@ -66,9 +66,9 @@ flowchart LR
 
 | Parte | Tecnología |
 |---|---|
-| Backend | Java 21, Spring Boot, Spring Security, Spring AI, Flyway |
+| Backend | Java 25 (LTS), Spring Boot, Spring Security, Spring AI, Flyway |
 | App | React Native, Expo, TypeScript |
-| Base de datos | PostgreSQL en Docker (local) y Neon (nube) |
+| Base de datos | PostgreSQL en Docker (local y CI) y Neon (nube), con la misma versión mayor en todos. **[Por confirmar]** 18 o 19 |
 | Hosting | Render, plan gratuito |
 | IA | Gemini API, nivel gratuito |
 | CI | GitHub Actions |
@@ -83,6 +83,7 @@ control-de-gastos/
 ├── README.md            # inglés
 ├── README.es.md
 ├── LICENSE              # MIT
+├── CONTRIBUTING.md      # flujo de trabajo y protección de main
 ├── SECURITY.md          # políticas y cobertura OWASP
 ├── docker-compose.yml   # incluye Grafana y OpenTelemetry
 ├── load-tests/          # k6
@@ -98,7 +99,7 @@ control-de-gastos/
     ├── ai-team.md
     ├── design/
     ├── rfc/
-    └── observability/
+    ├── observability/
     ├── shortcut-setup.md
     └── PROYECTO.md      # este documento
 ```
@@ -112,8 +113,8 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 **Arquitectura**
 
 1. **Hexagonal por módulo:** dominio, aplicación, puertos y adaptadores. El dominio no depende de Spring ni de JPA. Pruebas con ArchUnit que fallan si se rompen esas reglas o si un módulo accede a la base o a las clases internas de otro.
-2. **Eventos internos con Outbox:** Spring Modulith con su registro de publicación en PostgreSQL. **[Propuesto]** Eventos iniciales: compra recibida, compra confirmada, compra cancelada y categoría corregida. Sin broker externo.
-3. **Procesamiento asíncrono confiable:** reintentos con espera exponencial y variación aleatoria, cola de errores en una tabla, reproceso manual e idempotencia en todos los consumidores.
+2. **Eventos internos con Outbox:** Spring Modulith con su registro de publicación en PostgreSQL. **[Propuesto]** Eventos iniciales: compra recibida, compra confirmada, compra cancelada y categoría corregida. Sin broker externo. Los eventos llevan solo identificadores, nunca el texto de la notificación, para que no sobreviva al borrado de 30 días.
+3. **Procesamiento asíncrono confiable:** reintentos con espera exponencial y variación aleatoria, cola de errores en una tabla, reproceso manual e idempotencia en todos los consumidores. Sin sondeo constante a la base: impediría que Neon se suspenda y agotaría sus horas gratuitas. Procesar al recibir y retomar lo pendiente al arrancar.
 4. **API contract-first:** el archivo OpenAPI es la fuente de verdad. El cliente TypeScript de la app se genera desde él. Errores con RFC 9457 (Problem Details). Pruebas de contrato en CI que fallan si la API no cumple el archivo.
 
 **Rendimiento y calidad**
@@ -129,7 +130,7 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 
 **Liderazgo técnico**
 
-10. **El repo como si dirigiera un equipo:** issues y tablero de GitHub Projects por fase, plantillas de issue, PR y RFC, CODEOWNERS, ramas protegidas, commits convencionales, releases semánticos y CHANGELOG automático.
+10. **El repo como si dirigiera un equipo:** issues y tablero de GitHub Projects por fase, plantillas de issue, PR y RFC, CODEOWNERS, commits convencionales, releases semánticos y CHANGELOG automático. `main` protegida **[Decidido]**: PR obligatorio, 0 aprobaciones requeridas, checks de CI obligatorios, conversaciones resueltas y sin push directo. `qa` y `security` revisan con comentarios en el PR; el dueño fusiona.
 11. **Agentes de Claude Code como equipo:** documentar en `docs/ai-team.md` cómo el dueño los coordinó como Tech Lead: roles, criterios de aceptación, revisiones, decisiones rechazadas y métricas (tareas, retrabajo y defectos encontrados en revisión).
 
 **Fuera por decisión, con ADR:** microservicios, Kubernetes, Redis y NATS. El ADR explica por qué un monolito modular es suficiente para este caso y cuándo convendría separar servicios.
@@ -157,7 +158,7 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 ### Cuidados [Propuesto]
 
 - Nunca poner JWT ni token de renovación en la URL de regreso.
-- Lista cerrada de direcciones de regreso. `exp://` solo en desarrollo o staging; en producción, solo el esquema propio de la app.
+- **[Decidido]** Lista cerrada de direcciones de regreso, comparadas de forma exacta. Mientras la app se distribuya con Expo Go, `exp://` se acepta también en producción, con PKCE obligatorio y código de un solo uso de 60 segundos. Es un riesgo aceptado en `docs/threat-model.md` y se elimina al tener compilación nativa, que usará solo el esquema propio.
 - Si se reutiliza un token de renovación ya rotado, revocar toda esa sesión.
 - Google no acepta una IP de red local como dirección de retorno. Para probar en el iPhone, usar el backend desplegado o un túnel HTTPS.
 
@@ -177,11 +178,11 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 **Reautenticación**
 - Borrar la cuenta o crear un token de Atajos exige un login con Google reciente.
-- **[Propuesto]** Pedir a Google un inicio de sesión nuevo (`prompt=login` y `max_age`), validar `auth_time` y aceptar si fue hace menos de 5 minutos.
+- **[Por validar]** Google no documenta `prompt=login` ni `max_age`. Pedir `auth_time` con el parámetro `claims`, activarlo en la consola y aceptar si fue hace menos de 5 minutos. Probar al iniciar la Fase 2 si se puede forzar un inicio de sesión nuevo; si no, decidir una alternativa con el dueño.
 
 **Tokens con prefijo**
 - **[Propuesto]** Formatos `cdg_ing_…` para Atajos y `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
-- Registrar el patrón en el escaneo de secretos de GitHub y en gitleaks.
+- Registrar el patrón en gitleaks. Los patrones propios del escaneo de GitHub requieren una organización con plan de pago; aquí se usan sus patrones estándar.
 
 **Tokens atados al dispositivo (DPoP, RFC 9449)**
 - La app genera una llave P-256, la guarda en SecureStore y firma una prueba DPoP en cada petición. El token de acceso queda ligado a esa llave (`cnf.jkt`).
@@ -267,14 +268,14 @@ Deposito Cheques M.N. 333 monto $2,000.00 el 05/01/27 11:00:00 AM No. Autorizaci
 - Una coincidencia: marcar la compra como `CANCELADO` y excluirla del total, conservando el historial.
 - Ninguna o varias: `POR_REVISAR`.
 
-**Expresiones de partida**, probadas con los seis ejemplos. Solo cubren el producto "CLASICA BANAMEX"; generalizar al conocer otros.
+**Expresiones de partida**, en sintaxis de Java y probadas con los seis ejemplos. Solo cubren el producto "CLASICA BANAMEX"; generalizar al conocer otros.
 
 ```regex
-^Retiro/Compra\s+(?P<merchant>.+?)(?:\s+-)?\s+(?P<product>CLASICA BANAMEX(?:\s+ADICIONAL)?)\s*(?P<last3>\d{3})\s+monto\s+\$\s*(?P<amount>[\d,]+\.\d{2})\s+el\s+(?P<date>\d{2}/\d{2}/\d{2})\s+(?P<time>\d{2}:\d{2}:\d{2}\s+[AP]M)\.\s+Auto\.\s+(?P<auth>\d+)$
+^Retiro/Compra\s+(?<merchant>.+?)(?:\s+-)?\s+(?<product>CLASICA BANAMEX(?:\s+ADICIONAL)?)\s*(?<last3>\d{3})\s+monto\s+\$\s*(?<amount>[\d,]+\.\d{2})\s+el\s+(?<date>\d{2}/\d{2}/\d{2})\s+(?<time>\d{2}:\d{2}:\d{2}\s+[AP]M)\.\s+Auto\.\s+(?<auth>\d+)$
 ```
 
 ```regex
-^CANCELADA compra por\s+\$\s*(?P<amount>[\d,]+\.\d{2})\s+con su tarjeta\s+(?P<product>CLASICA BANAMEX(?:\s+ADICIONAL)?)\s*(?P<last3>\d{3})\s+en\s+(?P<merchant>.+?)\s+el\s+(?P<date>\d{2}/\d{2}/\d{4})\s+(?P<time>\d{2}:\d{2}:\d{2}\s+[AP]M)$
+^CANCELADA compra por\s+\$\s*(?<amount>[\d,]+\.\d{2})\s+con su tarjeta\s+(?<product>CLASICA BANAMEX(?:\s+ADICIONAL)?)\s*(?<last3>\d{3})\s+en\s+(?<merchant>.+?)\s+el\s+(?<date>\d{2}/\d{2}/\d{4})\s+(?<time>\d{2}:\d{2}:\d{2}\s+[AP]M)$
 ```
 
 ### Formato observado de Banorte
@@ -308,7 +309,7 @@ Realizaste una COMPRA con tu tarjeta ************4444 en CASA DE TE de $85.00M.N
 Expresión de partida, probada con los dos ejemplos y con textos recortados:
 
 ```regex
-Realizaste una (?P<type>COMPRA) con tu tarjeta\s+\*+(?P<last4>\d{4})\s+en\s+(?P<merchant>.+?)\s+de\s+\$\s*(?P<amount>[\d,]+\.\d{2})\s*(?P<currency>M\.N\.)\s+el\s+(?P<date>\d{2}/[A-Za-z]{3}/\d{4})(?:\s+a las\s+(?P<time>\d{2}:\d{2}:\d{2}))?
+Realizaste una (?<type>COMPRA) con tu tarjeta\s+\*+(?<last4>\d{4})\s+en\s+(?<merchant>.+?)\s+de\s+\$\s*(?<amount>[\d,]+\.\d{2})\s*(?<currency>M\.N\.)\s+el\s+(?<date>\d{2}/[A-Za-z]{3}/\d{4})(?:\s+a las\s+(?<time>\d{2}:\d{2}:\d{2}))?
 ```
 
 ### Apple Pay
@@ -358,7 +359,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 
 - Alta con banco, alias, terminación (3 dígitos en Banamex, 4 en Banorte), día de corte y días para pagar.
 - Nunca pedir ni guardar número completo, CVV o vigencia.
-- Límite de gasto opcional por cuenta, con aviso dentro de la app al 80%.
+- Límite de gasto opcional por cuenta, con aviso dentro de la app al 80%. **[Propuesto]** En compras a MSI cuenta la mensualidad del corte, no el monto completo.
 - Pantalla principal: gasto del periodo por cuenta, días para el corte y últimas compras.
 
 ### Cuenta con varias tarjetas [Decidido]
@@ -384,7 +385,7 @@ No se suman al gasto. La pantalla principal muestra aparte cuántas hay y su mon
 Banamex corta un día fijo. Banorte tiene un día nominal y lo recorre: **confirmado por el dueño** (los datos no se guardan en el repo).
 
 - **Regla de Banorte:** si el día de corte cae en día inhábil bancario (sábado, domingo o festivo), el corte se recorre al **siguiente día hábil**. Para un día de corte N: si N cae en sábado, corta el lunes N+2; si cae en domingo y el lunes es festivo, corta el martes N+2. En día hábil corta ese mismo día. Usar días inventados en ejemplos y datos de prueba.
-- **Fecha límite de pago:** corte real + 20 días naturales; si cae en inhábil, se recorre al siguiente día hábil (por ejemplo, de domingo a lunes).
+- **Fecha límite de pago:** corte real + 20 días naturales; si cae en inhábil, se recorre al siguiente día hábil (por ejemplo, de domingo a lunes). **[Por validar]** si Banamex también la recorre.
 - El periodo va del día siguiente al corte anterior real hasta el corte real, inclusive; su duración varía.
 - Cada cuenta tiene tipo de corte: `FIJO` o `SIGUIENTE_DIA_HABIL`, con días de pago configurables (20 por omisión).
 - Calendario de días inhábiles bancarios de México (sábados, domingos y los que publica la CNBV), versionado como datos y actualizable cada año.
@@ -412,7 +413,7 @@ En Banorte, la terminación que aparece en la notificación corresponde a la **c
 - Zona horaria: `America/Mexico_City`.
 - El periodo inicia el día siguiente al corte anterior (real si está confirmado, si no el estimado) y termina el día de corte, inclusive.
 - Si el mes no tiene ese día, usar el último del mes.
-- La fecha límite de pago es el corte más los días configurados.
+- La fecha límite de pago es el corte más los días configurados; si cae en día inhábil, se recorre al siguiente día hábil.
 - Dinero con `NUMERIC(12,2)` y `BigDecimal`. Nunca `float` ni `double`.
 
 ### Categorías [Decidido]
@@ -457,7 +458,7 @@ Principio: **primero reglas, IA solo cuando hace falta**.
 
 | Agente | Cuándo actúa | Qué devuelve |
 |---|---|---|
-| Extractor | El parser no reconoce la notificación | Tipo, monto, moneda, comercio, fecha, terminación de tarjeta y confianza |
+| Extractor | El parser no reconoce la notificación | Tipo, monto, moneda, comercio, fecha y confianza |
 | Categorizador | El comercio es nuevo | Una categoría de la lista permitida y confianza |
 
 Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
@@ -476,6 +477,8 @@ Si el usuario corrige una categoría, se guarda como regla suya y ese comercio y
 ### Gemini gratuito [Decidido]
 
 - Google puede usar el contenido del nivel gratuito para mejorar sus productos.
+- Los términos del nivel gratuito piden no enviar información sensible, confidencial o personal. **[Por validar]** Decidir en la Fase 6 si el extractor lo usa.
+- La terminación de la tarjeta se extrae con reglas antes de ocultar los números; la IA no la recibe.
 - Antes de enviar, ocultar nombres, números de tarjeta, referencias y saldos. El categorizador recibe solo el comercio.
 - El usuario activa la IA después de un aviso claro y puede apagarla.
 - Sin IA o sin cuota, la compra se guarda, queda `POR_REVISAR` y se reintenta después.
@@ -514,6 +517,8 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `merchant_rules` | Categoría elegida por el usuario para cada comercio |
 | `ai_runs` | Métricas de ejecución, sin datos personales |
 
+**Faltantes por diseñar en su fase [Propuesto]:** eventos de seguridad, errores de proceso, registro de publicación de eventos y periodo asignado manualmente a una compra.
+
 Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `POSIBLE_DUPLICADO`, `DESCARTADO`.
 
 Toda consulta de datos personales debe filtrar por el usuario autenticado.
@@ -537,6 +542,8 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
 | POST | `/api/v1/transactions/{id}/review` | Resolver pendientes |
 | GET | `/api/v1/categories` | Categorías |
+
+**Rutas por diseñar en su fase [Propuesto]:** callback de Google, JWKS, sesiones, confirmar corte, cambiar una compra de periodo, periodos anteriores y aviso de privacidad.
 
 Documentar con OpenAPI y usar un formato de error uniforme.
 
@@ -613,6 +620,7 @@ Crear en `.claude/agents/`:
 - Trabajar por fases y **esperar aprobación del dueño antes de pasar a la siguiente**.
 - Ninguna tarea termina sin pruebas que pasen.
 - Nunca subir claves, tokens ni notificaciones reales. Usar ejemplos inventados.
+- Nunca agregar estados de cuenta, capturas ni notificaciones reales, aunque el dueño los mencione.
 - No registrar en logs textos de notificaciones, tokens ni correos.
 - Cambios de base de datos solo con Flyway.
 - Código, commits y README principal en inglés; app en español.
@@ -658,12 +666,14 @@ Para que los agentes no reabran decisiones ya tomadas:
 ### Fase 1: base del repo
 
 - [ ] Hexagonal con pruebas de ArchUnit, Spring Modulith con Outbox y OpenAPI como fuente con cliente generado.
-- [ ] Gobierno del repo: tablero, plantillas, CODEOWNERS, ramas protegidas, commits convencionales y releases semánticos.
+- [ ] Gobierno del repo: tablero, plantillas, CODEOWNERS, `main` protegida, commits convencionales, releases semánticos, gitleaks y escaneo de secretos de GitHub antes del primer push.
 - [ ] SonarCloud y JaCoCo con umbrales.
 - [ ] ADR iniciales: monolito modular, hexagonal y lo que se dejó fuera.
 - [ ] Modelo de amenazas inicial (STRIDE) y `SECURITY.md`. Actualizarlos al cerrar cada fase.
-- [ ] Seguridad en CI: CodeQL, Dependabot, gitleaks y escaneo de secretos de GitHub.
+- [ ] Seguridad en CI: CodeQL y Dependabot.
 - [ ] Estructura, licencia MIT, `CLAUDE.md`, agentes, Docker, CI, migración inicial y endpoint de salud.
+- [ ] Despliegue temprano en Render y Neon, con memoria y arranque medidos.
+- [ ] Medir en el iPhone si una petición de Atajos sobrevive al arranque en frío de Render, con datos inventados.
 
 **Listo cuando:** un clon nuevo arranca siguiendo el README y CI pasa.
 
@@ -697,7 +707,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 7: portafolio
 
-- [ ] Despliegue, simulador web de notificaciones, video, capturas, diagrama, ADR y README en ambos idiomas.
+- [ ] Despliegue final, simulador web de notificaciones, video, capturas, diagrama, ADR y README en ambos idiomas.
 
 - [ ] OWASP ZAP (escaneo base) contra el entorno desplegado.
 - [ ] k6 en CI con metas de p95, OpenTelemetry y dashboard de Grafana.
@@ -712,7 +722,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 **Listo cuando:** funciona en el iPhone con Expo Go y el README explica el ataque que evita.
 
-> Las "fases" de esta sección forman el MVP. La "Fase 2" de la sección 2 es la versión posterior.
+> Las "fases" de esta sección forman el MVP. Lo que se deja para después está en "Versión posterior (v2)", en la sección 2.
 
 ## 14. Pruebas
 
@@ -732,7 +742,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 | Riesgo | Qué hacer |
 |---|---|
 | Banamex o Banorte podrían no funcionar con el disparador de Atajos | Es la Fase 0; validar antes de programar la captura |
-| Render gratuito se duerme a los 15 minutos y tarda cerca de un minuto en despertar. **Atajos podría agotar su espera y perder la compra** | Medirlo en el iPhone. Si falla, evaluar un ping periódico que no toque la base, otro hosting, o que el atajo guarde localmente lo no enviado |
+| Render gratuito se duerme a los 15 minutos y tarda cerca de un minuto en despertar. **Atajos podría agotar su espera y perder la compra** | Medirlo en el iPhone al cerrar la Fase 1. Si falla, evaluar un ping periódico que no toque la base, otro hosting, o que el atajo guarde localmente lo no enviado |
 | El banco cambia el texto de sus notificaciones | Parser por banco y "Por revisar" |
 | Expo Go necesita un servidor de desarrollo o una actualización publicada | Definir en la Fase 7 cómo lo abrirán otras personas; el video y el simulador web no dependen de esto |
 | Cambian los planes gratuitos | Verificar los límites de Neon, Render y Gemini al desplegar |
