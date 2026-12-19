@@ -40,6 +40,10 @@ An event stays in `event_publication` until its listener finishes. Unfinished ev
 
 CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
 
+## Mobile app
+
+Add libraries with `npx expo install`, so their versions match the SDK, and only if they work in Expo Go. Keep the SDK at the version that Expo Go supports on the App Store. Anything named `EXPO_PUBLIC_` is visible in the app, so it can never hold a secret. Outside development the app only accepts an HTTPS address.
+
 ## Protection of `main`
 
 | Rule | Setting |
