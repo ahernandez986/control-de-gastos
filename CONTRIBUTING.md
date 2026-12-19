@@ -24,6 +24,12 @@ Each module in `backend/` uses these packages. Tests fail if a class breaks the 
 
 A module can only use the public API of another one, without cycles, and cannot be opened with `@NamedInterface` or an open `@ApplicationModule`. Ports use their own paging types instead of Spring Data ones. Shared configuration and generated code also belong to the adapter of a module. The rules cannot see which tables an SQL query names, so review that by hand. If a rule gets in the way, propose an ADR instead of disabling it.
 
+### Events between modules
+
+Publish a record such as `PurchaseConfirmedEvent` from the public API of its module, inside the transaction that makes the change. Its fields can only be `UUID` identifiers. Consume it with `@ApplicationModuleListener`.
+
+An event stays in `event_publication` until its listener finishes. Unfinished events run again when the application starts, so a listener can receive the same event twice and must be idempotent. There is no polling, to let the database suspend. Retries with backoff while the application runs arrive in phase 5.
+
 ## Protection of `main`
 
 | Rule | Setting |

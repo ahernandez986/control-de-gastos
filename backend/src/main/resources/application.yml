@@ -5,10 +5,27 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/gastos}
     username: ${DB_USERNAME:gastos}
     password: ${DB_PASSWORD:}
+    # Without idle connections or keepalive queries, a serverless database can suspend.
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
+      idle-timeout: 60000 # milliseconds
+      keepalive-time: 0
+      data-source-properties:
+        # PostgreSQL error details can contain row values, and errors reach the logs.
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  modulith:
+    events:
+      # Pending events resume when the application starts, not through polling.
+      republish-outstanding-events-on-restart: true
+      completion-mode: delete
+    # Publishes hourly and daily events that nothing uses.
+    moments:
+      enabled: false
 server:
   port: ${PORT:8080}
   shutdown: graceful
