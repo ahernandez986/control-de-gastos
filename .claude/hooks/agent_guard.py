@@ -16,12 +16,12 @@ import shlex
 import sys
 from pathlib import Path
 
-# Allowed options by subcommand. Options that read files or select another
-# repository are left out on purpose.
+# Allowed options by subcommand. Options that read files or reach another
+# repository, including --search with "repo:", are left out on purpose.
 VALUE_OPTIONS = {
     "create": {"--title", "-t", "--body", "-b", "--label", "-l", "--milestone", "-m", "--project", "-p"},
     "edit": {"--title", "-t", "--body", "-b", "--add-label", "--remove-label", "--milestone", "-m", "--add-project"},
-    "list": {"--state", "-s", "--limit", "-L", "--label", "-l", "--milestone", "-m", "--search", "-S", "--json"},
+    "list": {"--state", "-s", "--limit", "-L", "--label", "-l", "--milestone", "-m", "--json"},
     "view": {"--json"},
     "comment": {"--body", "-b"},
 }
