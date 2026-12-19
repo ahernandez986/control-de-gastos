@@ -34,9 +34,9 @@ An event stays in `event_publication` until its listener finishes. Unfinished ev
 
 [api/openapi.yaml](api/openapi.yaml) is the source of truth. To change the API:
 
-1. Edit the contract. Errors use the shared `Problem` response (RFC 9457), and the server never puts exception messages in them.
+1. Edit the contract. Errors use the shared `Problem` response (RFC 9457). List each error status that the app must handle, because `default` accepts any of them.
 2. Regenerate the TypeScript client with `scripts/check-api-client.sh` (Node 24). The first run fails because the client changed; commit the new files in `mobile/src/api/generated` and never edit them by hand.
-3. Implement the change in the backend and add a request for each new operation to `ContractTests`.
+3. Implement the change in the backend and add a request for each new operation to `ContractTests`, with only the required fields. Never copy an exception message into a `ProblemDetail` or a `ResponseStatusException`; tests cannot detect it.
 
 CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
 

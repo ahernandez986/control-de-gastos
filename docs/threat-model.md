@@ -40,5 +40,6 @@ Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agre
   - Los eventos son `record` con campos `UUID`. Las reglas de arquitectura lo comprueban en CI.
   - Los eventos terminados se borran.
   - El detalle de los errores de PostgreSQL, que puede incluir valores de la fila, no se registra.
-- **Riesgo restante:** un evento que siempre falla queda guardado sin fecha límite, solo con su identificador. La cola de errores llega en la Fase 5. Un mensaje de error escrito en el código también podría incluir texto; revisarlo en cada PR. El mensaje principal de PostgreSQL también puede citar un valor inválido; validar antes de convertir texto en SQL.
-- **Verificación:** `OutboxTests` y `ArchitectureTests`.
+  - Los mensajes de los errores inesperados en peticiones web se ocultan antes de llegar a los logs y a la respuesta. Se conservan el tipo de error y su ubicación en el código.
+- **Riesgo restante:** un evento que siempre falla queda guardado sin fecha límite, solo con su identificador. La cola de errores llega en la Fase 5. El mensaje de un error en un listener sí llega a los logs, y un mensaje escrito en el código podría incluir texto; revisarlo en cada PR. El mensaje principal de PostgreSQL también puede citar un valor inválido; validar antes de convertir texto en SQL.
+- **Verificación:** `OutboxTests`, `ArchitectureTests` y `ContractTests`.

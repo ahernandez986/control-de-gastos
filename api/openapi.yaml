@@ -3,7 +3,9 @@ openapi: 3.0.3
 info:
   title: Control de Gastos API
   version: 0.1.0
-  description: Every error uses Problem Details (RFC 9457).
+  description: >-
+    Errors use Problem Details (RFC 9457). The exceptions are an unavailable health check and
+    requests that the web server rejects before they reach the application.
 paths:
   /actuator/health:
     get:
@@ -16,10 +18,16 @@ paths:
             application/vnd.spring-boot.actuator.v3+json:
               schema:
                 $ref: '#/components/schemas/Health'
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
         '503':
           description: Unavailable
           content:
             application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/json:
               schema:
                 $ref: '#/components/schemas/Health'
         default:
@@ -35,7 +43,7 @@ components:
   schemas:
     Health:
       type: object
-      required: [status]
+      required: [status, groups]
       properties:
         status:
           type: string

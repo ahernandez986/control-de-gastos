@@ -22,7 +22,7 @@ public class ApiProbe implements HealthIndicator {
 
 	@GetMapping("/probe/failure")
 	void fail() {
-		throw new IllegalStateException(PRIVATE_TEXT);
+		throw new IllegalStateException(PRIVATE_TEXT, new IllegalArgumentException(PRIVATE_TEXT));
 	}
 
 	@PostMapping("/probe/input")

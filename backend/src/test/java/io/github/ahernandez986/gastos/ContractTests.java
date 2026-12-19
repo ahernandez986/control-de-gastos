@@ -24,26 +24,35 @@ import com.atlassian.oai.validator.report.ValidationReport;
 import io.github.ahernandez986.apiprobe.ApiProbe;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.server.PathContainer;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.function.RouterFunction;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfoHandlerMapping;
+import org.springframework.web.util.pattern.PathPatternParser;
 
 /** Compares the running API with api/openapi.yaml, in both directions. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({ BackendIntegrationTests.Database.class, ApiProbe.class })
+@ExtendWith(OutputCaptureExtension.class)
 class ContractTests {
 
 	private static final Path CONTRACT = Path.of("../api/openapi.yaml");
 
-	/** A successful request for every operation. A new operation fails the tests until it has one. */
+	/**
+	 * A successful request for every operation, with only what the contract requires. A new operation
+	 * fails the tests until it has one.
+	 */
 	private static final Map<String, Example> EXAMPLES = Map.of("GET /actuator/health",
 			new Example("GET", "/actuator/health", ""));
 
@@ -85,11 +94,19 @@ class ContractTests {
 	void everyOperationAnswersAsTheContractSays() throws Exception {
 		assertThat(EXAMPLES.keySet()).isEqualTo(operations());
 
-		for (Example example : EXAMPLES.values()) {
-			HttpResponse<String> response = send(example, "*/*");
+		for (var entry : EXAMPLES.entrySet()) {
+			Example example = entry.getValue();
+			String[] operation = entry.getKey().split(" ");
+			assertThat(example.method()).isEqualTo(operation[0]);
+			assertThat(PathPatternParser.defaultInstance.parse(operation[1])
+				.matches(PathContainer.parsePath(URI.create(example.path()).getPath()))).as(entry.getKey()).isTrue();
 
-			assertThat(response.statusCode()).isBetween(200, 299);
-			assertMatchesContract(response);
+			for (String accept : List.of("*/*", "application/json")) {
+				HttpResponse<String> response = send(example, accept);
+
+				assertThat(response.statusCode()).isBetween(200, 299);
+				assertMatchesContract(response);
+			}
 		}
 	}
 
@@ -129,11 +146,20 @@ class ContractTests {
 		}
 	}
 
+	@Test
+	void unexpectedErrorsAreLoggedWithoutTheirMessages(CapturedOutput output) throws Exception {
+		send(new Example("GET", "/probe/failure", ""), "*/*");
+
+		assertThat(output).contains("java.lang.IllegalStateException", "java.lang.IllegalArgumentException",
+				"ApiProbe.fail")
+			.doesNotContain(ApiProbe.PRIVATE_TEXT);
+	}
+
 	@ParameterizedTest
 	@CsvSource({ "200, application/vnd.spring-boot.actuator.v3+json, {}",
-			"200, application/vnd.spring-boot.actuator.v3+json, '{\"status\": \"INVENTED\"}'",
-			"200, application/vnd.spring-boot.actuator.v3+json, '{\"status\": \"UP\", \"undocumented\": 1}'",
-			"200, text/plain, '{\"status\": \"UP\"}'", //
+			"200, application/vnd.spring-boot.actuator.v3+json, '{\"status\": \"INVENTED\", \"groups\": []}'",
+			"200, application/vnd.spring-boot.actuator.v3+json, '{\"status\": \"UP\", \"groups\": [], \"undocumented\": 1}'",
+			"200, text/plain, '{\"status\": \"UP\", \"groups\": []}'", //
 			"500, application/json, '{\"title\": \"Error\", \"status\": 500}'",
 			"500, application/problem+json, '{\"status\": 500}'" })
 	void responsesThatBreakTheContractAreDetected(int status, String contentType, String body) {

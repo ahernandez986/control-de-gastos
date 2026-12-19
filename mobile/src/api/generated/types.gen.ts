@@ -6,7 +6,7 @@ export type ClientOptions = {
 
 export type Health = {
     status: 'UP' | 'DOWN' | 'OUT_OF_SERVICE' | 'UNKNOWN';
-    groups?: Array<string>;
+    groups: Array<string>;
 };
 
 export type Problem = {
