@@ -27,7 +27,7 @@ describe('HealthScreen', () => {
       expect(screen.queryByRole('button')).toBeNull();
 
       await act(async () => jest.advanceTimersByTime(5_000));
-      expect(screen.getByText('El servidor está despertando…')).toBeTruthy();
+      expect(screen.getByText('El servidor está iniciando…')).toBeTruthy();
 
       await act(async () => finish('available'));
       expect(screen.getByText('Servidor disponible')).toBeTruthy();
@@ -41,13 +41,17 @@ describe('HealthScreen', () => {
     ['unavailable', 'Servidor no disponible'],
     ['unreachable', 'Sin conexión con el servidor'],
   ] as const)('shows the %s error and recovers when retrying', async (result, title) => {
-    mockCheck.mockResolvedValueOnce(result).mockResolvedValueOnce('available');
+    let finish: (result: HealthResult) => void = () => {};
+    mockCheck.mockResolvedValueOnce(result).mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     await render(<App />);
     expect(await screen.findByText(title)).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(screen.getByText('Conectando con el servidor…')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
 
-    expect(await screen.findByText('Servidor disponible')).toBeTruthy();
+    await act(async () => finish('available'));
+    expect(screen.getByText('Servidor disponible')).toBeTruthy();
     expect(mockCheck).toHaveBeenCalledTimes(2);
   });
 

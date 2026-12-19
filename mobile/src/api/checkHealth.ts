@@ -23,7 +23,8 @@ export async function checkHealth(
       client: createClient({ baseUrl }),
       signal: request.signal,
     });
-    if (!response) {
+    // Without data, a successful response was cut off before it finished.
+    if (!response || (response.ok && data === undefined)) {
       return 'unreachable';
     }
     return response.status === 200 && data?.status === 'UP' ? 'available' : 'unavailable';

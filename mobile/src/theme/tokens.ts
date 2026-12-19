@@ -5,6 +5,7 @@ export const colors = {
   text: '#17212B',
   textMuted: '#52606D',
   primary: '#1D4ED8',
+  primaryPressed: '#1E40AF',
   onPrimary: '#FFFFFF',
   success: '#166534',
   /** For alerts only, always with text or an icon. */

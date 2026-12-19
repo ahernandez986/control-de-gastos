@@ -28,7 +28,7 @@ const MESSAGES: Record<HealthState, Message> = {
     color: colors.text,
   },
   slow: {
-    title: 'El servidor está despertando…',
+    title: 'El servidor está iniciando…',
     detail: 'Puede tardar cerca de un minuto. No cierres la app.',
     color: colors.text,
   },
@@ -49,14 +49,15 @@ const MESSAGES: Record<HealthState, Message> = {
   unreachable: {
     icon: '!',
     title: 'Sin conexión con el servidor',
-    detail: 'Revisa tu conexión a internet e intenta de nuevo.',
+    detail: 'No pudimos comunicarnos con el servidor. Revisa tu conexión o intenta más tarde.',
     color: colors.danger,
     action: 'Reintentar',
   },
   unconfigured: {
     icon: '!',
     title: 'Falta configurar el servidor',
-    detail: 'Esta versión de la app no tiene una dirección válida del servidor.',
+    detail:
+      'Esta versión de la app no tiene una dirección válida del servidor. Instala una versión actualizada o avisa al responsable de la app.',
     color: colors.danger,
   },
 };
@@ -66,8 +67,9 @@ export function HealthScreen() {
   const { icon, title, detail, color, action } = MESSAGES[state];
 
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(title);
-  }, [title]);
+    // Queued, because the button that had the focus may have just disappeared.
+    AccessibilityInfo.announceForAccessibilityWithOptions(`${title} ${detail}`, { queue: true });
+  }, [title, detail]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -83,7 +85,9 @@ export function HealthScreen() {
           ) : (
             <ActivityIndicator accessibilityLabel="Cargando" color={colors.primary} size="large" />
           )}
-          <Text style={[styles.heading, { color }]}>{title}</Text>
+          <Text accessibilityRole="header" style={[styles.heading, { color }]}>
+            {title}
+          </Text>
           <Text style={styles.detail}>{detail}</Text>
           {action && (
             <Pressable
@@ -123,6 +127,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.large,
     paddingVertical: spacing.small,
   },
-  pressed: { opacity: 0.8 },
-  buttonText: { color: colors.onPrimary, fontSize: fontSize.body, fontWeight: '600' },
+  pressed: { backgroundColor: colors.primaryPressed },
+  buttonText: { color: colors.onPrimary, fontSize: fontSize.body, fontWeight: '600', textAlign: 'center' },
 });

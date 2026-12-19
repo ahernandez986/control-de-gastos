@@ -53,6 +53,14 @@ describe('checkHealth', () => {
     await expect(checkHealth(BASE_URL, new AbortController().signal)).resolves.toBe('unreachable');
   });
 
+  it('reports a response that is cut off as unreachable', async () => {
+    const response = new Response('', { status: 200, headers: { 'Content-Type': HEALTH_TYPE } });
+    jest.spyOn(response, 'text').mockRejectedValue(new TypeError('Network request failed'));
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(response);
+
+    await expect(checkHealth(BASE_URL, new AbortController().signal)).resolves.toBe('unreachable');
+  });
+
   it('stops waiting after the timeout', async () => {
     neverRespond();
 
