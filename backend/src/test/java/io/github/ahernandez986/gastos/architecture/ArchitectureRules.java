@@ -5,13 +5,19 @@ import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import java.util.List;
+import java.util.UUID;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.lang.ArchRule;
 import org.springframework.modulith.ApplicationModule;
 import org.springframework.modulith.NamedInterface;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Hexagonal rules for every module under a root package.
@@ -91,6 +97,37 @@ enum ArchitectureRules {
 						root + ".*.adapter..")
 				.orShould()
 				.beAnnotatedWith("org.springframework.boot.autoconfigure.SpringBootApplication");
+		}
+	},
+
+	/** Events are stored, so text in them would outlive its deletion date. */
+	EVENTS_CARRY_ONLY_IDENTIFIERS {
+		@Override
+		ArchRule in(String root) {
+			return fields().that()
+				.areDeclaredInClassesThat()
+				.resideInAPackage(root + "..")
+				.and()
+				.areDeclaredInClassesThat()
+				.haveSimpleNameEndingWith("Event")
+				.should()
+				.haveRawType(UUID.class);
+		}
+	},
+
+	/** Keeps every stored event under the naming convention that the previous rule checks. */
+	LISTENERS_RECEIVE_PUBLIC_EVENTS {
+		@Override
+		ArchRule in(String root) {
+			return methods().that()
+				.areDeclaredInClassesThat()
+				.resideInAPackage(root + "..")
+				.and()
+				.areMetaAnnotatedWith(TransactionalEventListener.class)
+				.should()
+				.haveRawParameterTypes(describe("one event from the public API of a module",
+						(List<JavaClass> types) -> types.size() == 1 && types.getFirst().getSimpleName().endsWith("Event")
+								&& resideInAPackage(root + ".*").test(types.getFirst())));
 		}
 	},
 

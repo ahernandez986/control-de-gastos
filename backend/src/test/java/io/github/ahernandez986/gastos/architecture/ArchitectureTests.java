@@ -57,6 +57,8 @@ class ArchitectureTests {
 			"rootclass, CLASSES_LIVE_IN_A_KNOWN_LAYER", //
 			"namedinterface, MODULES_STAY_CLOSED", //
 			"openmodule, MODULES_STAY_CLOSED", //
+			"eventwithtext, EVENTS_CARRY_ONLY_IDENTIFIERS", //
+			"listenerwithtext, LISTENERS_RECEIVE_PUBLIC_EVENTS", //
 			"unknownlayer, CLASSES_LIVE_IN_A_KNOWN_LAYER", //
 			"moduleinternals, MODULE_BOUNDARIES", //
 			"modulecycle, MODULE_BOUNDARIES" })
