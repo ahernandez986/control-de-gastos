@@ -16,9 +16,19 @@ import shlex
 import sys
 from pathlib import Path
 
-ISSUE_COMMANDS = {"create", "edit", "list", "view", "comment"}
-# These could publish a local file or reach another repository.
-DENIED_ISSUE_FLAGS = ("-F", "--body-file", "-R", "--repo", "-T", "--template")
+# Allowed options by subcommand. Options that read files or select another
+# repository are left out on purpose.
+VALUE_OPTIONS = {
+    "create": {"--title", "-t", "--body", "-b", "--label", "-l", "--milestone", "-m", "--project", "-p"},
+    "edit": {"--title", "-t", "--body", "-b", "--add-label", "--remove-label", "--milestone", "-m", "--add-project"},
+    "list": {"--state", "-s", "--limit", "-L", "--label", "-l", "--milestone", "-m", "--search", "-S", "--json"},
+    "view": {"--json"},
+    "comment": {"--body", "-b"},
+}
+SWITCHES = {"view": {"--comments", "-c"}}
+NEEDS_ISSUE_NUMBER = {"edit", "view", "comment"}
+# Operators, comments, globs and expansions that Bash acts on outside quotes.
+UNQUOTED_SPECIALS = set(";&|<>()\n\r#{}*?[]~!")
 
 
 def edit_allowed(path, scopes, root, cwd):
@@ -33,7 +43,7 @@ def edit_allowed(path, scopes, root, cwd):
     )
 
 
-def has_unquoted_operator(command):
+def has_unquoted_special(command):
     quote = None
     for char in command:
         if quote:
@@ -41,31 +51,36 @@ def has_unquoted_operator(command):
                 quote = None
         elif char in "'\"":
             quote = char
-        elif char in ";&|<>()\n\r":
+        elif char in UNQUOTED_SPECIALS:
             return True
     return False
 
 
 def issue_command_allowed(command):
     # Expansion also happens inside double quotes, so reject it everywhere.
-    if any(char in command for char in "$`\\") or has_unquoted_operator(command):
+    if any(char in command for char in "$`\\") or has_unquoted_special(command):
         return False
     try:
         words = shlex.split(command)
     except ValueError:
         return False
-    if len(words) < 3 or words[:2] != ["gh", "issue"] or words[2] not in ISSUE_COMMANDS:
+    if len(words) < 3 or words[:2] != ["gh", "issue"] or words[2] not in VALUE_OPTIONS:
         return False
-    for word in words[3:]:
-        if word.split("=", 1)[0] in DENIED_ISSUE_FLAGS:
+    subcommand, rest, numbers = words[2], iter(words[3:]), 0
+    for word in rest:
+        option, has_value, _ = word.partition("=")
+        if option.startswith("--") and has_value and option in VALUE_OPTIONS[subcommand]:
+            continue
+        if word in VALUE_OPTIONS[subcommand]:
+            if next(rest, None) is None:
+                return False
+        elif word in SWITCHES.get(subcommand, ()):
+            continue
+        elif re.fullmatch(r"[0-9]+", word):
+            numbers += 1
+        else:
             return False
-        # Short flags with more text attached can hide a denied one, as in -wF.
-        if re.match(r"-[A-Za-z].", word):
-            return False
-        # A URL argument can also point to another repository.
-        if word.startswith(("http://", "https://")):
-            return False
-    return True
+    return numbers == (1 if subcommand in NEEDS_ISSUE_NUMBER else 0)
 
 
 def main(argv):

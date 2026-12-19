@@ -8,7 +8,7 @@ hooks:
       hooks:
         - type: command
           command: python3
-          args: ["-I", "${CLAUDE_PROJECT_DIR}/.claude/hooks/agent_guard.py", "edit", "backend/src/test/", "mobile/*.test.ts", "mobile/*.test.tsx", "mobile/*/__tests__/*", "load-tests/"]
+          args: ["-I", "${CLAUDE_PROJECT_DIR}/.claude/hooks/agent_guard.py", "edit", "backend/src/test/", "mobile/*.test.ts", "mobile/*.test.tsx", "mobile/__tests__/*", "mobile/*/__tests__/*", "load-tests/"]
           onFailure: block
 ---
 
