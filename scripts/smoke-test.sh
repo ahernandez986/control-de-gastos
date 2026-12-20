@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="gastos-smoke-$$"
-export DB_PORT="${SMOKE_DB_PORT:-55432}" BACKEND_PORT="${SMOKE_BACKEND_PORT:-58080}"
+export BACKEND_BIND=127.0.0.1 DB_PORT="${SMOKE_DB_PORT:-55432}" BACKEND_PORT="${SMOKE_BACKEND_PORT:-58080}"
 DB_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 export DB_PASSWORD
 

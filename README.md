@@ -23,6 +23,16 @@ npm ci --ignore-scripts
 npm start   # then scan the QR code with the camera
 ```
 
+Expo Go on an iPhone also needs a free Expo account: run `npx expo login` on the computer and sign in to Expo Go with the same account.
+
+The backend only accepts connections from the computer. To reach it from the phone, open its port to your network, only on one you trust:
+
+```bash
+BACKEND_BIND=0.0.0.0 docker compose up --build   # from the root
+```
+
+The database stays closed, and the next start without the variable closes the backend again.
+
 By default the app looks for the backend on port 8080 of the computer. To use another address, copy `mobile/.env.example` to `mobile/.env`.
 
 ## Test
