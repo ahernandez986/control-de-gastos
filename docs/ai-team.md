@@ -37,6 +37,12 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 19 dic 2026 | Confirmar antes de que un agente publique issues y negar la lectura de secretos |
 | 20 dic 2026 | Abrir el backend a la red local solo cuando el dueño lo active, para probar desde el iPhone |
 | 21 dic 2026 | Agregar a los checks obligatorios el cliente de la API, la app y CodeQL |
+| 21 dic 2026 | Activar el reporte privado de vulnerabilidades |
+| 21 dic 2026 | Versiones con release-please y una App de GitHub propia, con su llave en un environment limitado a `main` |
+| 21 dic 2026 | Solo el dueño actualiza `main`; las etiquetas `v*` no se mueven ni se borran; `Release config` pasa a ser obligatorio (12 checks) |
+| 21 dic 2026 | Fusionar solo con rebase, para que el CHANGELOG no repita entradas |
+| 21 dic 2026 | Separar el rol de migraciones del rol de la app en Neon |
+| 21 dic 2026 | Aceptar la prueba de Atajos en el iPhone como cierre del arranque en frío; repetirla en la Fase 5 con el envío real |
 
 ## Revisiones y hallazgos
 
@@ -50,12 +56,17 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 1.8 App | #22 | `designer`: dos problemas de accesibilidad y textos poco claros. `qa`: tres casos menores | Todos corregidos |
 | 1.9 Calidad | #23 | `security`: el token de SonarQube Cloud compartía máquina con las pruebas. `qa`: el umbral se saltaba sin datos de cobertura | Análisis en un job aislado; el build falla sin datos |
 | 1.10 Dependencias | #24 | `security`: faltaba documentar la cadena de suministro. `qa`: una ruta que dependía de la carpeta de ejecución | RP-04 agregado; ruta corregida |
+| 1.11 Documentos | #28 | `security`: una línea revelaba que hubo datos reales y faltaban amenazas (alta de demo, `email_verified`, red local). `qa`: afirmaciones de los ADR que no coincidían con el código | Corregido; segunda revisión de `security` sin hallazgos |
+| Mantenimiento | #29 | `qa`: reintentos de Maven y reglas de Dependabot correctos; reintenta cualquier fallo | Aceptado |
+| 1.12 Versiones | #30 | `security`: con la llave de la App se podía fusionar en `main` sin el dueño, y el secreto era legible desde los PR. `qa`: la tabla de versiones no coincidía con la configuración | Ruleset, environment y etiquetas protegidas; tabla corregida |
+| 1.13 Despliegue | #32, #34, #35 | `qa`: una prueba de privilegios que pasaba con un solo permiso y otra que no reproducía Neon. `security`: la contraseña de migraciones vive en el proceso de la app | Pruebas corregidas; riesgo restante registrado en STRIDE |
 
 **Hallazgos descartados, con su razón:**
 
 - **1.9:** `qa` marcó como alto que el umbral de cobertura no estaba probado. Sí lo estaba, en copias con clases sin pruebas, con pruebas parciales y con pruebas completas; `qa` no tenía permiso para ejecutarlas.
 - **1.10:** `qa` temía que las reglas de Dependabot bloquearan las actualizaciones de seguridad. La documentación de GitHub indica que las reglas por tipo de actualización no las afectan.
 - **1.7:** `security` sugirió cubrir los despachos asíncronos en el filtro de errores. Se pospuso hasta que exista la primera ruta asíncrona.
+- **1.12:** `qa` temía que la ruta `$.packages[''].version` cambiara todas las versiones del lockfile. Una simulación con la librería de release-please cambió solo la raíz.
 
 ## Errores y retrabajo
 
@@ -64,22 +75,28 @@ Se registran para aprender de ellos, no para ocultarlos.
 - **Un commit con una prueba fallando llegó al PR #19.** La protección de `main` impidió fusionarlo. Desde entonces, cada paso que depende de las pruebas corre como script con `set -euo pipefail`.
 - **Configuración inválida:** un valor de Hikari con unidades donde Spring esperaba milisegundos impidió arrancar la app en la 1.6. Las pruebas lo detectaron antes de subir nada.
 - **Errores en scripts propios:** un `wait` bajo `set -e`, un orden de inicialización en Java y una expresión regular que no aceptaba un comentario. Todos se detectaron antes del push.
-- **Fallos externos:** Maven Central limitó las descargas de CI una vez (HTTP 429) y se repitió solo ese trabajo.
+- **Fallos externos:** Maven Central limitó las descargas de CI tres veces (HTTP 429). Se agregaron reintentos con espera; cuando el bloqueo dura más, se repite solo ese trabajo.
 - **El clasificador de permisos bloqueó dos acciones**: cerrar y reabrir un PR para disparar CI, y descargar `actionlint`. No se intentó otra vía.
+- **Una corrección que no existía:** propuse cambiar el mensaje de los commits de fusión para evitar entradas duplicadas en el CHANGELOG, y el dueño lo aprobó. Al aplicarlo, GitHub mostró que la opción ya estaba activa y que ninguna combinación lo evitaba. Se cambió a fusión por rebase.
+- **El primer despliegue con roles separados falló**, por el permiso de conexión de Neon y por la caché AOT. Render mantuvo la versión anterior, así que no hubo caída.
+- **Una llave privada quedó como variable** en lugar de secreto al configurar el environment. Se detectó al revisarlo sin leer su valor, y la llave se cambió.
+- **El directorio temporal de la sesión se borró** mientras corrían mutaciones, y dos quedaron aplicadas en los archivos. Se deshicieron a mano y se verificó; desde entonces cada cambio se guarda en un commit antes de mutarlo.
 - **Excepción a la protección:** el PR #3 se fusionó sin CI, porque era el que agregaba los workflows y GitHub aún no los ejecutaba. Es la única fusión sin checks.
 
 ## Métricas de la Fase 1
 
-Hasta la tarea 1.11, del 19 al 21 de diciembre de 2026.
+Del 19 al 21 de diciembre de 2026, 13 tareas.
 
 | Métrica | Valor |
 |---|---|
-| PR fusionados | 12 contando este: uno por tarea más uno de permisos |
-| Commits en esos PR | 27 sin contar este, de los cuales 7 son correcciones (`fix:`) |
-| Revisiones publicadas en los PR | 20 de agentes, más los análisis de CI |
-| Checks obligatorios en `main` | 11 |
-| Pruebas | 55 del backend y 21 de la app |
-| Alertas abiertas | 0 de CodeQL; 4 medias de Dependabot, aceptadas en RP-04 |
+| PR fusionados | 21: 18 del equipo, 1 de Dependabot y 2 de versiones de la App |
+| Commits en los PR del equipo | 47 sin contar este, de los cuales 11 son correcciones (`fix:`) |
+| Revisiones publicadas en los PR | 31 de agentes, más los análisis de CI |
+| Checks obligatorios en `main` | 12 |
+| Pruebas | 64 del backend y 21 de la app |
+| Versiones | `v0.1.0` y `v0.2.0`, como prerelease |
+| Arranque en frío en Render | De 109 a 130 s a unos 40 s |
+| Alertas abiertas | 0 de CodeQL y de secretos; 1 alta y 3 medias de Dependabot, todas en herramientas de `mobile/` |
 
 ## Infraestructura
 

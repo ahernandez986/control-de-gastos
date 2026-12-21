@@ -665,15 +665,15 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 1: base del repo
 
-- [ ] Hexagonal con pruebas de ArchUnit, Spring Modulith con Outbox y OpenAPI como fuente con cliente generado.
-- [ ] Gobierno del repo: tablero, plantillas, CODEOWNERS, `main` protegida, commits convencionales, releases semánticos, gitleaks y escaneo de secretos de GitHub antes del primer push.
-- [ ] SonarCloud y JaCoCo con umbrales.
-- [ ] ADR iniciales: monolito modular, hexagonal y lo que se dejó fuera.
-- [ ] Modelo de amenazas inicial (STRIDE) y `SECURITY.md`. Actualizarlos al cerrar cada fase.
-- [ ] Seguridad en CI: CodeQL y Dependabot.
-- [ ] Estructura, licencia MIT, `CLAUDE.md`, agentes, Docker, CI, migración inicial y endpoint de salud.
-- [ ] Despliegue temprano en Render y Neon, con memoria y arranque medidos.
-- [ ] Medir en el iPhone si una petición de Atajos sobrevive al arranque en frío de Render, con datos inventados.
+- [x] Hexagonal con pruebas de ArchUnit, Spring Modulith con Outbox y OpenAPI como fuente con cliente generado.
+- [x] Gobierno del repo: tablero, plantillas, CODEOWNERS, `main` protegida, commits convencionales, releases semánticos, gitleaks y escaneo de secretos de GitHub antes del primer push.
+- [x] SonarCloud y JaCoCo con umbrales.
+- [x] ADR iniciales: monolito modular, hexagonal y lo que se dejó fuera.
+- [x] Modelo de amenazas inicial (STRIDE) y `SECURITY.md`. Actualizarlos al cerrar cada fase.
+- [x] Seguridad en CI: CodeQL y Dependabot.
+- [x] Estructura, licencia MIT, `CLAUDE.md`, agentes, Docker, CI, migración inicial y endpoint de salud.
+- [x] Despliegue temprano en Render y Neon, con memoria y arranque medidos.
+- [x] Medir en el iPhone si una petición de Atajos sobrevive al arranque en frío de Render, con datos inventados.
 
 **Listo cuando:** un clon nuevo arranca siguiendo el README y CI pasa.
 
