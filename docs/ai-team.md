@@ -43,6 +43,19 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 21 dic 2026 | Fusionar solo con rebase, para que el CHANGELOG no repita entradas |
 | 21 dic 2026 | Separar el rol de migraciones del rol de la app en Neon |
 | 21 dic 2026 | Aceptar la prueba de Atajos en el iPhone como cierre del arranque en frío; repetirla en la Fase 5 con el envío real |
+| 21 dic 2026 | Fase 2, reautenticación con la opción A: sesión efímera de iOS y login completo con Google, con el mismo `sub` y hace menos de 5 minutos. Si la tarea 2.1 falla, la opción C queda como respaldo |
+| 21 dic 2026 | Fase 2: el aviso de privacidad se acepta al completar el login con Google; solo una versión nueva muestra una pantalla explícita |
+| 21 dic 2026 | Fase 2: rechazar un aviso nuevo cierra la sesión y ofrece borrar la cuenta |
+| 21 dic 2026 | Fase 2: al borrar una cuenta queda un evento con `user_id` nulo durante 90 días |
+| 21 dic 2026 | Fase 2: un correo no autorizado solo deja un log sin el correo y una métrica |
+| 21 dic 2026 | Fase 2: la IP nunca se guarda |
+| 21 dic 2026 | Fase 2: los tokens revocados se rechazan con una lista en memoria |
+| 21 dic 2026 | Fase 2: el token de renovación vence a los 30 días del último uso |
+| 21 dic 2026 | Fase 2: el demo permite 3 altas por hora por IP y 50 usuarios activos, con estados vacíos hasta la Fase 3 |
+| 21 dic 2026 | Fase 2: el dueño da un correo de contacto dedicado en la tarea 2.12 |
+| 21 dic 2026 | Fase 2: la reautenticación se prueba contra Render, sin servicios de pago. ngrok, con su dominio fijo gratuito, solo se usa para ensayar; Cloudflare no, porque un nombre fijo exige un dominio propio |
+| 21 dic 2026 | Fase 2: la tarea 2.1 va en dos PR, porque Render solo despliega `main`. El primero agrega una página temporal de regreso; el segundo la borra y registra el resultado, que el ADR 0006 cita en la tarea 2.3 |
+| 21 dic 2026 | Fase 2: el demo se purga sin un cron de GitHub Actions, y el backend también usa PKCE en su petición a Google |
 
 ## Revisiones y hallazgos
 
