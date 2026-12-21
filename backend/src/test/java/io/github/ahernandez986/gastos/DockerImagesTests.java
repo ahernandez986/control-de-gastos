@@ -32,8 +32,15 @@ class DockerImagesTests {
 		assertThat(entrypoint.find()).as("entrypoint").isTrue();
 
 		List<String> trained = List.of(training.group(1).trim().split("\\s+"));
-		List<String> run = Pattern.compile("\"(-[^\"]+)\"").matcher(entrypoint.group(1)).results().map(m -> m.group(1)).toList();
-		assertThat(run).contains("-XX:AOTCache=app.aot").containsAll(trained);
+		List<String> run = Pattern.compile("\"(-[^\"]+)\"")
+			.matcher(entrypoint.group(1))
+			.results()
+			.map(m -> m.group(1))
+			.takeWhile(option -> !option.equals("-jar"))
+			.toList();
+		assertThat(run).contains("-XX:AOTCache=app.aot");
+		assertThat(run.stream().filter(option -> !option.equals("-XX:AOTCache=app.aot")).toList())
+			.containsExactlyInAnyOrderElementsOf(trained);
 		assertThat(trained).anyMatch(option -> option.startsWith("-Xmx")).noneMatch(option -> option.contains("RAMPercentage"));
 	}
 
