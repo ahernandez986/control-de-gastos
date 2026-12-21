@@ -65,7 +65,7 @@ flowchart LR
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado, con pruebas entre dos usuarios. El demo usa usuarios aislados que se borran a las 24 h | Fase 2 y 3 |
-| T | La base cambia fuera del control de versiones | Solo migraciones de Flyway. En Neon, el rol de la app es dueño de su base, pero no crea roles ni bases | Flyway: implementado (1.4). Rol: configurado en Neon |
+| T | La base cambia fuera del control de versiones | Solo migraciones de Flyway, con un rol de migraciones dueño de la base que no crea roles ni bases. La app usa otro rol, que solo se conecta y lee y escribe datos | Flyway: implementado (1.4). Rol: configurado en Neon |
 | R | No queda rastro del borrado de una cuenta | Evento de seguridad al borrar, sin datos sensibles | Fase 2 |
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |

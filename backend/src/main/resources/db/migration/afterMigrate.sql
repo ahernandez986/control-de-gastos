@@ -24,4 +24,8 @@ BEGIN
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I', app_role);
   EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I', app_role);
   EXECUTE format('REVOKE ALL ON flyway_schema_history FROM %I', app_role);
+  -- GRANT only warns when the migration role may not grant, so the result is checked.
+  IF NOT has_database_privilege(app_role, current_database(), 'CONNECT') THEN
+    RAISE EXCEPTION 'The application role % cannot connect to this database', app_role;
+  END IF;
 END $do$;
