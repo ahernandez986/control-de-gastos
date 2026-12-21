@@ -102,6 +102,14 @@ flowchart LR
 - **Se elimina cuando:** exista compilación nativa. Entonces se retira `exp://` y se acepta solo el esquema propio.
 - **Verificación:** pruebas de la Fase 2 para URL no listada, verificador ausente o incorrecto, código vencido y código reutilizado.
 
+#### Excepción temporal de la tarea 2.1
+
+- **Estado:** propuesta en el PR #57; el dueño la acepta al fusionarlo. Se retira en el segundo PR de la tarea, que borra la página.
+- **Qué cambia:** la página `/spike/reauth.html` prueba la reautenticación con el flujo implícito de Google, sin PKCE ni código de un solo uso. El ID token llega en el fragmento de la URL, que no llega al servidor, y la página lo borra del historial.
+- **Lista de regreso:** no es exacta. Acepta cualquier `exp://` con IP privada, puerto y la ruta `/--/reauth`, porque la IP de Expo Go cambia con la red.
+- **Riesgo restante:** otro proyecto de Expo Go en la misma red, o un enlace armado con el ID de cliente público, puede recibir `iat`, `auth_time`, el `nonce` y un hash corto del `sub`. Nunca recibe el token ni el correo. El resultado no está firmado, así que solo sirve para medir y nunca para autorizar.
+- **Controles:** CSP sin scripts en línea, sin referer, sin logs; un cliente OAuth exclusivo con solo el permiso `openid`, cuya dirección de regreso se borra en Google al terminar. El hash del `sub` no se publica: solo se registra si coincide.
+
 ## Riesgos con controles
 
 ### RP-01: instrucciones maliciosas dirigidas a los agentes de desarrollo
