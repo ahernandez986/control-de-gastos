@@ -5,8 +5,12 @@
 // removes the fragment from the address bar and history, then returns to the app with only the
 // claims the test records. It never forwards the token, the email or the full sub.
 (function () {
-	// Only the Expo Go return address of the test is accepted, so the page is not an open redirect.
-	const RETURN_URL = /^exp:\/\/[A-Za-z0-9.-]{1,253}(:\d{1,5})?\/--\/reauth$/;
+	// Only an Expo Go development server on a private IPv4 address, with its port, is accepted.
+	// Another project on the same network could still receive the result, which holds no token
+	// (temporary exception to RA-01 in docs/threat-model.md).
+	const OCTET = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
+	const PRIVATE_IPV4 = `(10(\\.${OCTET}){3}|172\\.(1[6-9]|2\\d|3[01])(\\.${OCTET}){2}|192\\.168(\\.${OCTET}){2})`;
+	const RETURN_URL = new RegExp(`^exp://${PRIVATE_IPV4}:[1-9]\\d{1,4}/--/reauth$`);
 	const NONCE = /^[A-Za-z0-9_-]{16,128}$/;
 	const ERROR_CODE = /^[a-z_]{1,64}$/;
 
