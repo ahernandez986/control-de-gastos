@@ -18,6 +18,8 @@ jobs:
     name: Release pull request
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The app key lives in this environment, which only accepts main.
+    environment: release
     steps:
       # A token from the project's GitHub App, so the release pull request
       # runs CI. Pull requests opened with GITHUB_TOKEN do not.

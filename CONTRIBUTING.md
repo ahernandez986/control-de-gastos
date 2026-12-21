@@ -81,7 +81,7 @@ Releases are marked as prereleases while the project is before 1.0.0; remove `pr
 **The release app.** Pull requests opened with the default `GITHUB_TOKEN` do not run CI, so the release pull request could never be merged. The workflow uses a token from a GitHub App owned by the maintainer instead:
 
 - installed only on this repository, with read and write access to contents, pull requests and issues;
-- its client ID is the `RELEASE_APP_CLIENT_ID` variable and its private key the `RELEASE_APP_PRIVATE_KEY` secret;
+- its client ID is the `RELEASE_APP_CLIENT_ID` variable and its private key the `RELEASE_APP_PRIVATE_KEY` secret, both in the `release` environment, which only accepts `main`, so workflows on other branches cannot read them;
 - the token lasts one hour and is revoked when the job ends;
 - it is only used by the `Release` workflow, which runs on pushes to `main`, never on pull requests;
 - it cannot bypass the protection of `main`.
