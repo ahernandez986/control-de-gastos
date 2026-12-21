@@ -43,3 +43,14 @@ Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agre
   - Los mensajes de los errores inesperados en peticiones web se ocultan antes de llegar a los logs y a la respuesta. Se conservan el tipo de error y su ubicación en el código.
 - **Riesgo restante:** un evento que siempre falla queda guardado sin fecha límite, solo con su identificador. La cola de errores llega en la Fase 5. El mensaje de un error en un listener sí llega a los logs, y un mensaje escrito en el código podría incluir texto; revisarlo en cada PR. El mensaje principal de PostgreSQL también puede citar un valor inválido; validar antes de convertir texto en SQL.
 - **Verificación:** `OutboxTests`, `ArchitectureTests` y `ContractTests`.
+
+### RP-03: robo de `SONAR_TOKEN` en CI
+
+- **Estado:** controles implementados en la tarea 1.9.
+- **Riesgo:** el token permite publicar análisis en SonarQube Cloud con la cuenta del dueño. Una dependencia comprometida que corra en las pruebas podría robarlo o alterar Maven para robarlo después.
+- **Controles:**
+  - El análisis corre en otro job, en una máquina limpia y sin la caché de Maven. Solo recibe las clases compiladas y el reporte de cobertura, que son datos y no se ejecutan.
+  - Solo el paso del análisis recibe el token. Las acciones están fijadas por SHA y los permisos son de solo lectura.
+  - Los PR desde forks y de Dependabot no reciben secretos y omiten el análisis.
+- **Riesgo restante:** el job del análisis usa el `pom.xml` y el wrapper de Maven de la rama, así que una rama de este repositorio podría alterarlos. Solo el dueño puede crear ramas aquí. Código malicioso en las pruebas tampoco llega al token, pero podría alterar las clases o el reporte y falsear el resultado del análisis. El token es personal y caduca; el dueño tiene un recordatorio para renovarlo. Si SonarQube Cloud ofrece en el plan gratuito un token limitado a este proyecto, conviene cambiarlo.
+- **Verificación:** revisión del workflow en cada PR que lo cambie.
