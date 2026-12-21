@@ -29,7 +29,7 @@ RUN set -eu; \
     su postgres -c "pg_ctl -D /tmp/pg -o '-c listen_addresses=127.0.0.1' -w start" >/dev/null; \
     su postgres -c "createdb -U gastos gastos"; \
     DB_URL=jdbc:postgresql://127.0.0.1:5432/gastos DB_USERNAME=gastos \
-      /opt/java/openjdk/bin/java -XX:AOTCacheOutput=app.aot -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 \
+      /opt/java/openjdk/bin/java -XX:AOTCacheOutput=app.aot -Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1 \
       -Dspring.context.exit=onRefresh -jar app.jar >/tmp/training.log 2>&1 \
       || { cat /tmp/training.log; exit 1; }; \
     test -s app.aot; \
@@ -41,6 +41,8 @@ COPY --from=train /app /app
 USER 10001
 EXPOSE 8080
 # Render's free plan has 512 MB and 0.1 CPU: a small heap, the serial collector and the
-# quick C1 compiler start faster there. The cache must be used with the same options.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=60", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", \
+# quick C1 compiler start faster there. The cache must be used with the same options, and
+# the heap is fixed, not a percentage: Render's JVM sees the host's memory, and a large heap
+# turns off compressed pointers, which makes the cache unusable. DockerImagesTests checks it.
+ENTRYPOINT ["java", "-Xmx256m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", \
             "-XX:AOTCache=app.aot", "-jar", "app.jar"]

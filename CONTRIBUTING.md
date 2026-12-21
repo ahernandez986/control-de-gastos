@@ -111,11 +111,11 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 **Startup.** The free plan has 0.1 CPU and 512 MB, and the service sleeps after 15 minutes without requests. To wake up faster, the image:
 
 - records a Java AOT cache while it is built, by starting the app once against a throwaway PostgreSQL. The training stage uses the same image as `docker-compose.yml`, which `DockerImagesTests` checks;
-- runs with the serial collector, the C1 compiler only and 60% of the memory for the heap. The cache only works with the same options it was recorded with.
+- runs with the serial collector, the C1 compiler only and a fixed 256 MB heap. The cache only works with the same options it was recorded with, and a heap set as a percentage would follow the host's memory on Render, which is much larger than the 512 MB limit, and disable the cache.
 
 `scripts/smoke-test.sh` fails if the JVM cannot use the cache, instead of letting it start slowly without it.
 
-**Database roles.** Flyway connects as the owner of the database; the application connects as a role that can only read and write data. `afterMigrate.sql` grants that role, named by `DB_USERNAME`, access to every table after each migration, except the migration history. The start fails if that role does not exist or its name is not a plain identifier, instead of running without the grants. Spring Modulith's own schema creation is off, so Flyway is the only one that changes the schema. Locally and in CI both are the same role.
+**Database roles.** Flyway connects as the owner of the database; the application connects as a role that can only read and write data. `afterMigrate.sql` grants that role, named by `DB_USERNAME`, the right to connect, which Neon removes from new databases, and access to every table after each migration, except the migration history. The start fails if that role does not exist or its name is not a plain identifier, instead of running without the grants. Spring Modulith's own schema creation is off, so Flyway is the only one that changes the schema. Locally and in CI both are the same role.
 
 | Render variable | Value |
 |---|---|
