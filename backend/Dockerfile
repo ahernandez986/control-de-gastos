@@ -4,7 +4,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends unzip && rm -rf
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN ./mvnw -B -q dependency:go-offline
+# Maven Central sometimes limits shared CI runners (HTTP 429), so the downloads are retried with a wait.
+RUN for attempt in 1 2 3 4; do \
+      ./mvnw -B -q dependency:go-offline && break; \
+      [ "$attempt" = 4 ] && exit 1; \
+      echo "Download failed, retrying in $((attempt * 20)) s" >&2; sleep $((attempt * 20)); \
+    done
 COPY src src
 # Tests need Docker, so they run in their own CI job instead of here.
 RUN ./mvnw -B -q package -DskipTests

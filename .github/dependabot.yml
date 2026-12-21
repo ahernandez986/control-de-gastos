@@ -44,10 +44,35 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: [version-update:semver-minor, version-update:semver-major]
+      # The SDK requires exact versions of these, even for patches (#27 proposed a React that SDK 58 rejects).
+      - dependency-name: "expo"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "expo-*"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "react"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "react-dom"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "react-native"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "react-native-*"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "@types/react"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "jest-expo"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "eslint-config-expo"
+        update-types: [version-update:semver-patch]
+      - dependency-name: "typescript"
+        update-types: [version-update:semver-patch]
 
   # A new generator may change the client: run scripts/check-api-client.sh and commit the result.
   - package-ecosystem: npm
     directory: /api
+    ignore:
+      # @hey-api/openapi-ts 0.99.0 fails with TypeScript 7 (#25). Remove when the generator supports it.
+      - dependency-name: "typescript"
+        update-types: [version-update:semver-major]
     schedule:
       interval: weekly
       day: monday
