@@ -104,7 +104,8 @@ Para probar opciones sin desplegar, se reprodujeron los límites de Render en lo
 | Anterior: 75% de heap, opciones por defecto | 224 s | 219 MB |
 | Recolector serial y solo el compilador C1 | 99 s | 165 MB |
 | Lo anterior más la caché AOT de Java 25 | 55 s | 136 MB |
-| Imagen final del PR #32: lo anterior con 60% de heap | 59 s | 134 MB |
+| Imagen del PR #32: lo anterior con 60% de heap | 59 s | 134 MB |
+| Imagen actual (PR #34): heap fijo de 256 MB | 57 s | 135 MB después de 20 peticiones |
 
 La CPU local limitada es más lenta que la de Render, así que las cifras sirven para comparar, no como tiempos reales.
 
@@ -114,23 +115,23 @@ La CPU local limitada es más lenta que la de Render, así que las cifras sirven
 
 - **Sin permiso de conexión.** Neon quita `CONNECT` a `PUBLIC` en las bases que crea, así que el rol de la app no podía conectarse. Las pruebas no lo detectaron porque PostgreSQL sí lo permite por defecto. Ahora `afterMigrate.sql` da ese permiso, y la prueba quita `CONNECT` igual que Neon.
 - **La caché AOT no se usó.** La JVM de Render ve la memoria de la máquina, no el límite de 512 MB. Con un heap del 60 %, el heap salía tan grande que desactivaba los punteros comprimidos, y la caché grabada con ellos dejó de servir. Se reprodujo en local con un heap de 40 GB. Ahora el heap es fijo, de 256 MB, y una prueba exige que el entrenamiento y la ejecución usen las mismas opciones de la JVM.
-- **Arranque sin caché en Render:** unos 43 s hasta fallar al conectarse, contra 109 a 130 s de la imagen anterior. La CPU de Render es más rápida que la limitada en local.
+- **Arranque sin caché en Render:** en el despliegue fallido, unos 43 s hasta el error de conexión, contra 109 a 130 s de la imagen anterior. La CPU de Render es más rápida que la limitada en local.
 
 **Resultado en Render**, 21 de diciembre de 2026:
 
 | Imagen | Arranque de Spring, según el log | Respuesta con el servidor dormido |
 |---|---|---|
-| Anterior | 112.7 s | 109 s y 130 s |
-| Serial y C1, sin caché | 39.1 s | No se midió |
+| Anterior | 112.7 s, en el despertar que tardó 130 s | 109 s y 130 s, en dos despertares |
+| Serial y C1, sin caché (primer despliegue del PR #32, aún con un solo rol) | 39.1 s | No se midió |
 | **Actual, con caché AOT** | **24.0 s** | **39.7 s** desde aquí; menos de 40 s en Safari del iPhone |
 
-Despierto responde en 0.12 a 0.20 s. Los log ya no muestran errores de la caché. De los 39.7 s, unos 24 s son de Spring y el resto es lo que tarda Render en levantar el contenedor.
+Despierto responde en 0.12 a 0.20 s. Los logs ya no muestran errores de la caché. De los 39.7 s, unos 24 s son de Spring y el resto es lo que tarda Render en levantar el contenedor.
 
-**Memoria:** el plan gratuito de Render no muestra métricas de memoria. Con los mismos límites en local, la app usa 134 MB de 512 MB. El heap está topado en 256 MB, y si se agota la JVM se cierra para que Render la reinicie.
+**Memoria:** el plan gratuito de Render no muestra métricas de memoria. Con la imagen actual y los mismos límites en local, la app usa 135 MB de 512 MB. El heap está topado en 256 MB, y si se agota la JVM se cierra para que Render la reinicie.
 
-**Base de datos:** el rol de la app, `gastos_runtime`, se creó con SQL y no pertenece a `neon_superuser`. El rol de migraciones, `gastos_app`, tampoco pertenece a `neon_superuser`, no puede crear roles y es dueño de las tablas. La verificación de salud, que consulta la base, responde `UP` con el rol limitado.
+**Base de datos:** el rol de la app, `gastos_runtime`, se creó con SQL y no pertenece a `neon_superuser`. El rol de migraciones, `gastos_app`, tampoco pertenece a `neon_superuser`, no puede crear roles y es dueño de las tablas. La verificación de salud completa, `/actuator/health`, que a diferencia de la de Render sí consulta la base, responde `UP` con el rol limitado.
 
 **Pendiente:**
 
-- Probar con **Atajos** que una petición sobrevive al arranque en frío. Safari espera más que Atajos, así que la prueba del iPhone no lo responde. La decisión sobre cuándo hacerla es del dueño.
+- Probar con **Atajos** que una petición sobrevive al arranque en frío. Safari espera más que Atajos, así que la prueba del iPhone no lo responde. Se propuso hacerla en la Fase 5, con el envío real; lo decide el dueño.
 - Decidir si conviene un ping periódico que no toque la base. Con 40 s, solo hará falta si Atajos no aguanta esa espera.
