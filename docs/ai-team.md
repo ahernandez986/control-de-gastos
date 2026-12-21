@@ -93,9 +93,25 @@ Configurada por el dueño el 19 de diciembre de 2026. Los secretos viven solo en
 
 **Límites gratuitos que condicionan el diseño:** Neon da 100 horas de cómputo al mes y se suspende tras 5 minutos sin actividad, por eso no hay sondeos a la base. Render da 512 MB y 0.1 CPU, y se duerme tras 15 minutos.
 
-**Pendiente para la tarea 1.13:**
+### Arranque en frío (tarea 1.13)
 
-- Una petición tardó 81 s en despertar el servidor. Hay que medir si Atajos espera ese tiempo sin perder la compra.
-- Medir la memoria del backend en Render.
+El 21 de diciembre de 2026, con el servidor dormido, la verificación de salud tardó **109 s** en responder por HTTPS. Despierto, responde en menos de medio segundo.
+
+Para probar opciones sin desplegar, se reprodujeron los límites de Render en local: contenedor con 0.1 CPU y 512 MB, y PostgreSQL 18 aparte.
+
+| Imagen | Arranque de Spring | Memoria después de 5 peticiones |
+|---|---|---|
+| Anterior: 75% de heap, opciones por defecto | 224 s | 219 MB |
+| Recolector serial y solo el compilador C1 | 99 s | 165 MB |
+| Lo anterior más la caché AOT de Java 25 | 55 s | 136 MB |
+| Imagen final: lo anterior con 60% de heap | 59 s | 134 MB |
+
+La CPU local limitada es más lenta que la de Render, así que las cifras sirven para comparar, no como tiempos reales. Las mediciones en Render y la prueba de Atajos en el iPhone se registran después de desplegar.
+
+**Hallazgo:** Spring Modulith 2.2 crea su tabla de eventos al arrancar si no se desactiva (`schema-initialization` está activo por defecto). Se descubrió al separar los roles de la base, porque el rol de la app ya no podía crear tablas. Ahora solo Flyway cambia el esquema.
+
+**Pendiente:**
+
+- Medir en Render el arranque y la memoria con la imagen nueva.
+- Probar con Atajos en el iPhone si una petición sobrevive al arranque en frío.
 - Decidir si conviene un ping periódico que no toque la base.
-- Separar el rol de migraciones del rol de la app, que hoy es dueño de la base ([STRIDE, datos guardados](threat-model.md#datos-guardados)).
