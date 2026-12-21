@@ -52,5 +52,17 @@ Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agre
   - El análisis corre en otro job, en una máquina limpia y sin la caché de Maven. Solo recibe las clases compiladas y el reporte de cobertura, que son datos y no se ejecutan.
   - Solo el paso del análisis recibe el token. Las acciones están fijadas por SHA y los permisos son de solo lectura.
   - Los PR desde forks y de Dependabot no reciben secretos y omiten el análisis.
-- **Riesgo restante:** el job del análisis usa el `pom.xml` y el wrapper de Maven de la rama, así que una rama de este repositorio podría alterarlos. Solo el dueño puede crear ramas aquí. Código malicioso en las pruebas tampoco llega al token, pero podría alterar las clases o el reporte y falsear el resultado del análisis. El token es personal y caduca; el dueño tiene un recordatorio para renovarlo. Si SonarQube Cloud ofrece en el plan gratuito un token limitado a este proyecto, conviene cambiarlo.
+- **Riesgo restante:** el job del análisis usa el `pom.xml` y el wrapper de Maven de la rama, así que una rama de este repositorio podría alterarlos. Solo el dueño puede crear ramas aquí. Código malicioso en las pruebas tampoco llega al token, pero podría alterar las clases o el reporte y falsear el resultado del análisis. Las acciones las actualiza Dependabot, así que esos PR se revisan con cuidado (RP-04). El token es personal y caduca; el dueño tiene un recordatorio para renovarlo. Si SonarQube Cloud ofrece en el plan gratuito un token limitado a este proyecto, conviene cambiarlo.
 - **Verificación:** revisión del workflow en cada PR que lo cambie.
+
+### RP-04: dependencias, acciones o imágenes comprometidas
+
+- **Estado:** controles implementados en la tarea 1.10.
+- **Riesgo:** una versión maliciosa de una librería, una acción de GitHub o una imagen de Docker podría ejecutar código en CI, en el teléfono del dueño o en producción. Render despliega `main` en cuanto pasa CI.
+- **Controles:**
+  - Las acciones están fijadas por SHA y las imágenes por digest. Las pruebas usan la misma imagen de PostgreSQL que Docker Compose.
+  - Los lockfiles de npm fijan versiones con integridad, y `npm ci --ignore-scripts` no ejecuta scripts de instalación. El wrapper de Maven verifica su SHA-256.
+  - Dependabot espera 7 días antes de proponer una versión nueva. Ningún PR se fusiona automáticamente.
+  - CodeQL analiza el código y los workflows en cada PR y cada lunes.
+- **Riesgo restante:** las actualizaciones de seguridad no esperan esos 7 días. La imagen auxiliar `testcontainers/ryuk` se descarga por etiqueta y accede a Docker durante las pruebas, aunque en ese job no hay secretos. Las dependencias de Maven no están fijadas por hash. Al cerrar la tarea 1.10 quedan 4 alertas medias abiertas, de `glob` y `minimatch`, en herramientas de compilación y pruebas de la app: corregirlas exige cambiar de versión mayor.
+- **Verificación:** alertas de CodeQL y de Dependabot en la pestaña Security del repositorio.
