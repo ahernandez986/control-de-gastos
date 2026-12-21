@@ -60,6 +60,33 @@ CI fails if a route is missing from the contract or the API, if a response does 
 
 Add libraries with `npx expo install`, so their versions match the SDK, and only if they work in Expo Go. Keep the SDK at the version that Expo Go supports on the App Store. Anything named `EXPO_PUBLIC_` is visible in the app, so it can never hold a secret. Outside development the app only accepts an HTTPS address.
 
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org/) and are calculated from the commits by [release-please](https://github.com/googleapis/release-please). The whole repository shares one version.
+
+1. After each merge to `main`, the `Release` workflow opens or updates a pull request named `chore: release X.Y.Z`. It updates `CHANGELOG.md` and the version in `version.txt`, `backend/pom.xml`, `mobile/package.json`, `mobile/package-lock.json` and `mobile/app.json`.
+2. The release pull request runs the same checks as any other. Merge it when the version should be published; until then it keeps collecting changes.
+3. Merging it creates the `vX.Y.Z` tag and the GitHub release with the same notes.
+
+| Commit | Before 1.0.0 | From 1.0.0 |
+|---|---|---|
+| `fix:`, `perf:` | Patch | Patch |
+| `feat:` | Minor | Minor |
+| `feat!:` or `BREAKING CHANGE:` | Minor | Major |
+| `docs:`, `test:`, `build:`, `ci:`, `refactor:` | Listed in the changelog, no new version on their own | Same |
+
+Releases are marked as prereleases while the project is before 1.0.0; remove `prerelease` from `release-please-config.json` for the first stable one. Never edit the versions by hand: the `Release config` check fails if they disagree.
+
+**The release app.** Pull requests opened with the default `GITHUB_TOKEN` do not run CI, so the release pull request could never be merged. The workflow uses a token from a GitHub App owned by the maintainer instead:
+
+- installed only on this repository, with read and write access to contents, pull requests and issues;
+- its client ID is the `RELEASE_APP_CLIENT_ID` variable and its private key the `RELEASE_APP_PRIVATE_KEY` secret;
+- the token lasts one hour and is revoked when the job ends;
+- it is only used by the `Release` workflow, which runs on pushes to `main`, never on pull requests;
+- it cannot bypass the protection of `main`.
+
+If the key leaks, delete it in the app settings, generate a new one and update the secret.
+
 ## Protection of `main`
 
 | Rule | Setting |
