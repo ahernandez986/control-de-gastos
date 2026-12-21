@@ -30,6 +30,12 @@ Publish a record such as `PurchaseConfirmedEvent` from the public API of its mod
 
 An event stays in `event_publication` until its listener finishes. Unfinished events run again when the application starts, so a listener can receive the same event twice and must be idempotent. There is no polling, to let the database suspend. Retries with backoff while the application runs arrive in phase 5.
 
+## Quality gates
+
+`./mvnw verify` fails if a `domain` or `application` package has less than 80% line or branch coverage. Each package counts on its own, and packages without classes do not count. The report is in `backend/target/site/jacoco/index.html`.
+
+CI then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/overview?id=ahernandez986_control-de-gastos), which comments on pull requests. Its verdict is information, not a required check. Pull requests from forks and Dependabot skip it because they receive no secrets.
+
 ## API contract
 
 [api/openapi.yaml](api/openapi.yaml) is the source of truth. To change the API:

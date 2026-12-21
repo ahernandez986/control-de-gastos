@@ -14,10 +14,14 @@ jobs:
     name: Backend tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      # Pull requests from forks and from Dependabot receive no secrets, so they skip the analysis.
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # SonarQube Cloud uses the history to find new code
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -26,6 +30,14 @@ jobs:
           cache-dependency-path: backend/pom.xml
       - run: ./mvnw -B verify
         working-directory: backend
+      # Only this step sees the token. An outage at SonarQube Cloud does not block merges.
+      - name: SonarQube Cloud analysis
+        if: env.HAS_SONAR_TOKEN == 'true'
+        continue-on-error: true
+        run: ./mvnw -B sonar:sonar
+        working-directory: backend
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   compose:
     name: Compose smoke test
