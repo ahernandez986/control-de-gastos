@@ -26,17 +26,23 @@ class DockerImagesTests {
 	@Test
 	void cacheIsRecordedWithTheOptionsTheImageRunsWith() throws IOException {
 		String dockerfile = Files.readString(DOCKERFILE);
-		Matcher training = Pattern.compile("-XX:AOTCacheOutput=app\\.aot ((?:-\\S+ )+?)\\\\").matcher(dockerfile);
+		Matcher training = Pattern.compile("-XX:AOTCacheOutput=app\\.aot(.*?)-jar app\\.jar", Pattern.DOTALL)
+			.matcher(dockerfile);
 		Matcher entrypoint = Pattern.compile("ENTRYPOINT \\[\"java\", ((?:\"-[^\"]+\",\\s*\\\\?\\s*)+)").matcher(dockerfile);
 		assertThat(training.find()).as("training command").isTrue();
 		assertThat(entrypoint.find()).as("entrypoint").isTrue();
 
-		List<String> trained = List.of(training.group(1).trim().split("\\s+"));
+		// Every JVM option of the training command, across its continued lines; system properties do not matter.
+		List<String> trained = Pattern.compile("\\s+")
+			.splitAsStream(training.group(1).replace("\\", " "))
+			.filter(option -> option.startsWith("-X"))
+			.toList();
 		List<String> run = Pattern.compile("\"(-[^\"]+)\"")
 			.matcher(entrypoint.group(1))
 			.results()
 			.map(m -> m.group(1))
 			.takeWhile(option -> !option.equals("-jar"))
+			.filter(option -> option.startsWith("-X"))
 			.toList();
 		assertThat(run).contains("-XX:AOTCache=app.aot");
 		assertThat(run.stream().filter(option -> !option.equals("-XX:AOTCache=app.aot")).toList())

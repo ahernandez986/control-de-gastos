@@ -20,13 +20,22 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Production setup: Flyway migrates with the owner role and the application uses a role limited to data. */
+/**
+ * Production setup, as on Neon: a database owned by a migration role that is not a superuser, closed to
+ * PUBLIC, and an application role limited to data.
+ */
 @SpringBootTest
 class DatabaseRolesTests {
 
 	private static final String APP_ROLE = "gastos_runtime";
 
 	private static final String APP_PASSWORD = "invented-test-password";
+
+	private static final String MIGRATION_ROLE = "gastos_migrator";
+
+	private static final String MIGRATION_PASSWORD = "invented-migration-password";
+
+	private static final String DATABASE = "gastos_roles";
 
 	private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(PostgresImage.NAME);
 
@@ -35,16 +44,22 @@ class DatabaseRolesTests {
 		POSTGRES.start();
 		try (var connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
 				POSTGRES.getPassword()); var statement = connection.createStatement()) {
+			statement.execute("CREATE ROLE " + MIGRATION_ROLE + " LOGIN PASSWORD '" + MIGRATION_PASSWORD + "'");
 			statement.execute("CREATE ROLE " + APP_ROLE + " LOGIN PASSWORD '" + APP_PASSWORD + "'");
-			// Like Neon: databases do not let every role connect.
-			statement.execute("REVOKE CONNECT ON DATABASE " + POSTGRES.getDatabaseName() + " FROM PUBLIC");
+			statement.execute("CREATE DATABASE " + DATABASE + " OWNER " + MIGRATION_ROLE);
+			// Neon does not let every role connect to the databases it creates.
+			statement.execute("REVOKE CONNECT ON DATABASE " + DATABASE + " FROM PUBLIC");
 		}
-		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+		registry.add("spring.datasource.url", DatabaseRolesTests::url);
 		registry.add("spring.datasource.username", () -> APP_ROLE);
 		registry.add("DB_USERNAME", () -> APP_ROLE);
 		registry.add("spring.datasource.password", () -> APP_PASSWORD);
-		registry.add("spring.flyway.user", POSTGRES::getUsername);
-		registry.add("spring.flyway.password", POSTGRES::getPassword);
+		registry.add("spring.flyway.user", () -> MIGRATION_ROLE);
+		registry.add("spring.flyway.password", () -> MIGRATION_PASSWORD);
+	}
+
+	private static String url() {
+		return "jdbc:postgresql://" + POSTGRES.getHost() + ":" + POSTGRES.getMappedPort(5432) + "/" + DATABASE;
 	}
 
 	@Autowired
@@ -55,7 +70,10 @@ class DatabaseRolesTests {
 		assertThat(jdbc.queryForObject("SELECT current_user", String.class)).isEqualTo(APP_ROLE);
 		assertThat(jdbc.queryForObject("SELECT tableowner FROM pg_tables WHERE tablename = 'event_publication'",
 				String.class))
-			.isEqualTo(POSTGRES.getUsername());
+			.isEqualTo(MIGRATION_ROLE);
+		assertThat(jdbc.queryForObject("SELECT rolsuper FROM pg_roles WHERE rolname = ?", Boolean.class,
+				MIGRATION_ROLE))
+			.isFalse();
 	}
 
 	@Test
@@ -113,7 +131,7 @@ class DatabaseRolesTests {
 	/** Runs Flyway again as the owner, like the next start of the application with another role. */
 	private static MigrateResult migrate(String appRole) {
 		return Flyway.configure()
-			.dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+			.dataSource(url(), MIGRATION_ROLE, MIGRATION_PASSWORD)
 			.placeholders(Map.of("app_role", appRole))
 			.load()
 			.migrate();
