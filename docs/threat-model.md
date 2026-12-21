@@ -30,11 +30,12 @@ flowchart LR
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Fase 2 |
-| S | Entra una cuenta de Google no autorizada | Lista de correos en una variable de entorno; la identidad es el `sub`, nunca el correo | Fase 2 |
+| S | Entra una cuenta de Google no autorizada | Lista de correos en una variable de entorno, que solo acepta correos con `email_verified=true`. Después del primer login, la identidad es el `sub`, nunca el correo | Fase 2 |
 | T | Alguien fabrica o altera un JWT | ES256 con llaves en JWKS y `kid`, lista cerrada de algoritmos, validación de `iss`, `aud`, `exp` y `nbf` | Fase 2 |
 | R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad | Fase 2 |
 | I | Un token aparece en una URL, un log o el almacenamiento del teléfono | Nunca en la URL de regreso ni en logs; solo en SecureStore; el de renovación se guarda como hash | Fase 2 |
 | D | Intentos masivos de login o de canje de códigos | Límite de intentos por usuario y por IP | Fase 2 |
+| D | Alguien crea usuarios demo en masa, el único alta sin autenticar, para agotar las horas de Neon o la cuota de Gemini | Límite por IP, tope de usuarios demo activos y demo sin IA real | Fase 2 |
 | E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, se revoca toda la sesión. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Fase 2 y 8 |
 
 ### Captura de notificaciones (Fase 5)
@@ -69,7 +70,8 @@ flowchart LR
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
-| E | Inyección SQL | Consultas parametrizadas con JPA y JDBC; rol con permisos mínimos | Fase 3 |
+| E | Inyección SQL | Consultas parametrizadas con JPA y JDBC | Fase 3 |
+| E | Un fallo en la app daña el esquema | Hoy el rol de la app es dueño de su base, porque Flyway crea las tablas: puede borrarlas. Separar un rol de migraciones de otro solo con permisos sobre los datos | 1.13 |
 
 ### Desarrollo y cadena de suministro
 
@@ -77,9 +79,10 @@ flowchart LR
 |---|---|---|---|
 | S | Un issue o comentario ajeno da instrucciones a un agente | Permisos por agente y confirmación antes de publicar ([RP-01](#rp-01-instrucciones-maliciosas-dirigidas-a-los-agentes-de-desarrollo)) | Implementado (1.3) |
 | T | Una dependencia, acción o imagen comprometida | Acciones por SHA, imágenes por digest, lockfiles, espera de 7 días en Dependabot y CodeQL ([RP-04](#rp-04-dependencias-acciones-o-imágenes-comprometidas)) | Implementado (1.10) |
-| R | No se sabe quién cambió `main` | Solo por PR con checks obligatorios; commits del dueño con correo verificado | Implementado (1.2) |
+| R | No se sabe quién cambió `main` | Solo por PR con checks obligatorios, con su historial en GitHub. Los commits no están firmados, así que no prueban su autoría | Implementado (1.2), sin firma |
 | I | Se publica un secreto o un dato real | gitleaks antes de cada push y en CI; escaneo y bloqueo de secretos de GitHub; regla de datos inventados en `CLAUDE.md` | Implementado (1.2) |
 | I | Se roba el token de SonarQube Cloud | Job separado y limpio ([RP-03](#rp-03-robo-de-sonar_token-en-ci)) | Implementado (1.9) |
+| I | El backend se abre a la red local con `BACKEND_BIND`, por HTTP sin TLS | Cerrado por defecto y solo el puerto del backend; hoy solo expone la consulta de salud. Desde la Fase 2, el login se prueba con el backend desplegado o un túnel HTTPS, nunca por la red local | Implementado (1.8); regla para la Fase 2 |
 | E | Un cambio llega a producción sin revisión | Render despliega `main` solo después de CI; `main` exige PR y 11 checks | Implementado (1.2 a 1.10) |
 
 

@@ -31,7 +31,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 |---|---|
 | 19 dic 2026 | Java 25 y PostgreSQL 18, la misma versión mayor en local, CI y producción |
 | 19 dic 2026 | Aceptar `exp://` en producción mientras se use Expo Go, con PKCE y código de 60 s ([RA-01](threat-model.md#ra-01-regreso-del-login-por-exp-en-producción)) |
-| 19 dic 2026 | Reemplazar en la especificación un monto y un día de corte reales por ejemplos inventados, y reescribir la historia de `main` para borrarlos |
+| 19 dic 2026 | Usar solo ejemplos inventados en la especificación, el código y las pruebas, aunque el dueño mencione datos reales |
 | 19 dic 2026 | Adelantar gitleaks a la primera tarea de código, porque el repositorio es público desde el primer push |
 | 19 dic 2026 | Proteger `main` con PR y checks obligatorios, sin aprobaciones, porque GitHub no deja aprobar el propio PR |
 | 19 dic 2026 | Confirmar antes de que un agente publique issues y negar la lectura de secretos |

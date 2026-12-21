@@ -14,13 +14,13 @@ Cada módulo usa estos paquetes, y `ArchitectureTests` falla si una clase rompe 
 
 | Paquete | Contenido | Puede usar |
 |---|---|---|
-| `<módulo>` | API pública para otros módulos | Java y anotaciones básicas de Spring |
-| `<módulo>.domain` | Reglas de negocio | Solo Java y su propio dominio |
-| `<módulo>.application` | Casos de uso y puertos | Dominio, transacciones y eventos de Spring |
-| `<módulo>.adapter` | Web, IA y otra tecnología | Todo, menos persistencia |
+| `<módulo>` | API pública para otros módulos | Java, dominio, aplicación, SLF4J, estereotipos, transacciones y eventos de Spring, y Spring Modulith |
+| `<módulo>.domain` | Reglas de negocio | Solo Java, sin red ni archivos, y su propio dominio |
+| `<módulo>.application` | Casos de uso y puertos | Lo mismo que la API pública |
+| `<módulo>.adapter` | Web, IA y otra tecnología | Todo, menos acceso a la base |
 | `<módulo>.adapter.persistence` | Acceso a la base | JPA, JDBC y Flyway |
 
-Las reglas son listas de lo permitido, no de lo prohibido: una tecnología nueva falla hasta que alguien decida dónde va. Los puertos usan tipos propios de paginación, no los de Spring Data. Los eventos son `record` con campos `UUID`, por la decisión de privacidad de [RP-02](../threat-model.md).
+Las reglas del dominio, la aplicación y la API pública son listas de lo permitido: una tecnología nueva falla ahí hasta que alguien decida dónde va. Las de los adaptadores, en cambio, solo prohíben: impiden el acceso a la base fuera de `adapter.persistence` con una lista de librerías conocidas, así que una librería de base de datos nueva debe agregarse a esa lista. Los puertos usan tipos propios de paginación, no los de Spring Data. Los eventos son `record` con campos `UUID`, por la decisión de privacidad de [RP-02](../threat-model.md).
 
 ## Alternativas
 

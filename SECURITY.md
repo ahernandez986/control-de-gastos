@@ -56,7 +56,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V16.2.5 | Exception messages, which could contain personal data, stay out of the logs | `ContractTests` |
 | ASVS V4.1.1 | Every response declares a content type that matches the contract | `ContractTests` |
 | API9 | Every route matches the OpenAPI contract, and the contract has no route the API lacks | `ContractTests` |
-| ASVS V15.1.2, V15.2.1 | Dependencies, actions and images are tracked and pinned | Dependabot, CodeQL |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 
 ### Planned
@@ -74,5 +73,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V16.3.1, V16.3.2 | Login events and failed authorization attempts are logged | 2 |
 | API3, ASVS V15.3.1 | Responses only return documented fields | 3 |
 | API10 | Output from Gemini is validated before it is used | 6 |
+| ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Today Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM | Partly in place |
 
 This table grows with each phase. A row moves to the first table only when a test proves it.
