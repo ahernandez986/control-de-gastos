@@ -23,17 +23,27 @@ def json_path(document, path):
     return value
 
 
+def read_json(name):
+    try:
+        return json.loads((ROOT / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        sys.exit(f"Version check: cannot read {name}: {error}")
+
+
 def main():
-    config = json.loads((ROOT / "release-please-config.json").read_text(encoding="utf-8"))
-    manifest = json.loads((ROOT / ".release-please-manifest.json").read_text(encoding="utf-8"))
+    config = read_json("release-please-config.json")
+    manifest = read_json(".release-please-manifest.json")
+    if list(config.get("packages", {})) != ["."] or list(manifest) != ["."]:
+        sys.exit("Version check: expected a single package at the root")
     errors = []
-    if list(config["packages"]) != ["."] or list(manifest) != ["."]:
-        errors.append("expected a single package at the root")
-    expected = manifest.get(".", "")
+    expected = manifest["."]
     if not re.fullmatch(SEMVER, expected):
         errors.append(f"manifest version {expected!r} is not semantic")
 
-    found = {"version.txt": (ROOT / "version.txt").read_text(encoding="utf-8").strip()}
+    version_file = ROOT / "version.txt"
+    found = {"version.txt": version_file.read_text(encoding="utf-8").strip()} if version_file.is_file() else {}
+    if not found:
+        errors.append("version.txt does not exist")
     for extra in config["packages"]["."]["extra-files"]:
         path = ROOT / extra["path"]
         label = extra["path"]
@@ -45,6 +55,8 @@ def main():
             label += " " + extra["jsonpath"]
             try:
                 found[label] = json_path(json.loads(text), extra["jsonpath"])
+            except ValueError as error:
+                errors.append(f"{extra['path']} is not valid JSON: {error}")
             except (KeyError, TypeError):
                 errors.append(f"{label} not found")
         elif extra["type"] == "generic":

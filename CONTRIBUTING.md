@@ -73,7 +73,8 @@ Versions follow [Semantic Versioning](https://semver.org/) and are calculated fr
 | `fix:`, `perf:` | Patch | Patch |
 | `feat:` | Minor | Minor |
 | `feat!:` or `BREAKING CHANGE:` | Minor | Major |
-| `docs:`, `test:`, `build:`, `ci:`, `refactor:` | Listed in the changelog, no new version on their own | Same |
+| `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `revert:` | Patch | Patch |
+| `chore:`, `style:` | Not listed, no new version | Same |
 
 Releases are marked as prereleases while the project is before 1.0.0; remove `prerelease` from `release-please-config.json` for the first stable one. Never edit the versions by hand: the `Release config` check fails if they disagree.
 
@@ -85,7 +86,7 @@ Releases are marked as prereleases while the project is before 1.0.0; remove `pr
 - it is only used by the `Release` workflow, which runs on pushes to `main`, never on pull requests;
 - it cannot bypass the protection of `main`.
 
-If the key leaks, delete it in the app settings, generate a new one and update the secret.
+Rotate the key once a year, and at once if it may have leaked: generate a new one in the app settings, update the secret, then delete the old key.
 
 ## Protection of `main`
 
