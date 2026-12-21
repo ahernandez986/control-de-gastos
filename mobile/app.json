@@ -2,8 +2,10 @@
   "expo": {
     "name": "Control de Gastos",
     "slug": "control-de-gastos",
-    "version": "0.0.1",
-    "platforms": ["ios"],
+    "version": "0.1.0",
+    "platforms": [
+      "ios"
+    ],
     "orientation": "portrait",
     "userInterfaceStyle": "light"
   }
