@@ -56,6 +56,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 21 dic 2026 | Fase 2: la reautenticación se prueba contra Render, sin servicios de pago. ngrok, con su dominio fijo gratuito, solo se usa para ensayar; Cloudflare no, porque un nombre fijo exige un dominio propio |
 | 21 dic 2026 | Fase 2: la tarea 2.1 va en dos PR, porque Render solo despliega `main`. El primero agrega una página temporal de regreso; el segundo la borra y registra el resultado, que el ADR 0006 cita en la tarea 2.3 |
 | 21 dic 2026 | Fase 2: el demo se purga sin un cron de GitHub Actions, y el backend también usa PKCE en su petición a Google |
+| 21 dic 2026 | Fase 2: aprobar la excepción temporal a RA-01 de la tarea 2.1 (flujo implícito sin PKCE y regreso a cualquier IP privada de Expo Go), que se retira en su segundo PR |
 
 ## Revisiones y hallazgos
 
