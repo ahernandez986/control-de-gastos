@@ -123,7 +123,7 @@ La CPU local limitada es más lenta que la de Render, así que las cifras sirven
 |---|---|---|
 | Anterior | 112.7 s, en el despertar que tardó 130 s | 109 s y 130 s, en dos despertares |
 | Serial y C1, sin caché (primer despliegue del PR #32, aún con un solo rol) | 39.1 s | No se midió |
-| **Actual, con caché AOT** | **24.0 s** | **39.7 s** desde aquí; menos de 40 s en Safari del iPhone |
+| **Actual, con caché AOT** | **24.0 s** | **39.7 s** desde aquí; unos 40 s en Safari y en Atajos desde el iPhone |
 
 Despierto responde en 0.12 a 0.20 s. Los logs ya no muestran errores de la caché. De los 39.7 s, unos 24 s son de Spring y el resto es lo que tarda Render en levantar el contenedor.
 
@@ -133,5 +133,6 @@ Despierto responde en 0.12 a 0.20 s. Los logs ya no muestran errores de la cach�
 
 **Pendiente:**
 
-- Probar con **Atajos** que una petición sobrevive al arranque en frío. Safari espera más que Atajos, así que la prueba del iPhone no lo responde. Se propuso hacerla en la Fase 5, con el envío real; lo decide el dueño.
-- Decidir si conviene un ping periódico que no toque la base. Con 40 s, solo hará falta si Atajos no aguanta esa espera.
+**Atajos aguanta el arranque en frío.** El dueño ejecutó en su iPhone un atajo contra el servidor dormido: esperó unos 40 s y recibió la respuesta. Por eso no hace falta un ping periódico.
+
+**Pendiente para la Fase 5:** repetir la prueba con el envío real de una compra inventada, disparado por una notificación y con el teléfono bloqueado.

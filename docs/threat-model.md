@@ -46,7 +46,7 @@ flowchart LR
 | T | Un texto manipulado altera el monto o la tarjeta | Parser por banco; lo que no reconoce queda «Por revisar». Tarjeta no registrada o moneda extranjera sin pesos: «Por revisar» | Fase 5 |
 | R | El usuario no reconoce una compra capturada | Se guarda la notificación antes de procesarla y su texto se conserva 30 días | Fase 5 |
 | I | El texto trae el nombre del usuario o datos de la tarjeta | Se quita el nombre antes de guardar; de la tarjeta solo la terminación. El texto se borra a los 30 días y se compara después con un HMAC. Nunca va a logs ni a eventos | Eventos y logs: implementado (1.6, 1.7). Resto: Fase 5 |
-| D | Una avalancha de peticiones o el arranque en frío de Render pierden compras | Guardar primero y procesar después, con outbox. Límite por token. El arranque en frío bajó de 109 a 130 s a unos 40 s (1.13); falta probar que Atajos espera ese tiempo | Outbox: implementado (1.6). Arranque: medido (1.13). Prueba con Atajos: propuesta para la Fase 5, pendiente de decisión. Límite: Fase 5 |
+| D | Una avalancha de peticiones o el arranque en frío de Render pierden compras | Guardar primero y procesar después, con outbox. Límite por token. El arranque en frío bajó de 109 a 130 s a unos 40 s, y Atajos espera ese tiempo (1.13). En la Fase 5 se repite con el envío real y el teléfono bloqueado | Outbox: implementado (1.6). Arranque y Atajos: medidos (1.13). Límite y prueba con envío real: Fase 5 |
 | E | El token de captura se usa para leer datos | Solo permite registrar notificaciones; una prueba comprueba que no puede leer | Fase 5 |
 
 ### Agentes de IA (Fase 6)
