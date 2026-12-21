@@ -38,6 +38,14 @@ CI then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/ove
 
 The gate only sees `domain` and `application`. The architecture rules keep classes in known layers, but logic placed in the public API of a module is not measured: keep it out in review.
 
+## Dependencies and security scans
+
+Dependabot proposes updates every Monday, a week after each release, and security updates as soon as an advisory exists. In `mobile/` it only proposes patches: change other versions with `npx expo install --fix` when upgrading the SDK. Dependabot pull requests skip the SonarQube Cloud analysis because they receive no secrets.
+
+Docker images are pinned by digest, and Dependabot updates the digests within the same major version. Tests read the PostgreSQL image from `docker-compose.yml`, so local runs, CI and tests use the same one.
+
+CodeQL analyses Java, TypeScript, the workflows and the Python scripts on every pull request and every Monday. Fix or dismiss with a reason every high or critical alert before merging.
+
 ## API contract
 
 [api/openapi.yaml](api/openapi.yaml) is the source of truth. To change the API:

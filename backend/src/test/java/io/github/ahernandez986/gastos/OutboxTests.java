@@ -30,7 +30,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /** Starts and stops the whole application against one database to prove that events survive. */
 class OutboxTests {
 
-	private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18");
+	private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(PostgresImage.NAME);
 
 	private static JdbcTemplate jdbc;
 
