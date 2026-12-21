@@ -71,7 +71,7 @@ flowchart LR
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
 | E | Inyección SQL | Consultas parametrizadas con JPA y JDBC | Fase 3 |
-| E | Un fallo en la app daña el esquema | Hoy el rol de la app es dueño de su base, porque Flyway crea las tablas: puede borrarlas. Separar un rol de migraciones de otro solo con permisos sobre los datos | 1.13 |
+| E | Un fallo en la app daña el esquema | Flyway migra con el rol dueño de la base; la app usa otro rol que solo lee y escribe datos, sin acceso al historial de migraciones. Spring Modulith no crea tablas por su cuenta. `DatabaseRolesTests` lo comprueba | Implementado (1.13); en Neon, al configurar el rol |
 
 ### Desarrollo y cadena de suministro
 

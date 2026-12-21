@@ -104,6 +104,27 @@ Rotate the key once a year, and at once if it may have leaked: generate a new on
 
 Agent reviews are comments, not GitHub approvals. Only CI and unresolved conversations block a merge automatically.
 
+## Deployment
+
+Render builds `backend/Dockerfile` and deploys `main` after CI passes; the database is on Neon. The service address is not published in the repository.
+
+**Startup.** The free plan has 0.1 CPU and 512 MB, and the service sleeps after 15 minutes without requests. To wake up faster, the image:
+
+- records a Java AOT cache while it is built, by starting the app once against a throwaway PostgreSQL. The training stage uses the same image as `docker-compose.yml`, which `DockerImagesTests` checks;
+- runs with the serial collector, the C1 compiler only and 60% of the memory for the heap. The cache only works with the same options it was recorded with.
+
+`scripts/smoke-test.sh` fails if the JVM cannot use the cache, instead of letting it start slowly without it.
+
+**Database roles.** Flyway connects as the owner of the database; the application connects as a role that can only read and write data. `afterMigrate.sql` grants that role access to every table after each migration, except the migration history. Spring Modulith's own schema creation is off, so Flyway is the only one that changes the schema. Locally and in CI both are the same role.
+
+| Render variable | Value |
+|---|---|
+| `DB_URL` | JDBC address of the Neon database, with `sslmode=require&channelBinding=require` |
+| `DB_USERNAME`, `DB_PASSWORD` | The application role, with data access only |
+| `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | The role that owns the database and runs the migrations |
+
+Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history.
+
 ## Secrets and real data
 
 This repository is public. Never commit tokens, bank statements, screenshots or real notifications. Use invented examples.
