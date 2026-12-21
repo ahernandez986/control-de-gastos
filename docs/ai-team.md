@@ -1,0 +1,100 @@
+# Equipo de agentes: cómo se dirigió el trabajo
+
+Este proyecto lo construye una persona con agentes de Claude Code. El dueño actúa como **Tech Lead**: aprueba planes, decide lo que queda abierto y fusiona cada PR. Ningún agente fusiona ni cambia la protección de `main`.
+
+Este documento registra cómo se trabajó, qué encontraron las revisiones y qué salió mal. Se actualiza al cerrar cada fase.
+
+## Roles
+
+| Rol | Quién | Qué hizo en la Fase 1 |
+|---|---|---|
+| Tech Lead | El dueño | Aprobó el plan y cada tarea, tomó las decisiones abiertas, probó la app en su iPhone y fusionó cada PR |
+| Sesión principal | Claude Code | Planeó como CTO, implementó cada tarea, abrió los PR y corrigió los hallazgos |
+| `qa` | Subagente | Revisó cada PR de código contra sus criterios de aceptación |
+| `security` | Subagente, solo lectura | Revisó los PR de permisos, datos sensibles, CI y cadena de suministro |
+| `designer` | Subagente | Revisó accesibilidad y textos de la primera pantalla |
+| `cto`, `product`, `backend`, `mobile` | Subagentes | Definidos y probados en la tarea 1.3; todavía sin tareas propias |
+
+Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El riesgo de que sigan instrucciones maliciosas está en [RP-01](threat-model.md#rp-01-instrucciones-maliciosas-dirigidas-a-los-agentes-de-desarrollo).
+
+## Flujo de cada tarea
+
+1. El dueño aprueba la tarea. La sesión principal lee el issue y la especificación, verifica versiones en la documentación oficial y propone el enfoque.
+2. Implementa en una rama y ejecuta todas las pruebas. Si alguna falla, se detiene sin subir nada.
+3. Abre el PR. En paralelo corren CI y las revisiones de `qa` y, cuando aplica, `security` o `designer`.
+4. Evalúa cada hallazgo, corrige los válidos, explica los que no aplica y publica las revisiones como comentarios del PR.
+5. Informa al dueño qué cambió, qué pasó y qué falta. El dueño fusiona y aprueba la siguiente tarea.
+
+## Decisiones del dueño
+
+| Fecha | Decisión |
+|---|---|
+| 19 dic 2026 | Java 25 y PostgreSQL 18, la misma versión mayor en local, CI y producción |
+| 19 dic 2026 | Aceptar `exp://` en producción mientras se use Expo Go, con PKCE y código de 60 s ([RA-01](threat-model.md#ra-01-regreso-del-login-por-exp-en-producción)) |
+| 19 dic 2026 | Reemplazar en la especificación un monto y un día de corte reales por ejemplos inventados, y reescribir la historia de `main` para borrarlos |
+| 19 dic 2026 | Adelantar gitleaks a la primera tarea de código, porque el repositorio es público desde el primer push |
+| 19 dic 2026 | Proteger `main` con PR y checks obligatorios, sin aprobaciones, porque GitHub no deja aprobar el propio PR |
+| 19 dic 2026 | Confirmar antes de que un agente publique issues y negar la lectura de secretos |
+| 20 dic 2026 | Abrir el backend a la red local solo cuando el dueño lo active, para probar desde el iPhone |
+| 21 dic 2026 | Agregar a los checks obligatorios el cliente de la API, la app y CodeQL |
+
+## Revisiones y hallazgos
+
+| Tarea | PR | Qué encontraron | Resultado |
+|---|---|---|---|
+| 1.3 Agentes | #16 | Las pruebas y `qa` hallaron formas de saltarse el filtro de comandos: operadores sin comillas, comentarios, llaves y URL en mayúsculas | Filtro reemplazado por una lista de opciones permitidas |
+| 1.3 Permisos | #17 | `security`: los secretos fuera del proyecto seguían legibles | Reglas ampliadas y probadas con archivos falsos |
+| 1.5 Arquitectura | #19 | `qa`: seis huecos en las reglas | Seis reglas o casos de prueba nuevos |
+| 1.6 Outbox | #20 | `security`: tres formas de guardar o registrar texto a través de eventos. Una prueba pedida por `qa` reveló que Spring Modulith 2.2 no retoma un evento interrumpido durante un reintento | Corregido, con pruebas, y el riesgo registrado como RP-02 |
+| 1.7 Contrato | #21 | `security`: el servidor web escribiría en logs los mensajes de los errores. `qa`: huecos en la comparación con el contrato | Mensajes ocultos y pruebas más estrictas |
+| 1.8 App | #22 | `designer`: dos problemas de accesibilidad y textos poco claros. `qa`: tres casos menores | Todos corregidos |
+| 1.9 Calidad | #23 | `security`: el token de SonarQube Cloud compartía máquina con las pruebas. `qa`: el umbral se saltaba sin datos de cobertura | Análisis en un job aislado; el build falla sin datos |
+| 1.10 Dependencias | #24 | `security`: faltaba documentar la cadena de suministro. `qa`: una ruta que dependía de la carpeta de ejecución | RP-04 agregado; ruta corregida |
+
+**Hallazgos descartados, con su razón:**
+
+- **1.9:** `qa` marcó como alto que el umbral de cobertura no estaba probado. Sí lo estaba, en copias con clases sin pruebas, con pruebas parciales y con pruebas completas; `qa` no tenía permiso para ejecutarlas.
+- **1.10:** `qa` temía que las reglas de Dependabot bloquearan las actualizaciones de seguridad. La documentación de GitHub indica que las reglas por tipo de actualización no las afectan.
+- **1.7:** `security` sugirió cubrir los despachos asíncronos en el filtro de errores. Se pospuso hasta que exista la primera ruta asíncrona.
+
+## Errores y retrabajo
+
+Se registran para aprender de ellos, no para ocultarlos.
+
+- **Un commit con una prueba fallando llegó al PR #19.** La protección de `main` impidió fusionarlo. Desde entonces, cada paso que depende de las pruebas corre como script con `set -euo pipefail`.
+- **Configuración inválida:** un valor de Hikari con unidades donde Spring esperaba milisegundos impidió arrancar la app en la 1.6. Las pruebas lo detectaron antes de subir nada.
+- **Errores en scripts propios:** un `wait` bajo `set -e`, un orden de inicialización en Java y una expresión regular que no aceptaba un comentario. Todos se detectaron antes del push.
+- **Fallos externos:** Maven Central limitó las descargas de CI una vez (HTTP 429) y se repitió solo ese trabajo.
+- **El clasificador de permisos bloqueó dos acciones**: cerrar y reabrir un PR para disparar CI, y descargar `actionlint`. No se intentó otra vía.
+- **Excepción a la protección:** el PR #3 se fusionó sin CI, porque era el que agregaba los workflows y GitHub aún no los ejecutaba. Es la única fusión sin checks.
+
+## Métricas de la Fase 1
+
+Hasta la tarea 1.11, del 19 al 21 de diciembre de 2026.
+
+| Métrica | Valor |
+|---|---|
+| PR fusionados | 12 contando este: uno por tarea más uno de permisos |
+| Commits en esos PR | 27 sin contar este, de los cuales 7 son correcciones (`fix:`) |
+| Revisiones publicadas en los PR | 20 de agentes, más los análisis de CI |
+| Checks obligatorios en `main` | 11 |
+| Pruebas | 55 del backend y 21 de la app |
+| Alertas abiertas | 0 de CodeQL; 4 medias de Dependabot, aceptadas en RP-04 |
+
+## Infraestructura
+
+Configurada por el dueño el 19 de diciembre de 2026. Los secretos viven solo en Render y en GitHub.
+
+| Servicio | Configuración | Razón |
+|---|---|---|
+| Neon | PostgreSQL 18, plan gratuito, región AWS Ohio. Un rol que es dueño de su base, pero no crea roles ni bases. Conexión directa con TLS y channel binding | Flyway corre al arrancar, y no conviene hacerlo a través de un pooler |
+| Render | Servicio web gratuito con Docker, región Ohio, desde `backend/`. Revisa `/actuator/health/liveness`, que no consulta la base | Despliega `main` solo después de que pasa CI. Los previews de PR están apagados porque copiarían la conexión a Neon |
+| SonarQube Cloud | Plan gratuito, región EU, análisis automático apagado | El análisis corre en CI con un token que caduca; el dueño tiene un recordatorio para renovarlo |
+
+**Límites gratuitos que condicionan el diseño:** Neon da 100 horas de cómputo al mes y se suspende tras 5 minutos sin actividad, por eso no hay sondeos a la base. Render da 512 MB y 0.1 CPU, y se duerme tras 15 minutos.
+
+**Pendiente para la tarea 1.13:**
+
+- Una petición tardó 81 s en despertar el servidor. Hay que medir si Atajos espera ese tiempo sin perder la compra.
+- Medir la memoria del backend en Render.
+- Decidir si conviene un ping periódico que no toque la base.

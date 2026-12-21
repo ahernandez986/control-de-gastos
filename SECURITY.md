@@ -1,0 +1,78 @@
+# Security policy
+
+Control de Gastos handles personal financial data, so security reports are welcome.
+
+## Report a vulnerability
+
+Use **Report a vulnerability** in the [Security tab](https://github.com/ahernandez986/control-de-gastos/security) of this repository. It opens a private advisory that only the maintainer can see. Do not open a public issue.
+
+Include the steps to reproduce it and its impact. Use invented data: never send real bank notifications, statements or tokens.
+
+| Step | Time frame |
+|---|---|
+| First response | 7 days |
+| Assessment and plan | 14 days |
+| Fix of a high or critical issue | 30 days, or a documented mitigation |
+
+The project is maintained by one person in their spare time, so these are goals, not guarantees. There is no bug bounty.
+
+## Supported versions
+
+Only `main` and the version deployed from it receive fixes.
+
+## Scope
+
+**In scope:** the backend in `backend/`, the app in `mobile/`, the API contract, the CI workflows and the deployed backend.
+
+**Out of scope:** denial of service and load tests against the deployed backend, which runs on a free plan; social engineering; findings in Google, Neon, Render, Expo or GitHub themselves; and anything that requires a jailbroken phone.
+
+## Third-party components
+
+Dependabot and CodeQL watch the dependencies, actions and code ([CONTRIBUTING.md](CONTRIBUTING.md#dependencies-and-security-scans)). Vulnerable components are updated within these time frames (ASVS 5.0 V15.1.1):
+
+| Severity | Time frame |
+|---|---|
+| Critical or high | 7 days |
+| Medium | 30 days, or an accepted risk recorded in the threat model |
+| Low | With the next regular update |
+
+## How the project is protected
+
+- [Threat model](docs/threat-model.md), with a STRIDE analysis per area and the accepted risks. It is updated at the end of each phase.
+- [Architecture decisions](docs/adr/README.md).
+- Secrets: gitleaks before each push and in CI, plus GitHub secret scanning with push protection.
+- `main` only changes through pull requests with required checks.
+
+## OWASP coverage
+
+The goal is a focused subset, not full ASVS coverage. References are to [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/releases/tag/v5.0.0_release), level 2 or lower, and the [OWASP API Security Top 10 (2023)](https://owasp.org/API-Security/editions/2023/en/0x11-t10/).
+
+### Verified by tests today
+
+| Requirement | What is checked | Test |
+|---|---|---|
+| ASVS V13.4.5, API8 | Only the health endpoint of Actuator is exposed, without details | `BackendIntegrationTests` |
+| ASVS V16.5.1, API8 | Errors use Problem Details without exception messages, also for unexpected ones | `ContractTests` |
+| ASVS V16.2.5 | Exception messages, which could contain personal data, stay out of the logs | `ContractTests` |
+| ASVS V4.1.1 | Every response declares a content type that matches the contract | `ContractTests` |
+| API9 | Every route matches the OpenAPI contract, and the contract has no route the API lacks | `ContractTests` |
+| ASVS V15.1.2, V15.2.1 | Dependencies, actions and images are tracked and pinned | Dependabot, CodeQL |
+| ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
+
+### Planned
+
+| Requirement | Control | Phase |
+|---|---|---|
+| ASVS V8.2.2, API1 | A user cannot read or change another user's data | 2 and 3 |
+| ASVS V8.2.1, API5 | The capture token can only register notifications | 5 |
+| ASVS V10.4.1, V10.4.2, V10.4.3, V10.4.6 | Exact return addresses, single-use 60-second code, PKCE | 2 |
+| ASVS V9.1.1, V9.1.2, V9.2.1, V9.2.3 | JWT signature, algorithm allowlist, validity and audience | 2 |
+| ASVS V7.2.4, V7.4.1, V10.4.8, V10.4.9 | New session on login, logout ends it, refresh tokens expire and can be revoked | 2 |
+| ASVS V6.8.4, V10.3.4 | Recent Google login for sensitive actions | 2 |
+| ASVS V6.1.1, V2.4.1, API4 | Rate limits on login and capture | 2 and 5 |
+| ASVS V14.2.1 | No token or personal data in URLs | 2 |
+| ASVS V16.3.1, V16.3.2 | Login events and failed authorization attempts are logged | 2 |
+| API3, ASVS V15.3.1 | Responses only return documented fields | 3 |
+| API10 | Output from Gemini is validated before it is used | 6 |
+
+This table grows with each phase. A row moves to the first table only when a test proves it.
