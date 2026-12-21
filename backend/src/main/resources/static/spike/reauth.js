@@ -8,9 +8,7 @@
 	// Only an Expo Go development server on a private IPv4 address, with its port, is accepted.
 	// Another project on the same network could still receive the result, which holds no token
 	// (temporary exception to RA-01 in docs/threat-model.md).
-	const OCTET = '(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)';
-	const PRIVATE_IPV4 = `(10(\\.${OCTET}){3}|172\\.(1[6-9]|2\\d|3[01])(\\.${OCTET}){2}|192\\.168(\\.${OCTET}){2})`;
-	const RETURN_URL = new RegExp(`^exp://${PRIVATE_IPV4}:[1-9]\\d{1,4}/--/reauth$`);
+	const RETURN_URL = /^exp:\/\/(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3}):(\d{2,5})\/--\/reauth$/;
 	const NONCE = /^[A-Za-z0-9_-]{16,128}$/;
 	const ERROR_CODE = /^[a-z_]{1,64}$/;
 
@@ -18,10 +16,24 @@
 	const fragment = new URLSearchParams(window.location.hash.slice(1));
 	window.history.replaceState(null, '', window.location.pathname);
 
-	const returnUrl = fragment.get('state');
-	if (!returnUrl || !RETURN_URL.test(returnUrl)) {
+	const returnUrl = expoReturnUrl(fragment.get('state'));
+	if (!returnUrl) {
 		status.textContent = 'Dirección de regreso no válida.';
 		return;
+	}
+
+	// Rebuilt from numbers, so no text from the URL reaches the redirect.
+	function expoReturnUrl(text) {
+		const match = RETURN_URL.exec(text || '');
+		if (!match) {
+			return null;
+		}
+		const [a, b, c, d, port] = match.slice(1).map(Number);
+		const isPrivate = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+		if (!isPrivate || [a, b, c, d].some((octet) => octet > 255) || port < 10 || port > 65535) {
+			return null;
+		}
+		return 'exp://' + [a, b, c, d].join('.') + ':' + port + '/--/reauth';
 	}
 
 	function back(params) {
