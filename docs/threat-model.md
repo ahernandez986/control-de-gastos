@@ -1,6 +1,90 @@
 # Modelo de amenazas
 
-Versión inicial: registra los riesgos ya aceptados. El análisis STRIDE se agrega en la tarea 1.11 y se actualiza al cerrar cada fase.
+Se actualiza al cerrar cada fase. **Implementado** indica la tarea que lo comprueba; **Fase N**, cuándo se construye. Los riesgos con detalle propio están al final, como RA (aceptados) y RP (con controles).
+
+## Activos y límites de confianza
+
+- **Activos:** compras y tarjetas por terminación; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud.
+- **Límites de confianza:** el iPhone (Atajos y la app en Expo Go), internet, el backend en Render, la base en Neon, Google como proveedor de identidad, Gemini y GitHub con su CI.
+- **Fuera de alcance:** el banco y sus credenciales, que la app nunca pide, y un iPhone con jailbreak.
+
+```mermaid
+flowchart LR
+  subgraph Phone[iPhone]
+    S[Atajos]
+    M[App en Expo Go]
+  end
+  S -->|token de captura| API[Backend en Render]
+  M -->|JWT| API
+  M -->|login| G[Google]
+  API -->|OIDC| G
+  API -->|TLS| DB[(Neon)]
+  API -->|texto oculto| AI[Gemini]
+  GH[GitHub y CI] -->|despliegue| API
+```
+
+## Análisis STRIDE
+
+### Login (Fase 2)
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Fase 2 |
+| S | Entra una cuenta de Google no autorizada | Lista de correos en una variable de entorno, que solo acepta correos con `email_verified=true`. Después del primer login, la identidad es el `sub`, nunca el correo | Fase 2 |
+| T | Alguien fabrica o altera un JWT | ES256 con llaves en JWKS y `kid`, lista cerrada de algoritmos, validación de `iss`, `aud`, `exp` y `nbf` | Fase 2 |
+| R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad | Fase 2 |
+| I | Un token aparece en una URL, un log o el almacenamiento del teléfono | Nunca en la URL de regreso ni en logs; solo en SecureStore; el de renovación se guarda como hash | Fase 2 |
+| D | Intentos masivos de login o de canje de códigos | Límite de intentos por usuario y por IP | Fase 2 |
+| D | Alguien crea usuarios demo en masa, el único alta sin autenticar, para agotar las horas de Neon o la cuota de Gemini | Límite por IP, tope de usuarios demo activos y demo sin IA real | Fase 2 |
+| E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, se revoca toda la sesión. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Fase 2 y 8 |
+
+### Captura de notificaciones (Fase 5)
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Alguien con el token de captura envía compras falsas | Token `cdg_ing_` de 256 bits, guardado como hash, revocable y mostrado una sola vez. La guía advierte que no se comparta el atajo. gitleaks detecta el prefijo | Patrón en gitleaks: implementado (1.2). Token: Fase 5 |
+| T | Un texto manipulado altera el monto o la tarjeta | Parser por banco; lo que no reconoce queda «Por revisar». Tarjeta no registrada o moneda extranjera sin pesos: «Por revisar» | Fase 5 |
+| R | El usuario no reconoce una compra capturada | Se guarda la notificación antes de procesarla y su texto se conserva 30 días | Fase 5 |
+| I | El texto trae el nombre del usuario o datos de la tarjeta | Se quita el nombre antes de guardar; de la tarjeta solo la terminación. El texto se borra a los 30 días y se compara después con un HMAC. Nunca va a logs ni a eventos | Eventos y logs: implementado (1.6, 1.7). Resto: Fase 5 |
+| D | Una avalancha de peticiones o el arranque en frío de Render pierden compras | Guardar primero y procesar después, con outbox. Límite por token. Medir si Atajos sobrevive al arranque en frío | Outbox: implementado (1.6). Medición: 1.13. Límite: Fase 5 |
+| E | El token de captura se usa para leer datos | Solo permite registrar notificaciones; una prueba comprueba que no puede leer | Fase 5 |
+
+### Agentes de IA (Fase 6)
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Una respuesta falsa suplanta a Gemini | TLS con certificados públicos hacia un dominio fijo | Fase 6 |
+| T | Una notificación contiene instrucciones para el modelo (inyección de prompt) | El texto es dato, nunca instrucción. Salida validada contra un esquema y una lista de categorías. El monto extraído debe aparecer en el texto. Confianza menor a 0.80: «Por revisar» | Fase 6 |
+| R | No se sabe qué modelo o prompt produjo un resultado | Registro por ejecución: agente, modelo, versión del prompt, duración, tokens y resultado, sin el texto | Fase 6 |
+| I | El nivel gratuito de Gemini puede usar lo que recibe | Se ocultan nombres, números de tarjeta, referencias y saldos; el categorizador recibe solo el comercio; el usuario activa la IA tras un aviso y puede apagarla. Falta decidir si el extractor lo usa | Fase 6 |
+| D | Se agota la cuota gratuita | Tiempo máximo, reintentos limitados y límite diario por usuario. Sin IA, la compra se guarda como «Por revisar» | Fase 6 |
+| E | El modelo modifica datos | Los agentes no tienen herramientas para escribir; solo devuelven una propuesta validada | Fase 6 |
+
+### Datos guardados
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado, con pruebas entre dos usuarios. El demo usa usuarios aislados que se borran a las 24 h | Fase 2 y 3 |
+| T | La base cambia fuera del control de versiones | Solo migraciones de Flyway. En Neon, el rol de la app es dueño de su base, pero no crea roles ni bases | Flyway: implementado (1.4). Rol: configurado en Neon |
+| R | No queda rastro del borrado de una cuenta | Evento de seguridad al borrar, sin datos sensibles | Fase 2 |
+| I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
+| I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
+| D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
+| E | Inyección SQL | Consultas parametrizadas con JPA y JDBC | Fase 3 |
+| E | Un fallo en la app daña el esquema | Hoy el rol de la app es dueño de su base, porque Flyway crea las tablas: puede borrarlas. Separar un rol de migraciones de otro solo con permisos sobre los datos | 1.13 |
+
+### Desarrollo y cadena de suministro
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Un issue o comentario ajeno da instrucciones a un agente | Permisos por agente y confirmación antes de publicar ([RP-01](#rp-01-instrucciones-maliciosas-dirigidas-a-los-agentes-de-desarrollo)) | Implementado (1.3) |
+| T | Una dependencia, acción o imagen comprometida | Acciones por SHA, imágenes por digest, lockfiles, espera de 7 días en Dependabot y CodeQL ([RP-04](#rp-04-dependencias-acciones-o-imágenes-comprometidas)) | Implementado (1.10) |
+| R | No se sabe quién cambió `main` | Solo por PR con checks obligatorios, con su historial en GitHub. Los commits no están firmados, así que no prueban su autoría | Implementado (1.2), sin firma |
+| I | Se publica un secreto o un dato real | gitleaks antes de cada push y en CI; escaneo y bloqueo de secretos de GitHub; regla de datos inventados en `CLAUDE.md` | Implementado (1.2) |
+| I | Se roba el token de SonarQube Cloud | Job separado y limpio ([RP-03](#rp-03-robo-de-sonar_token-en-ci)) | Implementado (1.9) |
+| I | El backend se abre a la red local con `BACKEND_BIND`, por HTTP sin TLS | Cerrado por defecto y solo el puerto del backend; hoy solo expone la consulta de salud. Desde la Fase 2, el login se prueba con el backend desplegado o un túnel HTTPS, nunca por la red local | Implementado (1.8); regla para la Fase 2 |
+| E | Un cambio llega a producción sin revisión | Render despliega `main` solo después de CI; `main` exige PR y 11 checks | Implementado (1.2 a 1.10) |
+
 
 ## Riesgos aceptados
 
