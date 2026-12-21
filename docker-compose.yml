@@ -23,6 +23,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/gastos
       DB_USERNAME: gastos
       DB_PASSWORD: ${DB_PASSWORD}
+      # Extra JVM options; the smoke test uses it to require the AOT cache.
+      JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:-}
     ports:
       - "${BACKEND_BIND:-127.0.0.1}:${BACKEND_PORT:-8080}:8080"
     depends_on:
