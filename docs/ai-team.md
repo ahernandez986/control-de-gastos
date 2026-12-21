@@ -104,11 +104,17 @@ Para probar opciones sin desplegar, se reprodujeron los límites de Render en lo
 | Anterior: 75% de heap, opciones por defecto | 224 s | 219 MB |
 | Recolector serial y solo el compilador C1 | 99 s | 165 MB |
 | Lo anterior más la caché AOT de Java 25 | 55 s | 136 MB |
-| Imagen final: lo anterior con 60% de heap | 59 s | 134 MB |
+| Imagen final del PR #32: lo anterior con 60% de heap | 59 s | 134 MB |
 
 La CPU local limitada es más lenta que la de Render, así que las cifras sirven para comparar, no como tiempos reales. Las mediciones en Render y la prueba de Atajos en el iPhone se registran después de desplegar.
 
 **Hallazgo:** Spring Modulith 2.2 crea su tabla de eventos al arrancar si no se desactiva (`schema-initialization` está activo por defecto). Se descubrió al separar los roles de la base, porque el rol de la app ya no podía crear tablas. Ahora solo Flyway cambia el esquema.
+
+**Primer despliegue con roles separados: dos fallas, sin caída del servicio.** Render mantuvo la versión anterior mientras la nueva no arrancaba.
+
+- **Sin permiso de conexión.** Neon quita `CONNECT` a `PUBLIC` en las bases que crea, así que el rol de la app no podía conectarse. Las pruebas no lo detectaron porque PostgreSQL sí lo permite por defecto. Ahora `afterMigrate.sql` da ese permiso, y la prueba quita `CONNECT` igual que Neon.
+- **La caché AOT no se usó.** La JVM de Render ve la memoria de la máquina, no el límite de 512 MB. Con un heap del 60 %, el heap salía tan grande que desactivaba los punteros comprimidos, y la caché grabada con ellos dejó de servir. Se reprodujo en local con un heap de 40 GB. Ahora el heap es fijo, de 256 MB, y una prueba exige que el entrenamiento y la ejecución usen exactamente las mismas opciones.
+- **Arranque sin caché en Render:** unos 43 s hasta fallar al conectarse, contra 109 a 130 s de la imagen anterior. La CPU de Render es más rápida que la limitada en local.
 
 **Pendiente:**
 
