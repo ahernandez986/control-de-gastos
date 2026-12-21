@@ -71,7 +71,7 @@ class BackendIntegrationTests {
 		assertThat(page.body()).contains("default-src 'none'; script-src 'self'", "content=\"no-referrer\"");
 		assertThat(script.statusCode()).isEqualTo(200);
 		assertThat(script.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).contains("javascript"));
-		assertThat(script.body()).contains("replaceState", "/--\\/reauth$/").doesNotContain("console.");
+		assertThat(script.body()).contains("replaceState", "PRIVATE_IPV4", "/--/reauth$").doesNotContain("console.");
 	}
 
 	private HttpResponse<String> get(String path) throws Exception {
