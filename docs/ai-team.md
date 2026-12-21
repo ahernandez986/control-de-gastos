@@ -112,6 +112,7 @@ La CPU local limitada es más lenta que la de Render, así que las cifras sirven
 
 **Pendiente:**
 
+- Crear en Neon el rol de la app con SQL, comprobar que el rol de migraciones no pertenece a `neon_superuser` y que es dueño de las tablas, y cambiar las variables en Render.
 - Medir en Render el arranque y la memoria con la imagen nueva.
 - Probar con Atajos en el iPhone si una petición sobrevive al arranque en frío.
 - Decidir si conviene un ping periódico que no toque la base.

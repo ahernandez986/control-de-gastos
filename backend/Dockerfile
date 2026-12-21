@@ -29,7 +29,7 @@ RUN set -eu; \
     su postgres -c "pg_ctl -D /tmp/pg -o '-c listen_addresses=127.0.0.1' -w start" >/dev/null; \
     su postgres -c "createdb -U gastos gastos"; \
     DB_URL=jdbc:postgresql://127.0.0.1:5432/gastos DB_USERNAME=gastos \
-      /opt/java/openjdk/bin/java -XX:AOTCacheOutput=app.aot -XX:+UseSerialGC -XX:TieredStopAtLevel=1 \
+      /opt/java/openjdk/bin/java -XX:AOTCacheOutput=app.aot -XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 \
       -Dspring.context.exit=onRefresh -jar app.jar >/tmp/training.log 2>&1 \
       || { cat /tmp/training.log; exit 1; }; \
     test -s app.aot; \

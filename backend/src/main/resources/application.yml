@@ -15,10 +15,11 @@ spring:
         # PostgreSQL error details can contain row values, and errors reach the logs.
         logServerErrorDetail: false
   # In production Flyway connects with its own role, set with SPRING_FLYWAY_USER and
-  # SPRING_FLYWAY_PASSWORD, and afterMigrate.sql gives the application role only data access.
+  # SPRING_FLYWAY_PASSWORD, and afterMigrate.sql gives the application role (DB_USERNAME)
+  # only data access. Empty or equal to the Flyway role, nothing is granted.
   flyway:
     placeholders:
-      app_role: ${spring.datasource.username}
+      app_role: ${DB_USERNAME:}
   mvc:
     problemdetails:
       enabled: true

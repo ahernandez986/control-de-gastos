@@ -5,14 +5,21 @@ UPDATE event_publication SET status = 'FAILED' WHERE status = 'RESUBMITTED';
 -- When the application connects with a role other than the one that migrates, that role may read
 -- and write data but not change the schema or the migration history. Runs again after every
 -- migration, so new tables are covered. Locally and in CI both roles are the same.
-DO $$
+DO $do$
 DECLARE
-  app_role text := '${app_role}';
+  app_role text := trim($role$ ${app_role} $role$);
 BEGIN
-  IF app_role <> current_user AND EXISTS (SELECT FROM pg_roles WHERE rolname = app_role) THEN
-    EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', app_role);
-    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I', app_role);
-    EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I', app_role);
-    EXECUTE format('REVOKE ALL ON flyway_schema_history FROM %I', app_role);
+  IF app_role = '' OR app_role = current_user THEN
+    RETURN;
   END IF;
-END $$;
+  IF app_role !~ '^[a-z_][a-z0-9_]{0,62}$' THEN
+    RAISE EXCEPTION 'The application role name is not a plain PostgreSQL identifier';
+  END IF;
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = app_role) THEN
+    RAISE EXCEPTION 'The application role % does not exist', app_role;
+  END IF;
+  EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', app_role);
+  EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I', app_role);
+  EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I', app_role);
+  EXECUTE format('REVOKE ALL ON flyway_schema_history FROM %I', app_role);
+END $do$;

@@ -115,7 +115,7 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 
 `scripts/smoke-test.sh` fails if the JVM cannot use the cache, instead of letting it start slowly without it.
 
-**Database roles.** Flyway connects as the owner of the database; the application connects as a role that can only read and write data. `afterMigrate.sql` grants that role access to every table after each migration, except the migration history. Spring Modulith's own schema creation is off, so Flyway is the only one that changes the schema. Locally and in CI both are the same role.
+**Database roles.** Flyway connects as the owner of the database; the application connects as a role that can only read and write data. `afterMigrate.sql` grants that role, named by `DB_USERNAME`, access to every table after each migration, except the migration history. The start fails if that role does not exist or its name is not a plain identifier, instead of running without the grants. Spring Modulith's own schema creation is off, so Flyway is the only one that changes the schema. Locally and in CI both are the same role.
 
 | Render variable | Value |
 |---|---|
@@ -123,7 +123,9 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 | `DB_USERNAME`, `DB_PASSWORD` | The application role, with data access only |
 | `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | The role that owns the database and runs the migrations |
 
-Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history.
+Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history. The migration role must not belong to `neon_superuser` either.
+
+The migration password is still in the environment of the running app, because Flyway runs at startup. The separation protects against bugs and SQL injection through the application connection, not against someone who can run code in the process: they would get the migration role, which owns only this database.
 
 ## Secrets and real data
 
