@@ -106,7 +106,7 @@ Para probar opciones sin desplegar, se reprodujeron los límites de Render en lo
 | Lo anterior más la caché AOT de Java 25 | 55 s | 136 MB |
 | Imagen final del PR #32: lo anterior con 60% de heap | 59 s | 134 MB |
 
-La CPU local limitada es más lenta que la de Render, así que las cifras sirven para comparar, no como tiempos reales. Las mediciones en Render y la prueba de Atajos en el iPhone se registran después de desplegar.
+La CPU local limitada es más lenta que la de Render, así que las cifras sirven para comparar, no como tiempos reales.
 
 **Hallazgo:** Spring Modulith 2.2 crea su tabla de eventos al arrancar si no se desactiva (`schema-initialization` está activo por defecto). Se descubrió al separar los roles de la base, porque el rol de la app ya no podía crear tablas. Ahora solo Flyway cambia el esquema.
 
@@ -116,9 +116,21 @@ La CPU local limitada es más lenta que la de Render, así que las cifras sirven
 - **La caché AOT no se usó.** La JVM de Render ve la memoria de la máquina, no el límite de 512 MB. Con un heap del 60 %, el heap salía tan grande que desactivaba los punteros comprimidos, y la caché grabada con ellos dejó de servir. Se reprodujo en local con un heap de 40 GB. Ahora el heap es fijo, de 256 MB, y una prueba exige que el entrenamiento y la ejecución usen las mismas opciones de la JVM.
 - **Arranque sin caché en Render:** unos 43 s hasta fallar al conectarse, contra 109 a 130 s de la imagen anterior. La CPU de Render es más rápida que la limitada en local.
 
+**Resultado en Render**, 21 de diciembre de 2026:
+
+| Imagen | Arranque de Spring, según el log | Respuesta con el servidor dormido |
+|---|---|---|
+| Anterior | 112.7 s | 109 s y 130 s |
+| Serial y C1, sin caché | 39.1 s | No se midió |
+| **Actual, con caché AOT** | **24.0 s** | **39.7 s** desde aquí; menos de 40 s en Safari del iPhone |
+
+Despierto responde en 0.12 a 0.20 s. Los log ya no muestran errores de la caché. De los 39.7 s, unos 24 s son de Spring y el resto es lo que tarda Render en levantar el contenedor.
+
+**Memoria:** el plan gratuito de Render no muestra métricas de memoria. Con los mismos límites en local, la app usa 134 MB de 512 MB. El heap está topado en 256 MB, y si se agota la JVM se cierra para que Render la reinicie.
+
+**Base de datos:** el rol de la app, `gastos_runtime`, se creó con SQL y no pertenece a `neon_superuser`. El rol de migraciones, `gastos_app`, tampoco pertenece a `neon_superuser`, no puede crear roles y es dueño de las tablas. La verificación de salud, que consulta la base, responde `UP` con el rol limitado.
+
 **Pendiente:**
 
-- Crear en Neon el rol de la app con SQL, comprobar que el rol de migraciones no pertenece a `neon_superuser` y que es dueño de las tablas, y cambiar las variables en Render.
-- Medir en Render el arranque y la memoria con la imagen nueva.
-- Probar con Atajos en el iPhone si una petición sobrevive al arranque en frío.
-- Decidir si conviene un ping periódico que no toque la base.
+- Probar con **Atajos** que una petición sobrevive al arranque en frío. Safari espera más que Atajos, así que la prueba del iPhone no lo responde. La decisión sobre cuándo hacerla es del dueño.
+- Decidir si conviene un ping periódico que no toque la base. Con 40 s, solo hará falta si Atajos no aguanta esa espera.
