@@ -18,6 +18,8 @@ BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = app_role) THEN
     RAISE EXCEPTION 'The application role % does not exist', app_role;
   END IF;
+  -- Neon revokes CONNECT from PUBLIC on the databases it creates.
+  EXECUTE format('GRANT CONNECT ON DATABASE %I TO %I', current_database(), app_role);
   EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', app_role);
   EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I', app_role);
   EXECUTE format('GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO %I', app_role);

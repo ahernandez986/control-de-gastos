@@ -36,6 +36,8 @@ class DatabaseRolesTests {
 		try (var connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(),
 				POSTGRES.getPassword()); var statement = connection.createStatement()) {
 			statement.execute("CREATE ROLE " + APP_ROLE + " LOGIN PASSWORD '" + APP_PASSWORD + "'");
+			// Like Neon: databases do not let every role connect.
+			statement.execute("REVOKE CONNECT ON DATABASE " + POSTGRES.getDatabaseName() + " FROM PUBLIC");
 		}
 		registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
 		registry.add("spring.datasource.username", () -> APP_ROLE);

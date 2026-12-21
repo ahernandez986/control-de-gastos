@@ -5,6 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -17,6 +20,21 @@ class DockerImagesTests {
 	void dockerfileTrainsWithTheComposePostgresImage() throws IOException {
 		assertThat(Files.readString(DOCKERFILE).lines())
 			.contains("FROM " + PostgresImage.REFERENCE + " AS train");
+	}
+
+	/** The JVM refuses an AOT cache recorded with other heap or compiler options. */
+	@Test
+	void cacheIsRecordedWithTheOptionsTheImageRunsWith() throws IOException {
+		String dockerfile = Files.readString(DOCKERFILE);
+		Matcher training = Pattern.compile("-XX:AOTCacheOutput=app\\.aot ((?:-\\S+ )+?)\\\\").matcher(dockerfile);
+		Matcher entrypoint = Pattern.compile("ENTRYPOINT \\[\"java\", ((?:\"-[^\"]+\",\\s*\\\\?\\s*)+)").matcher(dockerfile);
+		assertThat(training.find()).as("training command").isTrue();
+		assertThat(entrypoint.find()).as("entrypoint").isTrue();
+
+		List<String> trained = List.of(training.group(1).trim().split("\\s+"));
+		List<String> run = Pattern.compile("\"(-[^\"]+)\"").matcher(entrypoint.group(1)).results().map(m -> m.group(1)).toList();
+		assertThat(run).contains("-XX:AOTCache=app.aot").containsAll(trained);
+		assertThat(trained).anyMatch(option -> option.startsWith("-Xmx")).noneMatch(option -> option.contains("RAMPercentage"));
 	}
 
 }
