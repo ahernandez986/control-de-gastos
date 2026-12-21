@@ -11,7 +11,7 @@ Personal app that records credit card purchases from bank notifications and show
 
 ## Status
 
-**Phase 1, the foundation, is almost complete:** releases and the deployment check remain. The backend, the app and CI work, but there are no user features yet: the app checks whether the server is available. Login with Google comes in phase 2. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
+**Phase 1, the foundation, is complete.** The backend, the app, CI, releases and the deployment work, but there are no user features yet: the app checks whether the server is available. Login with Google comes in phase 2. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
 
 ## Architecture
 

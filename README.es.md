@@ -11,7 +11,7 @@ App personal que registra las compras con tarjeta de crédito a partir de las no
 
 ## Estado
 
-**La Fase 1, la base del proyecto, está casi terminada:** faltan las versiones publicadas y la comprobación del despliegue. El backend, la app y CI funcionan, pero aún no hay funciones para el usuario: la app comprueba si el servidor está disponible. El login con Google llega en la Fase 2. Consulta las [fases](docs/PROYECTO.md#13-fases).
+**La Fase 1, la base del proyecto, está terminada.** El backend, la app, CI, las versiones y el despliegue funcionan, pero aún no hay funciones para el usuario: la app comprueba si el servidor está disponible. El login con Google llega en la Fase 2. Consulta las [fases](docs/PROYECTO.md#13-fases).
 
 ## Arquitectura
 
