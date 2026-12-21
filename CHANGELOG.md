@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Documentation
+
+* close phase 1 with its metrics, decisions and open risks ([fc03d3b](https://github.com/ahernandez986/control-de-gastos/commit/fc03d3bc2f3cb0c9e05b16ad30bb0958a355bc45))
+* correct the plist alert entry ([a763900](https://github.com/ahernandez986/control-de-gastos/commit/a7639003140f895d93b4e58816aab9f1b3416c71))
+* record that Shortcuts survives the cold start ([36467ba](https://github.com/ahernandez986/control-de-gastos/commit/36467ba59ecce5de5d7f733b857e1ec3349517b4))
+
 ## [0.2.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.1.0...v0.2.0) (2026-12-21)
 
 
