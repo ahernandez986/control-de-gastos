@@ -12,6 +12,9 @@ import org.testcontainers.utility.DockerImageName;
 /** The PostgreSQL image of docker-compose.yml, so tests use the same pinned version as everything else. */
 final class PostgresImage {
 
+	/** Maven sets basedir to backend/, wherever it was started from. */
+	private static final Path COMPOSE_FILE = Path.of(System.getProperty("basedir", ".")).resolve("../docker-compose.yml");
+
 	/** Testcontainers does not recognise a tag with a digest as the official image, so it is declared here. */
 	static final DockerImageName NAME = DockerImageName.parse(read()).asCompatibleSubstituteFor("postgres");
 
@@ -21,7 +24,7 @@ final class PostgresImage {
 	private static String read() {
 		try {
 			Matcher image = Pattern.compile("(?m)^\\s*image:\\s*(postgres:\\S+)(\\s+#.*)?$")
-				.matcher(Files.readString(Path.of("../docker-compose.yml")));
+				.matcher(Files.readString(COMPOSE_FILE));
 			if (!image.find()) {
 				throw new IllegalStateException("docker-compose.yml has no postgres image");
 			}

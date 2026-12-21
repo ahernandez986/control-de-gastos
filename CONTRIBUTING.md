@@ -40,7 +40,7 @@ The gate only sees `domain` and `application`. The architecture rules keep class
 
 ## Dependencies and security scans
 
-Dependabot proposes updates every Monday, a week after each release, and security updates as soon as an advisory exists. In `mobile/` it only proposes patches: change other versions with `npx expo install --fix` when upgrading the SDK. Dependabot pull requests skip the SonarQube Cloud analysis because they receive no secrets.
+Dependabot proposes updates every Monday, a week after each release, and security updates as soon as an advisory exists. In `mobile/` it only proposes patches: change other versions with `npx expo install --fix` when upgrading the SDK. Dependabot pull requests skip the SonarQube Cloud analysis because they receive no secrets. Nothing merges automatically: read the diff, and take extra care with changes to `pom.xml`, `.mvn/`, `package-lock.json` or `.github/`.
 
 Docker images are pinned by digest, and Dependabot updates the digests within the same major version. Tests read the PostgreSQL image from `docker-compose.yml`, so local runs, CI and tests use the same one.
 

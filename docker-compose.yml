@@ -2,7 +2,7 @@ name: control-de-gastos
 
 services:
   db:
-    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579 # PostgreSQL 18.7
+    image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
     environment:
       POSTGRES_DB: gastos
       POSTGRES_USER: gastos

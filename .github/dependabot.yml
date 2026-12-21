@@ -1,4 +1,6 @@
 # Weekly version updates. Security updates arrive as soon as an advisory exists.
+# Ignore rules below only use update-types, which GitHub applies to version updates, not to security updates.
+# Review every pull request by hand: none is merged automatically.
 version: 2
 
 updates:
