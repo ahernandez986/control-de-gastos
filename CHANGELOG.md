@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.2.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.1.0...v0.2.0) (2026-12-21)
+
+
+### Features
+
+* separate the migration and application database roles ([436b97e](https://github.com/ahernandez986/control-de-gastos/commit/436b97ebd2e13f60f483e40eac73ac150570499d))
+
+
+### Bug fixes
+
+* check the CONNECT grant, test with a non-superuser owner and exit on out of memory ([8279649](https://github.com/ahernandez986/control-de-gastos/commit/8279649d2528cd79860cb5a5ad1e9c1b06fa9280))
+* fail the start when the application role is missing and test each grant ([800ff04](https://github.com/ahernandez986/control-de-gastos/commit/800ff04d31944fdbc8782d910ae7b3792f1d34d9))
+* grant CONNECT to the application role and fix the heap size for the AOT cache ([d470322](https://github.com/ahernandez986/control-de-gastos/commit/d470322cec141495d36a9dac29a742bbb31d9cd5))
+
+
+### Performance
+
+* start faster on Render with a Java AOT cache ([b8ab058](https://github.com/ahernandez986/control-de-gastos/commit/b8ab05845c75e60de995dcae5549bb786f2913d1))
+
+
+### Documentation
+
+* clarify which run each number comes from and remeasure memory ([5bc558f](https://github.com/ahernandez986/control-de-gastos/commit/5bc558f8727acde704abd01065fc1e5ff16b1348))
+* document deployment, database roles and cold start measurements ([0b8d241](https://github.com/ahernandez986/control-de-gastos/commit/0b8d241f61b8cf44a33520159589e60052c25b41))
+* record the cold start and deployment results on Render ([70e1fff](https://github.com/ahernandez986/control-de-gastos/commit/70e1fff7f032acc0f9ac628dd8c5fa06e644d99f))
+* record the first deployment with separate database roles ([bb535ac](https://github.com/ahernandez986/control-de-gastos/commit/bb535acf154283b6534649ce5e4ab71530cbe338))
+
+
+### Tests
+
+* require identical JVM options for training and running ([8bed667](https://github.com/ahernandez986/control-de-gastos/commit/8bed667b30fd53dea0f4c5952f932428620a362a))
+
 ## [0.1.0](https://github.com/ahernandez986/control-de-gastos/commits/v0.1.0) (2026-12-21)
 
 
