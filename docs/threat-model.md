@@ -81,9 +81,10 @@ flowchart LR
 | T | Una dependencia, acción o imagen comprometida | Acciones por SHA, imágenes por digest, lockfiles, espera de 7 días en Dependabot y CodeQL ([RP-04](#rp-04-dependencias-acciones-o-imágenes-comprometidas)) | Implementado (1.10) |
 | R | No se sabe quién cambió `main` | Solo por PR con checks obligatorios, con su historial en GitHub. Los commits no están firmados, así que no prueban su autoría | Implementado (1.2), sin firma |
 | I | Se publica un secreto o un dato real | gitleaks antes de cada push y en CI; escaneo y bloqueo de secretos de GitHub; regla de datos inventados en `CLAUDE.md` | Implementado (1.2) |
+| T | Con la llave robada de la App de versiones, alguien abre un PR, espera a que pase CI y lo fusiona sin el dueño; Render lo despliega | La App solo está instalada en este repositorio, con permisos de contenido, PR e issues, sin `workflows`. Sus tokens duran una hora y la llave se rota cada año. La llave vive en un environment que solo acepta `main`. Solo el dueño puede actualizar `main`, y las etiquetas `v*` no se pueden mover ni borrar | Implementado (1.12) |
 | I | Se roba el token de SonarQube Cloud | Job separado y limpio ([RP-03](#rp-03-robo-de-sonar_token-en-ci)) | Implementado (1.9) |
 | I | El backend se abre a la red local con `BACKEND_BIND`, por HTTP sin TLS | Cerrado por defecto y solo el puerto del backend; hoy solo expone la consulta de salud. Desde la Fase 2, el login se prueba con el backend desplegado o un túnel HTTPS, nunca por la red local | Implementado (1.8); regla para la Fase 2 |
-| E | Un cambio llega a producción sin revisión | Render despliega `main` solo después de CI; `main` exige PR y 11 checks | Implementado (1.2 a 1.10) |
+| E | Un cambio llega a producción sin revisión | Render despliega `main` solo después de CI; `main` exige PR y 12 checks, y solo el dueño la actualiza | Implementado (1.2 a 1.12) |
 
 
 ## Riesgos aceptados

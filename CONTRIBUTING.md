@@ -60,6 +60,34 @@ CI fails if a route is missing from the contract or the API, if a response does 
 
 Add libraries with `npx expo install`, so their versions match the SDK, and only if they work in Expo Go. Keep the SDK at the version that Expo Go supports on the App Store. Anything named `EXPO_PUBLIC_` is visible in the app, so it can never hold a secret. Outside development the app only accepts an HTTPS address.
 
+## Releases
+
+Versions follow [Semantic Versioning](https://semver.org/) and are calculated from the commits by [release-please](https://github.com/googleapis/release-please). The whole repository shares one version.
+
+1. After each merge to `main`, the `Release` workflow opens or updates a pull request named `chore: release X.Y.Z`. It updates `CHANGELOG.md` and the version in `version.txt`, `backend/pom.xml`, `mobile/package.json`, `mobile/package-lock.json` and `mobile/app.json`.
+2. The release pull request runs the same checks as any other. Merge it when the version should be published; until then it keeps collecting changes.
+3. Merging it creates the `vX.Y.Z` tag and the GitHub release with the same notes.
+
+| Commit | Before 1.0.0 | From 1.0.0 |
+|---|---|---|
+| `fix:`, `perf:` | Patch | Patch |
+| `feat:` | Minor | Minor |
+| `feat!:` or `BREAKING CHANGE:` | Minor | Major |
+| `docs:`, `test:`, `build:`, `ci:`, `refactor:`, `revert:` | Patch | Patch |
+| `chore:`, `style:` | Not listed, no new version | Same |
+
+Releases are marked as prereleases while the project is before 1.0.0; remove `prerelease` from `release-please-config.json` for the first stable one. Never edit the versions by hand: the `Release config` check fails if they disagree.
+
+**The release app.** Pull requests opened with the default `GITHUB_TOKEN` do not run CI, so the release pull request could never be merged. The workflow uses a token from a GitHub App owned by the maintainer instead:
+
+- installed only on this repository, with read and write access to contents, pull requests and issues;
+- its client ID is the `RELEASE_APP_CLIENT_ID` variable and its private key the `RELEASE_APP_PRIVATE_KEY` secret, both in the `release` environment, which only accepts `main`, so workflows on other branches cannot read them;
+- the token lasts one hour and is revoked when the job ends;
+- it is only used by the `Release` workflow, which runs on pushes to `main`, never on pull requests;
+- it cannot bypass the protection of `main`, and cannot merge into it: only the owner can update `main`.
+
+Rotate the key once a year, and at once if it may have leaked: generate a new one in the app settings, update the secret, then delete the old key.
+
 ## Protection of `main`
 
 | Rule | Setting |
@@ -69,6 +97,8 @@ Add libraries with `npx expo install`, so their versions match the SDK, and only
 | CI checks | Required |
 | Conversations | Must be resolved |
 | Direct pushes, force pushes and deletion | Blocked, with no bypass |
+| Who can update `main` | Only repository admins, that is the owner, through a pull request. A second ruleset, so bots and apps with write access cannot merge |
+| Release tags `v*` | Cannot be moved or deleted, except by the owner |
 
 **Why 0 approvals:** one person maintains this project, and GitHub does not let authors approve their own pull requests. Requiring an approval would block every merge. CI, the agent reviews and the owner's decision to merge take its place. If another maintainer joins, require one approval.
 
