@@ -32,9 +32,11 @@ An event stays in `event_publication` until its listener finishes. Unfinished ev
 
 ## Quality gates
 
-`./mvnw verify` fails if a `domain` or `application` package has less than 80% line or branch coverage. Each package counts on its own, and packages without classes do not count. The report is in `backend/target/site/jacoco/index.html`.
+`./mvnw verify` fails if a `domain` or `application` package has less than 80% line or branch coverage. Each package counts on its own, and packages without classes do not count. The build also fails if the tests ran without coverage data. The report is in `backend/target/site/jacoco/index.html`.
 
-CI then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/overview?id=ahernandez986_control-de-gastos), which comments on pull requests. Its verdict is information, not a required check. Pull requests from forks and Dependabot skip it because they receive no secrets.
+CI then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/overview?id=ahernandez986_control-de-gastos) from a separate job, which comments on pull requests. That job is not required, so an outage does not block merges, but a failure shows in red. Pull requests from forks and Dependabot skip it with a warning, because they receive no secrets.
+
+The gate only sees `domain` and `application`. The architecture rules keep classes in known layers, but logic placed in the public API of a module is not measured: keep it out in review.
 
 ## API contract
 
