@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export COMPOSE_PROJECT_NAME="gastos-smoke-$$"
 export BACKEND_BIND=127.0.0.1 DB_PORT="${SMOKE_DB_PORT:-55432}" BACKEND_PORT="${SMOKE_BACKEND_PORT:-58080}"
+# Fails the start if the JVM cannot use the AOT cache built into the image, instead of ignoring it.
+export JAVA_TOOL_OPTIONS="-XX:AOTMode=on"
 DB_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 export DB_PASSWORD
 

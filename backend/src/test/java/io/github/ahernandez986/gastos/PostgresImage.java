@@ -15,8 +15,11 @@ final class PostgresImage {
 	/** Maven sets basedir to backend/, wherever it was started from. */
 	private static final Path COMPOSE_FILE = Path.of(System.getProperty("basedir", ".")).resolve("../docker-compose.yml");
 
+	/** The image as written in docker-compose.yml, such as {@code postgres:18@sha256:...}. */
+	static final String REFERENCE = read();
+
 	/** Testcontainers does not recognise a tag with a digest as the official image, so it is declared here. */
-	static final DockerImageName NAME = DockerImageName.parse(read()).asCompatibleSubstituteFor("postgres");
+	static final DockerImageName NAME = DockerImageName.parse(REFERENCE).asCompatibleSubstituteFor("postgres");
 
 	private PostgresImage() {
 	}
