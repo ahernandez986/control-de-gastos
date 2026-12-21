@@ -98,3 +98,4 @@ Configurada por el dueño el 19 de diciembre de 2026. Los secretos viven solo en
 - Una petición tardó 81 s en despertar el servidor. Hay que medir si Atajos espera ese tiempo sin perder la compra.
 - Medir la memoria del backend en Render.
 - Decidir si conviene un ping periódico que no toque la base.
+- Separar el rol de migraciones del rol de la app, que hoy es dueño de la base ([STRIDE, datos guardados](threat-model.md#datos-guardados)).
