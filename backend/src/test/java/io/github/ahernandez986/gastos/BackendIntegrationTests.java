@@ -6,6 +6,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
@@ -49,6 +50,18 @@ class BackendIntegrationTests {
 
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(response.body()).contains("\"status\":\"UP\"").doesNotContain("components", "PostgreSQL");
+	}
+
+	/** Anyone can ask, and each query would keep Neon awake. */
+	@Test
+	void healthDoesNotUseTheDatabase() throws Exception {
+		long connections = metrics.get("hikaricp.connections.acquire").timer().count();
+
+		for (String path : List.of("/actuator/health", "/actuator/health/liveness")) {
+			assertThat(get(path).statusCode()).isEqualTo(200);
+		}
+
+		assertThat(metrics.get("hikaricp.connections.acquire").timer().count()).isEqualTo(connections);
 	}
 
 	@Test
