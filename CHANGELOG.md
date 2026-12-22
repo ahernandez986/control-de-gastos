@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.9.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.8.0...v0.9.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** allow only authorized emails to sign in ([8aac45e](https://github.com/ahernandez986/control-de-gastos/commit/8aac45ece75b9499a52aaebbcb1419066cfd7e17))
+
+
+### Documentation
+
+* accept only Gmail addresses for now in the specification ([1ef3d31](https://github.com/ahernandez986/control-de-gastos/commit/1ef3d31c5dfc5594320f5e672630dde65ef50a1b))
+* explain the list of authorized emails ([611880d](https://github.com/ahernandez986/control-de-gastos/commit/611880db5ef118ab786e77b52fdf9a27caca8c04))
+* record the reviews of task 2.8 ([87c8fee](https://github.com/ahernandez986/control-de-gastos/commit/87c8fee05a5288378000c670e129ddf433fb42e5))
+* say how long a removed person can still enter ([6a22c82](https://github.com/ahernandez986/control-de-gastos/commit/6a22c82fee3a4e7b809591aa3caae54602489691))
+
+
+### Tests
+
+* **auth:** start the application with a missing and a wrong list of emails ([49404e2](https://github.com/ahernandez986/control-de-gastos/commit/49404e2f1ce4c874bbdcb96951dee5e72ca4ab3c))
+
+
+### Build and dependencies
+
+* pass the authorized emails to Docker Compose ([1082d10](https://github.com/ahernandez986/control-de-gastos/commit/1082d108bae95d9abb02a2fe5bd909bafdced8d3))
+
 ## [0.8.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.7.0...v0.8.0) (2026-12-22)
 
 
