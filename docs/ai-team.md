@@ -64,6 +64,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 21 dic 2026 | Fase 2: la lista de revocación dura 16 minutos y no 15, para cubrir los 30 segundos de tolerancia de reloj |
 | 21 dic 2026 | Fase 2: la especificación da por decidida la reautenticación con sesión efímera, sin depender de `auth_time` |
 | 21 dic 2026 | Fase 2: la purga borra desde las 24 horas a quien nunca aceptó el aviso y no tiene sesiones ni códigos vigentes; casi siempre, alguien que no terminó el login |
+| 22 dic 2026 | Fase 2: un verificador PKCE incorrecto gasta el código de login; quien no tiene nombre en Google queda como "Usuario"; Google siempre pide elegir cuenta |
+| 22 dic 2026 | Fase 2: `auth` usa `JdbcClient` y no entidades JPA, para que el canje atómico sea un SQL visible |
+| 22 dic 2026 | Fase 2: con la configuración de Google incompleta el backend no arranca; sin ninguna variable, arranca con el login apagado |
 
 ## Revisiones y hallazgos
 
@@ -248,3 +251,21 @@ El backend firma y valida sus tokens, publica las llaves públicas y exige un to
 **Reglas rotas a propósito.** La sesión principal quitó siete reglas, una por una. Seis hacen fallar alguna prueba; una de ellas, el validador, solo después de corregir la prueba, porque el de Spring también rechazaba el token elegido. La séptima, `STATELESS`, no cambia ninguna respuesta y queda como defensa adicional.
 
 **Arranque.** Con 0.1 CPU y 512 MB en local, en dos rondas: de 57.5 y 56.0 s a 64.5 y 57.8 s, unos 4 s más en promedio. La memoria pasa de 130 a 138 MB.
+
+### Login con Google (tarea 2.7)
+
+El backend completa el login con Google y entrega a la app un código de un solo uso, que se canjea por los tokens de una sesión nueva. En Render sigue apagado hasta la 2.10. El dueño aprobó el enfoque y las tres decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Hallazgos al leer Spring Security 7.2.1 y la documentación de Google:**
+
+- PKCE viene desactivado en la configuración de Google que trae Spring. Se activa de forma explícita.
+- La petición del token a Google no tiene un tiempo límite por defecto. Ahora lo tiene.
+- El estado "Testing" del proyecto de Google no limita quién entra si solo se piden los permisos básicos. La barrera será la lista de la 2.8.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas altas. `security` notó que el canje consultaba la base aun con el login apagado, lo que mantenía despierta a Neon; ya no lo hace. `qa` halló que ninguna prueba exigía que terminara la sesión HTTP, y cinco puntos menores; todos se corrigieron.
+
+**Un error del plan.** La sesión principal afirmó que Spring guarda el ID token en un registro de sesiones OIDC y agregó una pieza para evitarlo. `qa` comprobó que Spring no activa ese registro si nadie lo configura, así que se quitó.
+
+**Lo que hallaron las pruebas.** La primera versión no arrancaba sin servidor web; lo detectó `OutboxTests`. ArchUnit rechazó el cálculo del hash en el dominio, que pasó a un puerto con su adaptador.
+
+**Reglas rotas a propósito.** Diez, en copias del código; todas hacen fallar alguna prueba.
