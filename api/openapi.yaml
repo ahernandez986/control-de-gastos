@@ -13,7 +13,8 @@ paths:
   /actuator/health:
     get:
       operationId: getHealth
-      summary: Check whether the API and its database are available
+      summary: Check whether the API is available
+      description: It does not check the database, because each check would wake it up.
       security: []
       responses:
         '200':

@@ -78,6 +78,10 @@ management:
     web:
       exposure:
         include: health
+  health:
+    # Public, so anyone could use it to keep the serverless database awake until its free hours run out.
+    db:
+      enabled: false
   endpoint:
     health:
       show-details: never
