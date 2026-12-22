@@ -40,10 +40,10 @@ flowchart LR
 | S | Alguien reautentica con otra cuenta de Google para borrar la cuenta de la víctima | El `sub` debe ser el del usuario de la sesión, con el `nonce` de esa solicitud. El permiso es de un solo uso, dura 5 minutos y está ligado a la sesión ([RA-04](#ra-04-el-backend-no-puede-probar-que-la-contraseña-se-escribió-de-nuevo)) | Fase 2 |
 | S | Con un token robado, alguien inicia la reautenticación y le manda el enlace a la víctima para que la complete | Completar el login no activa nada. El permiso exige canjear el código que llega a la app con la misma sesión y el verificador PKCE de esa solicitud ([ADR 0006](adr/0006-reautenticacion.md)) | Fase 2 |
 | R | Alguien le manda a la víctima un enlace de login con la versión vigente del aviso, para que quede registrada una aceptación que ella no vio | La aceptación se registra solo al canjear el código, que exige el verificador PKCE de quien inició el login. Riesgo restante: la versión la declara la app, así que prueba qué se mostró, no que se leyó | Fase 2 |
-| R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad | Fase 2 |
+| R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad | Registro, consulta y purga: implementado (2.11). Reautenticación, cuenta borrada y pantalla: Fase 2 (2.14 y 2.16) |
 | I | Un token aparece en una URL, un log o el almacenamiento del teléfono | Nunca en la URL de regreso ni en logs; solo en SecureStore; el de renovación se guarda como hash | Fase 2 |
 | I | La IP de una persona queda guardada y revela dónde estuvo | Solo existe en memoria, para los límites. Ninguna tabla, log ni métrica la contiene | Implementado (2.10) |
-| I | Un correo, el `sub` de Google o un token llega a los eventos de seguridad o a los logs | La tabla de eventos no tiene esas columnas. Un correo no autorizado solo deja un log sin el correo y una métrica. Pruebas que revisan eventos y logs | Fase 2 |
+| I | Un correo, el `sub` de Google o un token llega a los eventos de seguridad o a los logs | La tabla de eventos no tiene esas columnas. Un correo no autorizado solo deja un log sin el correo y una métrica. Pruebas que revisan eventos y logs | Implementado (2.11) |
 | D | Intentos masivos de login, canje o renovación | Límites por IP y globales antes de consultar la base, y por sesión en cuanto se conoce. Cuerpos de más de 4 KB, rechazados sin leerlos completos ([ADR 0007](adr/0007-limites-en-memoria.md)) | Login, canje, renovación y rutas con token: implementado (2.10). Demo y reautenticación: Fase 2 (2.13 y 2.14) |
 | D | Alguien falsifica `X-Forwarded-For` para evadir el límite por IP o bloquear a otro | Nunca se usa. La IP sale de `CF-Connecting-IP`, que Cloudflare no deja falsificar, y solo en Render. Los límites globales y por sesión no dependen de la IP ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Implementado (2.10) |
 | D | Alguien consulta la base cada pocos minutos con tokens o códigos de login inventados para que Neon no se duerma y se agoten sus horas del mes | La consulta de salud no usa la base. Con datos inventados no hay control: ningún límite razonable lo evita ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Documentado, sin control |
@@ -124,7 +124,7 @@ flowchart LR
 - **Riesgo:** la lista de revocación vive en memoria. Si el backend se reinicia justo después de cerrar una sesión o borrar una cuenta, su token de acceso puede servir **hasta 15 minutos y 30 segundos** desde que se emitió: 15 minutos de vigencia y 30 segundos de tolerancia de reloj. En un despliegue pasa lo mismo, porque la versión nueva no conoce lo que revocó la anterior. Quitar un correo de la lista autorizada tiene la misma ventana, porque se comprueba al renovar. Un código de login emitido justo antes del cambio la alarga hasta 60 segundos, porque el canje no revisa la lista.
 - **Controles:**
   - La renovación consulta la base, así que esa sesión nunca obtiene otro token.
-  - Ver y cerrar sesiones también consulta la base. Un token robado de una sesión cerrada no puede cerrar las legítimas, y al intentarlo vuelve a la lista.
+  - Ver y cerrar sesiones, y ver los eventos de seguridad, también consulta la base. Un token robado de una sesión cerrada no puede cerrar las legítimas, y al intentarlo vuelve a la lista.
   - Borrar la cuenta y crear un token de captura exigen además un permiso de reautenticación, que se guarda en la base.
   - En la Fase 2, las filas de una cuenta borrada ya no existen: ese token no encuentra datos. Desde la Fase 3 puede haber datos de otros módulos pendientes de borrar, y ese token podría leerlos o crear filas huérfanas; esa fase debe resolverlo ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)).
 - **Riesgo restante:** quien tenga el token robado de una sesión cerrada puede leer y editar los datos de ese usuario durante esa ventana.
@@ -159,13 +159,13 @@ flowchart LR
 ### RA-05: filas demo vencidas que tardan en borrarse
 
 - **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir la purga sin sondeo.
-- **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte. Lo mismo pasa con quien nunca aceptó el aviso, que se borra desde las 24 horas: su fila sí tiene nombre, correo y `sub` de Google ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
+- **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición que traiga un token de acceso válido, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte. Lo mismo pasa con quien nunca aceptó el aviso, que se borra desde las 24 horas: su fila sí tiene nombre, correo y `sub` de Google ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
 - **Controles:**
   - El demo deja de funcionar a las 24 horas exactas: el `exp` de sus tokens no pasa de esa hora y no tienen tolerancia de reloj ([ADR 0004](adr/0004-emision-propia-de-tokens.md)). Sus renovaciones también se rechazan, exista o no la fila.
   - Solo contiene datos inventados y no guarda correo, nombre ni IP.
 - **Riesgo restante:** ocupan espacio en la base. Los demos vencidos no cuentan para el tope de 50 activos.
 - **Se elimina cuando:** el proyecto use una base que no se suspenda y permita una tarea programada ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
-- **Verificación:** pruebas de la tarea 2.13 con un reloj inyectado.
+- **Verificación:** `PurgeTests` cubre la purga con un reloj inyectado, también contra un login simultáneo. El demo se prueba en la tarea 2.13.
 
 ## Riesgos con controles
 

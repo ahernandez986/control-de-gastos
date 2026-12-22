@@ -60,13 +60,15 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V8.2.1 | Only authorized and verified emails can sign in, and a rejected one leaves no data in the database or the logs | `GoogleLoginTests`, `AuthorizedEmailsTests` |
 | ASVS V7.2.4, V7.4.1, V10.4.5 | New session on login, logout ends it, refresh tokens rotate, and reuse closes the session | `SessionTests`, `GoogleLoginTests` |
 | ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh and session routes limit their attempts, and public routes reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `AttemptLimitsTests`, `ClientAddressTests` |
+| ASVS V8.2.2, API1 | A user reads only their own sessions and security events, and closes only their own sessions | `SessionTests`, `PurgeTests` |
+| ASVS V14.2.4 | Retention: expired codes, sessions, unfinished users and security events are deleted, and the events hold no email, token or address | `PurgeTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 
 ### Planned
 
 | Requirement | Control | Phase |
 |---|---|---|
-| ASVS V8.2.2, API1 | A user cannot read or change another user's data | 2 and 3 |
+| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 2 and 3 |
 | ASVS V8.2.1, API5 | The capture token can only register notifications | 5 |
 | ASVS V10.4.1, V10.4.2, V10.4.3, V10.4.6 | Exact return addresses, single-use 60-second code, PKCE | 2 |
 | ASVS V10.4.9 | The user closes sessions from the app. The API already does it | 2 |
