@@ -78,9 +78,11 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 1.12 Versiones | #30 | `security`: con la llave de la App se podía fusionar en `main` sin el dueño, y el secreto era legible desde los PR. `qa`: la tabla de versiones no coincidía con la configuración | Ruleset, environment y etiquetas protegidas; tabla corregida |
 | 1.13 Despliegue | #32, #34, #35 | `qa`: una prueba de privilegios que pasaba con un solo permiso y otra que no reproducía Neon. `security`: la contraseña de migraciones vive en el proceso de la app | Pruebas corregidas; riesgo restante registrado en STRIDE |
 | 2.1 Reautenticación | #57 | `qa` y `security`: la página aceptaba cualquier dirección `exp://`. `security`: el experimento se apartaba de PKCE y de la lista exacta de RA-01. CodeQL: el texto de `state` llegaba a la redirección | Solo IP privadas con puerto y dirección reconstruida desde números; excepción temporal aprobada por el dueño y retirada en el segundo PR |
+| 2.2 Tema y guía | #60 | `designer` y `qa`: faltaba un tamaño de letra que los mockups usan. `product`: la barra mostraba secciones de la Fase 3 y no se definía Ajustes en el demo. `security`: la bienvenida hacía parecer que el demo acepta el aviso, y el plazo de 5 minutos era inexacto | Tema, mockups y guía corregidos; `product` aprobó las ocho pantallas |
 
 **Hallazgos descartados, con su razón:**
 
+- **2.2:** `qa` señaló que la app esperaría sin límite si la carga de la letra no termina ni falla. Los archivos van dentro del bundle y `useFonts` informa los errores; un límite de tiempo agregaría código para un caso que no se ha visto.
 - **1.9:** `qa` marcó como alto que el umbral de cobertura no estaba probado. Sí lo estaba, en copias con clases sin pruebas, con pruebas parciales y con pruebas completas; `qa` no tenía permiso para ejecutarlas.
 - **1.10:** `qa` temía que las reglas de Dependabot bloquearan las actualizaciones de seguridad. La documentación de GitHub indica que las reglas por tipo de actualización no las afectan.
 - **1.7:** `security` sugirió cubrir los despachos asíncronos en el filtro de errores. Se pospuso hasta que exista la primera ruta asíncrona.
