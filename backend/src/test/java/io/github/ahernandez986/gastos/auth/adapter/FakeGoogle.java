@@ -170,9 +170,11 @@ public class FakeGoogle implements AutoCloseable {
 		SignedJWT idToken = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(signingKey.getKeyID()).build(),
 				claims.build());
 		idToken.sign(new RSASSASigner(signingKey));
-		lastIdToken = idToken.serialize();
+		// Not read back from the field, because a simultaneous login may have already replaced it.
+		String serialized = idToken.serialize();
+		lastIdToken = serialized;
 		String code = "google-code/" + UUID.randomUUID();
-		approvals.put(code, new Approval(request, lastIdToken));
+		approvals.put(code, new Approval(request, serialized));
 		return code;
 	}
 
