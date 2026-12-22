@@ -101,6 +101,9 @@ class GoogleLoginTests {
 	FakeGoogle.MovableClock clock;
 
 	@Autowired
+	FakeGoogle.LimitsTime limitsTime;
+
+	@Autowired
 	JdbcTemplate jdbc;
 
 	@Autowired
@@ -117,6 +120,7 @@ class GoogleLoginTests {
 	@AfterEach
 	void resetClock() {
 		clock.resume();
+		limitsTime.resume();
 	}
 
 	@Test
@@ -179,6 +183,20 @@ class GoogleLoginTests {
 			assertThat(cookie).startsWith("__Host-login=");
 			assertThat(List.of(cookie.split("; "))).contains("Path=/", "Secure", "HttpOnly", "SameSite=Lax");
 		});
+	}
+
+	/** This context is not on Render, where the proxy replaces the header. */
+	@Test
+	void outsideRenderAFalseAddressDoesNotAvoidTheLimit() throws Exception {
+		limitsTime.stop();
+		List<Integer> statuses = new ArrayList<>();
+		for (int i = 1; i <= 11; i++) {
+			LoginFlow flow = new LoginFlow(port, google).with("CF-Connecting-IP", "203.0.113." + i);
+			statuses.add(flow.get(LoginFlow.START, flow.startParameters()).statusCode());
+		}
+
+		assertThat(statuses.subList(0, 10)).containsOnly(302);
+		assertThat(statuses.getLast()).isEqualTo(429);
 	}
 
 	@Test

@@ -16,8 +16,10 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -38,7 +40,7 @@ class SecurityConfiguration {
 	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH };
 
 	@Bean
-	SecurityFilterChain api(HttpSecurity http) throws Exception {
+	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits) throws Exception {
 		// ProblemErrorController writes the body. The reason of the rejection is not explained.
 		AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
 			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER);
@@ -60,6 +62,9 @@ class SecurityConfiguration {
 				.authenticationEntryPoint(unauthorized)
 				.accessDeniedHandler(forbidden))
 			.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
+			.addFilterBefore(new BodySizeFilter(matcher(HttpMethod.POST, PUBLIC_POST_ROUTES)),
+					BearerTokenAuthenticationFilter.class)
+			.addFilterAfter(new SessionLimitFilter(limits), AuthorizationFilter.class)
 			.build();
 	}
 
@@ -82,13 +87,16 @@ class SecurityConfiguration {
 
 	/** An app whose old token expired can still sign in, even if it sends that token. */
 	private static BearerTokenResolver tokensOutsidePublicRoutes() {
-		PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
-		RequestMatcher publicRoutes = new OrRequestMatcher(
-				Stream.concat(Stream.of(PUBLIC_GET_ROUTES).map(path -> paths.matcher(HttpMethod.GET, path)),
-						Stream.of(PUBLIC_POST_ROUTES).map(path -> paths.matcher(HttpMethod.POST, path)))
-					.toArray(RequestMatcher[]::new));
+		RequestMatcher publicRoutes = new OrRequestMatcher(matcher(HttpMethod.GET, PUBLIC_GET_ROUTES),
+				matcher(HttpMethod.POST, PUBLIC_POST_ROUTES));
 		BearerTokenResolver header = new DefaultBearerTokenResolver();
 		return request -> publicRoutes.matches(request) ? null : header.resolve(request);
+	}
+
+	private static RequestMatcher matcher(HttpMethod method, String... routes) {
+		PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+		return new OrRequestMatcher(
+				Stream.of(routes).map(path -> paths.matcher(method, path)).toArray(RequestMatcher[]::new));
 	}
 
 }

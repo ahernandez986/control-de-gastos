@@ -4,6 +4,7 @@ import java.util.regex.Pattern;
 
 import io.github.ahernandez986.gastos.auth.adapter.LoginExchangeController.Tokens;
 import io.github.ahernandez986.gastos.auth.application.RefreshSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,9 +25,12 @@ class RefreshController {
 
 	private final RefreshSession refreshSession;
 
-	RefreshController(GoogleLogin google, RefreshSession refreshSession) {
+	private final AttemptLimits limits;
+
+	RefreshController(GoogleLogin google, RefreshSession refreshSession, AttemptLimits limits) {
 		this.google = google;
 		this.refreshSession = refreshSession;
+		this.limits = limits;
 	}
 
 	record RefreshRequest(String refreshToken) {
@@ -41,7 +45,7 @@ class RefreshController {
 
 	/** Every token that does not work gets the same answer, which does not say why. */
 	@PostMapping(PATH)
-	ResponseEntity<Tokens> refresh(@RequestBody RefreshRequest body) {
+	ResponseEntity<Tokens> refresh(@RequestBody RefreshRequest body, HttpServletRequest request) {
 		if (body.refreshToken() == null || !REFRESH_TOKEN.matcher(body.refreshToken()).matches()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
@@ -49,6 +53,7 @@ class RefreshController {
 		if (!google.enabled()) {
 			throw SecurityConfiguration.unauthorized();
 		}
+		limits.count(PublicRoute.REFRESH, request);
 		return refreshSession.refresh(body.refreshToken())
 			.map(tokens -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Tokens.of(tokens)))
 			.orElseThrow(SecurityConfiguration::unauthorized);

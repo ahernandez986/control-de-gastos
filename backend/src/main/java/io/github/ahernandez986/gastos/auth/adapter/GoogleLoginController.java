@@ -35,11 +35,14 @@ class GoogleLoginController {
 
 	private final PendingLoginRepository pendingLogins;
 
+	private final AttemptLimits limits;
+
 	private final DefaultOAuth2AuthorizationRequestResolver requests;
 
-	GoogleLoginController(GoogleLogin google, PendingLoginRepository pendingLogins) {
+	GoogleLoginController(GoogleLogin google, PendingLoginRepository pendingLogins, AttemptLimits limits) {
 		this.google = google;
 		this.pendingLogins = pendingLogins;
+		this.limits = limits;
 		this.requests = google.enabled() ? requests(google) : null;
 	}
 
@@ -59,6 +62,7 @@ class GoogleLoginController {
 				|| !PRIVACY_NOTICE_VERSION.matcher(privacyNoticeVersion).matches()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
+		limits.count(PublicRoute.LOGIN_START, request);
 		OAuth2AuthorizationRequest login = PendingLoginRepository.with(
 				new PendingLogin(redirectUri, state, codeChallenge, privacyNoticeVersion),
 				requests.resolve(request, GoogleLogin.REGISTRATION_ID));

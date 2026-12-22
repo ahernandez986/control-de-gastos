@@ -19,6 +19,8 @@ public class RefreshSession {
 
 	private final AuthorizedEmails authorizedEmails;
 
+	private final RefreshLimit limit;
+
 	private final SessionTokenIssuer tokens;
 
 	private final Secrets secrets;
@@ -26,10 +28,11 @@ public class RefreshSession {
 	private final Clock clock;
 
 	RefreshSession(SessionStore sessions, SessionRevoker revoker, AuthorizedEmails authorizedEmails,
-			SessionTokenIssuer tokens, Secrets secrets, Clock clock) {
+			RefreshLimit limit, SessionTokenIssuer tokens, Secrets secrets, Clock clock) {
 		this.sessions = sessions;
 		this.revoker = revoker;
 		this.authorizedEmails = authorizedEmails;
+		this.limit = limit;
 		this.tokens = tokens;
 		this.secrets = secrets;
 		this.clock = clock;
@@ -40,6 +43,7 @@ public class RefreshSession {
 	 * <p>
 	 * Of two simultaneous refreshes the second one waits, finds its token rotated and revokes the
 	 * session, because nobody can tell which of the two is the thief (docs/adr/0004).
+	 * @throws TooManyAttemptsException if the session refreshed too often. The token still works.
 	 */
 	@Transactional
 	public Optional<SessionTokens> refresh(String refreshToken) {
@@ -62,6 +66,8 @@ public class RefreshSession {
 			revoker.revoke(stored.userId(), stored.sessionId(), RevocationReason.EMAIL_REMOVED);
 			return Optional.empty();
 		}
+		// Last, so that a session over the limit is still revoked. Nothing has changed yet.
+		limit.count(stored.sessionId());
 		String refreshToken = tokens.newRefreshToken();
 		sessions.rotate(stored.userId(), stored.sessionId(), secrets.hash(refreshToken), now,
 				now.plus(SessionTokenIssuer.SESSION_LIFETIME));

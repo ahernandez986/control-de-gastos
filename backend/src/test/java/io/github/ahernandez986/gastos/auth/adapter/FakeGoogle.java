@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -16,8 +17,10 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
+import com.github.benmanes.caffeine.cache.Ticker;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -91,6 +94,45 @@ public class FakeGoogle implements AutoCloseable {
 		@Primary
 		MovableClock movableClock() {
 			return new MovableClock();
+		}
+
+		@Bean
+		@Primary
+		LimitsTime limitsTime() {
+			return new LimitsTime();
+		}
+
+	}
+
+	/**
+	 * The time of the attempt limits. It jumps on every read, so the limits are always recovered and
+	 * the other tests can sign in as often as they need. Stopped, the real limits apply.
+	 */
+	public static class LimitsTime implements Ticker {
+
+		private static final long LONGER_THAN_ANY_LIMIT = Duration.ofHours(2).toNanos();
+
+		private final AtomicLong now = new AtomicLong();
+
+		private volatile boolean stopped;
+
+		/** Forgets the attempts of other tests. */
+		public void stop() {
+			now.addAndGet(LONGER_THAN_ANY_LIMIT);
+			stopped = true;
+		}
+
+		public void advance(Duration time) {
+			now.addAndGet(time.toNanos());
+		}
+
+		public void resume() {
+			stopped = false;
+		}
+
+		@Override
+		public long read() {
+			return stopped ? now.get() : now.addAndGet(LONGER_THAN_ANY_LIMIT);
 		}
 
 	}
