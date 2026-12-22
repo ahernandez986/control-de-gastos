@@ -33,7 +33,12 @@ No se usa un Secret File de Render, porque también se copia al contexto de comp
 
 **Rotación de emergencia**, si la llave privada pudo filtrarse: se cambia la llave y **no** se conserva la anterior. Los tokens de acceso firmados con ella dejan de servir en cuanto se despliega y se detiene la versión anterior. Los de renovación no dependen de esa llave, así que las sesiones legítimas siguen: la app recibe un 401 y renueva.
 
-Si la filtración vino del entorno o del proceso de Render, los demás secretos también quedaron expuestos: se cambian además el secreto del cliente de Google y las dos contraseñas de Neon. En ese caso las sesiones **no** se conservan, porque con acceso a la base alguien pudo crear una propia: después de cambiar las contraseñas y detener la versión anterior, se borran todas las sesiones, tokens de renovación, códigos, solicitudes y permisos, y se revisan los usuarios y sus identidades. Todos entran de nuevo.
+Si la filtración vino del entorno o del proceso de Render, o no se conoce su origen, los demás secretos también quedaron expuestos, y una llave nueva se filtraría otra vez. Por eso, en este orden:
+
+1. Se suspende el servicio y se cierra la entrada: la cuenta y las claves de Render, o el fallo de código.
+2. Se cambian las dos contraseñas de Neon y se reinicia su cómputo, porque cambiar una contraseña no cierra las conexiones abiertas.
+3. Se comparan tablas, triggers, funciones y permisos con las migraciones. Las sesiones **no** se conservan, porque con acceso a la base alguien pudo crear una propia: se borran todas las sesiones, tokens de renovación, códigos, solicitudes y permisos, y se revisan los usuarios y sus identidades.
+4. Se cambian el secreto del cliente de Google y la llave, y se reanuda el servicio. Todos entran de nuevo.
 
 ## Alternativas
 
