@@ -272,3 +272,15 @@ El backend completa el login con Google y entrega a la app un código de un solo
 **Lo que hallaron las pruebas.** La primera versión no arrancaba sin servidor web; lo detectó `OutboxTests`. ArchUnit rechazó el cálculo del hash en el dominio, que pasó a un puerto con su adaptador.
 
 **Reglas rotas a propósito.** Diez, en copias del código; todas hacen fallar alguna prueba.
+
+### Lista de correos autorizados (tarea 2.8)
+
+Solo pueden entrar los correos de una variable de entorno. El rechazo ocurre antes de abrir la base: no guarda nada y no despierta a Neon. En Render el login sigue apagado hasta la 2.10. El dueño aprobó el enfoque y las tres decisiones del 22 de diciembre de 2026 que están en la tabla de arriba. La sesión principal había propuesto permitir correos ajenos a Gmail con una advertencia; el dueño prefirió rechazarlos.
+
+**Hallazgo al preparar la lista:** algunos caracteres Unicode se vuelven letras comunes al pasar a minúsculas, como el signo de kelvin, que se vuelve una "k". Por eso solo se comparan direcciones ASCII.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas altas o medias. `qa` pidió probar la lista vacía y la inválida con la aplicación arrancando, no solo con la función que la lee. `security` notó que la guía no decía cuánto dura el acceso después de quitar a alguien. Ambos puntos se corrigieron.
+
+**Reglas rotas a propósito.** Catorce, en copias del código; todas hacen fallar alguna prueba.
+
+**Un error de la sesión principal.** Un comando quedó esperando una entrada que nunca llegó y se perdieron 10 minutos sin que corriera ninguna prueba.
