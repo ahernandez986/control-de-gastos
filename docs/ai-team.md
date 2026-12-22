@@ -76,6 +76,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: las cifras de los límites de intentos, también las del demo y la reautenticación ([ADR 0007](adr/0007-limites-en-memoria.md)) |
 | 22 dic 2026 | Fase 2: medir el proxy de Render con un servicio temporal aparte, no con una ruta en producción |
 | 22 dic 2026 | Fase 2: documentar que los límites no evitan que se agoten las horas de Neon ([RA-03](threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) |
+| 22 dic 2026 | Fase 2: `/actuator/health` deja de consultar la base, para no gastar las horas de Neon; a cambio, no avisa si la base falla |
 
 ## Revisiones y hallazgos
 
@@ -184,7 +185,7 @@ Despierto responde en 0.12 a 0.20 s. Los logs ya no muestran errores de la cach�
 
 **Memoria:** el plan gratuito de Render no muestra métricas de memoria. Con la imagen actual y los mismos límites en local, la app usa 135 MB de 512 MB. El heap está topado en 256 MB, y si se agota la JVM se cierra para que Render la reinicie.
 
-**Base de datos:** el rol de la app, `gastos_runtime`, se creó con SQL y no pertenece a `neon_superuser`. El rol de migraciones, `gastos_app`, tampoco pertenece a `neon_superuser`, no puede crear roles y es dueño de las tablas. La verificación de salud completa, `/actuator/health`, que a diferencia de la de Render sí consulta la base, responde `UP` con el rol limitado.
+**Base de datos:** el rol de la app, `gastos_runtime`, se creó con SQL y no pertenece a `neon_superuser`. El rol de migraciones, `gastos_app`, tampoco pertenece a `neon_superuser`, no puede crear roles y es dueño de las tablas. La verificación de salud completa, `/actuator/health`, que entonces, a diferencia de la de Render, consultaba la base, respondió `UP` con el rol limitado.
 
 **Pendiente:**
 
@@ -318,6 +319,6 @@ El inicio de login, el canje, la renovación y las rutas con token de acceso lim
 
 **Lo que hallaron las pruebas.** Con un cuerpo mal formado, Tomcat ya había respondido 400 y el filtro intentaba responder otra vez, lo que terminaba en un 500.
 
-**Revisiones.** Ni `qa` ni `security` encontraron fallas altas. `qa` pidió probar el tope de los contadores y el orden en la renovación. `security` corrigió cifras de los documentos: bastan 6 IP para agotar un límite global, no "muchas". También señaló dos riesgos anteriores a esta tarea, confirmados con una prueba y documentados en el [modelo de amenazas](threat-model.md): `/actuator/health` consulta la base sin token, y un cuerpo enviado muy despacio ocupa un hilo.
+**Revisiones.** Ni `qa` ni `security` encontraron fallas altas. `qa` pidió probar el tope de los contadores y el orden en la renovación. `security` corrigió cifras de los documentos: bastan 6 IP para agotar un límite global, no "muchas". También señaló dos riesgos anteriores a esta tarea, confirmados con una prueba y documentados en el [modelo de amenazas](threat-model.md): `/actuator/health` consultaba la base sin token, y un cuerpo enviado muy despacio ocupa un hilo. Por decisión del dueño, lo primero se corrigió en un PR aparte: esa ruta ya no avisa si la base falla.
 
 **Reglas rotas a propósito.** Quince, en copias del código; todas hacen fallar alguna prueba.
