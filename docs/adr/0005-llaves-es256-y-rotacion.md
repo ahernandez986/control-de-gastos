@@ -1,0 +1,52 @@
+# ADR 0005: llaves ES256 y su rotación
+
+- **Estado:** propuesto
+- **Fecha:** 21 de diciembre de 2026
+- **Decide:** el dueño, como Tech Lead
+
+## Contexto
+
+La especificación pide firmar con ES256, publicar la llave pública en `/.well-known/jwks.json` con su `kid` y rotar sin cerrar sesiones. Falta decidir dónde viven las llaves, cómo se cambian y qué se hace si una se filtra. El plan gratuito de Render no incluye un almacén de llaves, y el repositorio es público.
+
+## Decisión
+
+**Dónde viven.** Un JWK Set en una variable de entorno secreta de Render. Contiene:
+
+- **una llave activa**, con su parte privada, que firma;
+- **cero o más llaves de solo verificación**, sin parte privada, que aceptan tokens ya emitidos.
+
+No se usa un Secret File de Render, porque también se copia al contexto de compilación de Docker. En producción, el backend no arranca si falta la llave o el conjunto es inválido. En local y en CI genera una temporal.
+
+**Cómo se valida.** El `kid` solo elige entre las llaves configuradas. Nunca se descarga una llave ni se acepta una incluida en el token.
+
+- Solo se acepta ES256. Se rechazan `none`, HS256 firmado con la llave pública, RS256 y cualquier otro algoritmo.
+- Un `kid` desconocido o ausente se rechaza.
+- `iss`, `aud`, `exp` y `nbf` son obligatorios y se comprueban, con **30 segundos** de tolerancia de reloj. Spring Security usa 60 por defecto, así que se configura.
+
+**Rotación normal**, una vez al año:
+
+1. Generar una llave nueva con otro `kid`.
+2. Cambiar la variable: la nueva queda activa y la anterior pasa a solo verificación, sin su parte privada.
+3. Desplegar. Los tokens anteriores siguen sirviendo hasta vencer.
+4. Pasados al menos 16 minutos desde que se detuvo la versión anterior, quitar la llave vieja.
+
+**Rotación de emergencia**, si la llave privada pudo filtrarse: se cambia la llave y **no** se conserva la anterior. Los tokens de acceso firmados con ella dejan de servir en cuanto se despliega y se detiene la versión anterior. Los de renovación no dependen de esa llave, así que las sesiones legítimas siguen: la app recibe un 401 y renueva.
+
+## Alternativas
+
+- **HS256 con un secreto compartido:** más simple, pero quien verifica también puede firmar, y no permite publicar llaves.
+- **RS256:** compatible con todo, pero con llaves y firmas más grandes. Firmar también cuesta más, y hay 0.1 CPU.
+- **EdDSA:** buena opción técnica, con menos soporte en herramientas. DPoP usará P-256 en la Fase 8, la misma curva de ES256.
+- **Llaves en la base:** permite rotar sin desplegar, pero pone la llave privada en los respaldos de Neon y obliga a cifrarla con otro secreto.
+- **Un servicio de llaves (KMS):** la mejor protección, porque la llave nunca sale de él. Exige una cuenta con facturación y una llamada de red por firma.
+
+## Consecuencias
+
+- Rotar requiere un despliegue. Es aceptable una vez al año y en una emergencia.
+- Quien ejecute código en el proceso puede leer la llave privada y firmar tokens de cualquier usuario. La respuesta es la rotación de emergencia.
+- La llave se genera fuera del chat y del repositorio, y no se imprime en logs. gitleaks revisa cada push.
+- Una prueba comprueba que el JWKS público no contiene el campo privado `d`.
+
+## Cuándo revisarla
+
+Si el proyecto pasa a un hosting con KMS incluido, o si otro servicio necesita verificar estos tokens.

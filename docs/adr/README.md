@@ -7,11 +7,20 @@ Cada ADR explica una decisión que cuesta revertir: el contexto, lo que se decid
 | [0001](0001-monolito-modular.md) | Monolito modular con Spring Modulith | Aceptado |
 | [0002](0002-arquitectura-hexagonal.md) | Arquitectura hexagonal dentro de cada módulo | Aceptado |
 | [0003](0003-lo-que-se-dejo-fuera.md) | Sin microservicios, Kubernetes, Redis ni NATS | Aceptado |
+| [0004](0004-emision-propia-de-tokens.md) | Emisión propia de tokens con Spring Security | Propuesto |
+| [0005](0005-llaves-es256-y-rotacion.md) | Llaves ES256 en un JWK Set y su rotación | Propuesto |
+| [0006](0006-reautenticacion.md) | Reautenticación con una sesión efímera de iOS | Propuesto |
+| [0007](0007-limites-en-memoria.md) | Límites de intentos en memoria | Propuesto |
+| [0008](0008-revocacion-en-memoria.md) | Revocación inmediata con una lista en memoria | Propuesto |
+| [0009](0009-purga-sin-sondeo.md) | Purga de datos vencidos sin sondeo | Propuesto |
+| [0010](0010-navegacion-con-expo-router.md) | Navegación con Expo Router | Propuesto |
+| [0011](0011-borrado-de-cuenta-entre-modulos.md) | Borrado de cuenta entre módulos con un evento | Propuesto |
 
 ## Cómo escribir uno
 
 1. Copia la estructura de un ADR existente con el siguiente número libre.
-2. Usa el estado **Propuesto** mientras se discute en su PR. El dueño lo acepta al fusionarlo.
-3. Un ADR aceptado no se edita: si la decisión cambia, escribe otro que lo **reemplace** y enlázalos.
+2. Usa el estado **Propuesto** mientras se discute en su PR. El dueño lo acepta al fusionarlo, salvo que se escriba antes que su código, como los de la Fase 2.
+3. Un ADR escrito antes que su código se fusiona como **Propuesto**: el equipo ya lo sigue, pero todavía puede corregirse si el código muestra un problema. Al cerrar la fase, el dueño lo acepta o lo reemplaza.
+4. Un ADR aceptado no se edita: si la decisión cambia, escribe otro que lo **reemplace** y enlázalos.
 
 Una regla de ArchUnit que estorba se cambia con un ADR, nunca desactivándola.

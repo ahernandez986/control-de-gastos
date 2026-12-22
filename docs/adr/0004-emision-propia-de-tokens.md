@@ -1,0 +1,47 @@
+# ADR 0004: emisión propia de tokens con Spring Security
+
+- **Estado:** propuesto
+- **Fecha:** 21 de diciembre de 2026
+- **Decide:** el dueño, como Tech Lead
+
+## Contexto
+
+La app necesita saber quién es el usuario y mantener su sesión. La [especificación, sección 4](../PROYECTO.md), ya decidió que solo se entra con Google, que el backend maneja el login, que el token de acceso es un JWT de 15 minutos y que el de renovación dura 30 días y rota en cada uso.
+
+Falta decidir quién emite esos tokens. Un token de Google prueba la identidad ante Google, pero no sirve como sesión de esta API: no se puede revocar desde aquí, no lleva la versión aceptada del aviso y el demo no tiene cuenta de Google.
+
+## Decisión
+
+El backend completa el login con Google y después emite **sus propios tokens**, con las piezas de Spring Security 7.2 que fija Spring Boot 4.2:
+
+| Paso | Pieza | Detalle |
+|---|---|---|
+| Login con Google | `oauth2Login` (OIDC) | Cliente web con secreto. El backend también usa PKCE S256 ante Google y comprueba el `nonce` del ID token |
+| Estado del login | Sesión HTTP | Guarda el `state`, el reto PKCE y la dirección de regreso de la app. Solo vive durante el login, con cookie `Secure`, `HttpOnly` y `SameSite=Lax` |
+| Regreso a la app | Código propio | Aleatorio, de un solo uso, vigente 60 segundos, guardado como hash y ligado al reto PKCE de la app |
+| Canje y renovación | Casos de uso de `auth` | Únicos lugares que entregan tokens, siempre en el cuerpo de la respuesta y nunca en una URL |
+| Validación de cada petición | Resource Server con JWT | Sin estado: no usa la sesión HTTP ni consulta la base |
+
+- El `sub` del token de acceso es el UUID interno del usuario, nunca el `sub` de Google. Lleva también `sid` (sesión), `pv` (versión del aviso) y `demo`.
+- El token de renovación no es un JWT: es `cdg_rt_` más 32 bytes aleatorios, y la base solo guarda su hash SHA-256. Un hash rápido basta porque el valor es aleatorio y no una contraseña.
+- Los tokens de Google no se guardan. El backend lee el ID token una vez y lo descarta.
+- La criptografía es de Spring Security y de Nimbus JOSE, que llega con él. No se escribe ninguna propia.
+- Spring Security y el JWT viven en `auth.adapter`. El dominio y los casos de uso no los conocen ([ADR 0002](0002-arquitectura-hexagonal.md)).
+
+## Alternativas
+
+- **Spring Authorization Server:** es un servidor OAuth 2.1 completo, con registro de clientes, consentimiento y más rutas públicas. Aquí hay una sola app propia, y habría que adaptarlo para el demo, la rotación con detección de reúso y la pantalla Seguridad. Agrega superficie de ataque y memoria sin resolver nada pendiente.
+- **Usar el ID token de Google como sesión:** dura una hora, no se puede revocar desde aquí y deja fuera al demo.
+- **Un proveedor externo de identidad** (Auth0, Firebase, Neon Auth): menos código, pero otro tercero recibe datos personales y el login deja de mostrar criterio propio, que es un objetivo del proyecto.
+- **Sesión HTTP para toda la API:** sencilla y revocable, pero en memoria se pierde cada vez que Render duerme el servicio, y en la base obliga a consultar Neon en cada petición.
+
+## Consecuencias
+
+- El proyecto es responsable de rotar, revocar y detectar el reúso. Cada regla necesita pruebas (tareas 2.6 a 2.9).
+- Un login a medias se pierde si el servicio se reinicia. La app muestra un mensaje y se vuelve a intentar.
+- Si se pierde la respuesta de una renovación, la app reintenta con un token ya rotado y se cierra esa sesión. La app renueva una sola vez a la vez para evitar la causa común. No se agrega un periodo de gracia, porque un ladrón también podría aprovecharlo.
+- `exp://` como dirección de regreso sigue siendo un riesgo aceptado ([RA-01](../threat-model.md#ra-01-regreso-del-login-por-exp-en-producción)).
+
+## Cuándo revisarla
+
+Si otra aplicación, propia o ajena, necesita entrar con estas cuentas. Entonces sí conviene un servidor OAuth completo.
