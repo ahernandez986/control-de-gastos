@@ -85,7 +85,7 @@ class ContractTests {
 	}
 
 	private static final Consumer<JWTClaimsSet.Builder> PERSON = LoginFlow.person("100000000000000000001",
-			"persona.inventada@example.com");
+			FakeGoogle.EMAIL);
 
 	/** Operations that answer with a redirect. */
 	private static final Set<String> REDIRECTS = Set.of("GET " + LoginFlow.START, "GET " + LoginFlow.CALLBACK);
