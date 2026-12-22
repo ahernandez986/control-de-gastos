@@ -1,6 +1,6 @@
 # Guía visual
 
-Cómo se ve Control de Gastos y qué reglas sigue cada pantalla. Los valores viven en [`mobile/src/theme/`](../../mobile/src/theme/tokens.ts): las pantallas los importan y nunca escriben un color o un tamaño a mano.
+Cómo se ve Control de Gastos y qué reglas sigue cada pantalla. Los valores viven en [`mobile/src/theme/`](../../mobile/src/theme/tokens.ts): las pantallas los importan y nunca escriben un color o un tamaño a mano. Si falta un valor, se agrega al tema.
 
 Los mockups miden 390 pt de ancho y están al doble de tamaño. **Todos los nombres, montos, fechas y terminaciones son inventados.**
 
@@ -9,9 +9,9 @@ Los mockups miden 390 pt de ancho y están al doble de tamaño. **Todos los nomb
 | Archivo | Origen |
 |---|---|
 | `Bienvenida`, `Inicio`, `Movimientos`, `Detalle y MSI`, `Por revisar`, `Tarjetas`, `Nueva cuenta`, `Seguridad` | Mockups del dueño |
-| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2 |
-| `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo se escribe en la tarea 2.12 |
-| `Borrar cuenta`, `Confirmar borrado` | Propuesta. Entre una y otra, Google pide entrar de nuevo |
+| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2: la barra lleva Inicio y Ajustes. Movimientos, "+" y Tarjetas llegan en la Fase 3, como en `Inicio` |
+| `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo se escribe en la tarea 2.12. "Borrar mi cuenta" abre `Borrar cuenta`, con la misma reautenticación |
+| `Borrar cuenta`, `Confirmar borrado` | Propuesta. Entre una y otra, Google pide entrar de nuevo. El permiso vence 5 minutos después de ese login: si vence, la app lo anuncia y regresa a `Borrar cuenta` |
 | `Carga`, `Vacio`, `Error` | Propuesta de los tres estados. `Vacio` muestra también la franja del modo demo |
 
 ### Diferencias con los mockups
@@ -21,9 +21,13 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | Mockup | Qué cambia | Por qué |
 |---|---|---|
 | `Bienvenida` | La "G" del botón de Google va con sus colores oficiales sobre fondo blanco | Lo exigen las [reglas de marca de Google](https://developers.google.com/identity/branding-guidelines). Se aplica en la tarea 2.15 |
+| `Bienvenida` | El texto dice "Al continuar con Google aceptas el Aviso de privacidad", antes del botón | El demo no requiere aceptación |
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |
-| `Nueva cuenta` | El borde de los campos usa `inputBorder`, más oscuro | El original tiene un contraste de 1.36:1 y se necesita 3:1 |
-| `Seguridad` | La tarjeta "Conexión con Atajos" no se muestra | Llega en la Fase 5 |
+| `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
+| `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |
+| `Seguridad`, `Tarjetas` | Lo relacionado con Atajos no se muestra | Llega en la Fase 5 |
+
+**Modo demo.** La franja es permanente. En `Ajustes`, "Modo demo" reemplaza al nombre y el correo, el aviso no muestra fecha de aceptación y no se ofrece borrar la cuenta, porque el demo no usa Google y se borra solo.
 
 ## Color
 
@@ -49,7 +53,9 @@ La letra es Manrope, con pesos 400, 600 y 700. Se carga al abrir la app; si fall
 | `amount` | Gasto del corte |
 | `hero`, `lead` | Nombre de la app y presentación, en la bienvenida |
 | `title` | Título de la pantalla |
+| `subtitle` | Título de un estado, nombre de una cuenta y montos medianos |
 | `heading`, `bodyStrong`, `body` | Título de una tarjeta, dato importante y texto |
+| `description` | Texto largo o explicación debajo de un título |
 | `button`, `label` | Botones, y etiquetas de campos o botones pequeños |
 | `small`, `caption` | Texto de apoyo |
 
@@ -57,7 +63,7 @@ En columnas de montos, usar `fontVariant: ['tabular-nums']` para que las cifras 
 
 ## Espacio y forma
 
-- Margen lateral `large` (20 pt), o `extraLarge` (28 pt) en pantallas sin tarjetas ni barra. Entre tarjetas, `medium` (16 pt).
+- Margen lateral `large` (20 pt), o `extraLarge` (28 pt) en `Bienvenida` y `Aviso actualizado`, que no tienen barra ni botón de regreso. Entre tarjetas, `medium` (16 pt); entre botones apilados, `compact` (12 pt).
 - Radio según el elemento: `card`, `banner`, `button`, `control` (campos y botones dentro de una tarjeta) y `badge`.
 - Un solo botón principal por grupo de acciones. El destructivo nunca va primero sin una pantalla que explique qué se borra.
 - Iconos de línea, con trazo de 2 pt, en el estilo de [Lucide](https://lucide.dev) (licencia ISC). La biblioteca se elige en la tarea 2.15; `react-native-svg` funciona en Expo Go, y Expo ya no recomienda `@expo/vector-icons`.
@@ -66,12 +72,14 @@ En columnas de montos, usar `fontVariant: ['tabular-nums']` para que las cifras 
 
 - **Carga:** indicador y una frase. Si tarda más de 5 segundos, explicar que el servidor está iniciando.
 - **Vacío:** qué aparecerá ahí y, si ya existe en la app, la acción para empezar.
-- **Error:** qué pasó y qué hacer, en lenguaje claro y sin códigos técnicos. Con "Reintentar" solo si reintentar puede servir.
+- **Error:** qué pasó y qué hacer, en lenguaje claro y sin códigos técnicos. Con "Reintentar" solo si reintentar puede servir. Un correo no autorizado, una reautenticación cancelada o con otra cuenta y un borrado fallido usan la misma pantalla, con su propio texto y acción.
+
+La pantalla actual de estado del servidor es provisional: usa el tema, pero no sigue `Carga` ni `Error`. La reemplaza la tarea 2.15.
 
 ## Accesibilidad
 
 - **Contraste:** 4.5:1 en textos, y 3:1 en bordes de campos e iconos que informan. Una prueba lo comprueba para las combinaciones permitidas; al usar una nueva, agregarla.
-- **Área táctil:** al menos 44 × 44 pt. Los botones más bajos de los mockups, como "Cerrar", la completan con `hitSlop`, sin encimarse con otro control.
+- **Área táctil:** al menos 44 × 44 pt. Los botones más bajos de los mockups, como "Cerrar", y los que son solo texto, como "Borrar mi cuenta" o "Leer el aviso completo", la completan con `hitSlop`, sin encimarse con otro control.
 - **Texto grande:** no limitar el tamaño que elige la persona. Usar `minHeight` en lugar de `height`, y permitir que el contenido se desplace.
 - **VoiceOver:** títulos con `accessibilityRole="header"`; los botones que solo tienen icono llevan etiqueta; los iconos decorativos se ocultan; los cambios de estado se anuncian.
 - **Terminaciones de tarjeta:** leer "terminación 111", no los puntos.
