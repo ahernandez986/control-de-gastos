@@ -287,3 +287,18 @@ Solo pueden entrar los correos de una variable de entorno. El rechazo ocurre ant
 **Reglas rotas a propósito.** Catorce, en copias del código; todas hacen fallar alguna prueba.
 
 **Un error de la sesión principal.** Un comando quedó esperando una entrada que nunca llegó y se perdieron 10 minutos sin que corriera ninguna prueba.
+
+### Renovación y cierre de sesiones (tarea 2.9)
+
+El backend renueva sesiones con tokens que rotan, detecta el reúso y permite ver y cerrar sesiones. Una sesión cerrada se rechaza en la siguiente petición, sin consultar la base. No cambiaron el contrato, el esquema ni las dependencias. El dueño aprobó el enfoque y las tres decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Hallazgo al planear:** tras un reinicio, la lista en memoria queda vacía, y un token robado de una sesión ya cerrada habría podido cerrar las legítimas. Por eso esas rutas comprueban la sesión en la base.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas altas. `qa` halló una media: la prueba de la lista de sesiones no distinguía el inicio del último uso. También pidió que las pruebas simultáneas coincidieran de verdad; ahora retienen el bloqueo hasta que todas las peticiones esperan. `security` dejó cuatro puntos bajos. Todos se corrigieron, entre ellos:
+
+- Si la base confirma el cierre pero se pierde su respuesta, la sesión también entra a la lista.
+- `SECURITY.md` daba por cumplido el requisito V10.4.8 de ASVS, que pide un vencimiento absoluto para el token de renovación. El dueño decidió no tenerlo, así que ahora aparece como no cumplido por decisión.
+
+**Lo que hallaron las pruebas.** La primera versión registraba la lista fuera de la configuración de los tokens, que dejó de arrancar por sí sola; lo detectó `SigningKeysTests`.
+
+**Reglas rotas a propósito.** Veintiuna, en copias del código; todas hacen fallar alguna prueba.

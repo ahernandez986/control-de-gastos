@@ -161,7 +161,7 @@ The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on loc
 
 The access does not end at once. The list is checked at each login and at each refresh, which closes the session. An access token already issued works for up to 15 minutes and 30 seconds, and a login code issued just before the change can still be exchanged for 60 seconds.
 
-Turning the login off, by removing the Google variables, also stops every refresh. The app receives 401 and people sign in again when it is back on.
+Turning the login off, by removing the Google variables, also stops every refresh with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on.
 
 A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public.
 
