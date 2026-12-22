@@ -21,7 +21,7 @@ Borrar la cuenta elimina los datos del usuario de forma definitiva. En la Fase 2
 
 **Lo que queda.** Un evento de seguridad "cuenta borrada", con `user_id`, sesión y dispositivo nulos, durante 90 días. Solo dice que se borró una cuenta y cuándo, no cuál.
 
-**Efecto inmediato.** El usuario entra a la lista de revocación ([ADR 0008](0008-revocacion-en-memoria.md)), así que sus tokens dejan de servir en la siguiente petición. Repetir el borrado no causa un error ni otro evento.
+**Efecto inmediato.** El usuario entra a la lista de revocación ([ADR 0008](0008-revocacion-en-memoria.md)), así que sus tokens dejan de servir en la siguiente petición. El caso de uso es idempotente: repetirlo no causa un error ni otro evento. Por HTTP, si se pierde la respuesta y la app reintenta, el token ya está revocado y recibe un **401 sin efectos**. La app borra su sesión y regresa a la bienvenida, como con cualquier sesión cerrada.
 
 ## Alternativas
 
@@ -31,9 +31,9 @@ Borrar la cuenta elimina los datos del usuario de forma definitiva. En la Fase 2
 
 ## Consecuencias
 
-- Desde la Fase 3, los datos de otros módulos pueden tardar un momento en borrarse, o hasta el siguiente arranque si un módulo falla. Nadie puede consultarlos, porque el usuario ya no puede entrar.
+- Desde la Fase 3, los datos de otros módulos pueden tardar un momento en borrarse, o hasta el siguiente arranque si un módulo falla. Mientras tanto, solo podría leerlos un token de esa cuenta que siga vigente tras un reinicio ([RA-02](../threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)).
 - Mientras una entrega siga pendiente, el outbox conserva el UUID de la cuenta borrada. Se elimina al terminar.
-- Una escritura que ya estaba en curso podría guardar una fila después del borrado. La Fase 3 debe cubrir ese caso con una prueba.
+- Una escritura en curso, o ese mismo token tras un reinicio, podría guardar una fila después del borrado y dejarla huérfana. Comprobar que el usuario existe no basta si el borrado ocurre al mismo tiempo. La Fase 3 debe resolverlo, con un bloqueo o con una limpieza de filas huérfanas, y probarlo.
 - Los respaldos de Neon conservan los datos hasta que vencen. El aviso de privacidad lo explica.
 - Si la misma persona vuelve a entrar con Google, empieza con una cuenta nueva y vacía.
 

@@ -21,7 +21,8 @@ No se usa un Secret File de Render, porque también se copia al contexto de comp
 
 - Solo se acepta ES256. Se rechazan `none`, HS256 firmado con la llave pública, RS256 y cualquier otro algoritmo.
 - Un `kid` desconocido o ausente se rechaza.
-- `iss`, `aud`, `exp` y `nbf` son obligatorios y se comprueban, con **30 segundos** de tolerancia de reloj. Spring Security usa 60 por defecto, así que se configura.
+- `iss`, `aud`, `exp` y `nbf` son obligatorios y se comprueban, con **30 segundos** de tolerancia de reloj. Los tokens demo no tienen tolerancia ([ADR 0004](0004-emision-propia-de-tokens.md)).
+- Los validadores se declaran de forma explícita, porque los de Spring Security usan 60 segundos, aceptan un token sin `exp` o sin `nbf` y no comprueban `aud` si no se configura. Hay una prueba por cada dato ausente.
 
 **Rotación normal**, una vez al año:
 
@@ -31,6 +32,8 @@ No se usa un Secret File de Render, porque también se copia al contexto de comp
 4. Pasados al menos 16 minutos desde que se detuvo la versión anterior, quitar la llave vieja.
 
 **Rotación de emergencia**, si la llave privada pudo filtrarse: se cambia la llave y **no** se conserva la anterior. Los tokens de acceso firmados con ella dejan de servir en cuanto se despliega y se detiene la versión anterior. Los de renovación no dependen de esa llave, así que las sesiones legítimas siguen: la app recibe un 401 y renueva.
+
+Si la filtración vino del entorno o del proceso de Render, los demás secretos también quedaron expuestos: se cambian además el secreto del cliente de Google y las dos contraseñas de Neon.
 
 ## Alternativas
 

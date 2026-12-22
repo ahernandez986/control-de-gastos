@@ -14,7 +14,7 @@ Consultar la base en cada petición lo resolvería, pero agrega una consulta a t
 
 La base es la fuente de verdad de las sesiones y los tokens de renovación. Además, el backend guarda en memoria los identificadores de **sesiones y usuarios revocados hace poco**, y revisa esa lista en cada petición después de validar el JWT.
 
-- Se agrega al cerrar una o varias sesiones, detectar reúso, quitar un correo de la lista autorizada o borrar la cuenta.
+- Se agrega al cerrar una o varias sesiones, detectar reúso, borrar la cuenta o rechazar una renovación porque el correo ya no está autorizado.
 - Se agrega después de confirmar la transacción. Si la transacción falla, no se revoca nada.
 - **Cada entrada dura 16 minutos.** Un token vive 15 minutos y se acepta con 30 segundos de tolerancia ([ADR 0005](0005-llaves-es256-y-rotacion.md)). Con una lista de 15 minutos exactos, un token recién emitido volvería a servir durante esos 30 segundos.
 - Solo guarda UUID. No tiene un tamaño máximo que expulse entradas, porque expulsar una revocación la anularía. Su tamaño lo limita la cantidad de revocaciones en 16 minutos.
@@ -32,6 +32,7 @@ La base es la fuente de verdad de las sesiones y los tokens de renovación. Adem
 
 - Revisar la lista no cuesta red ni base.
 - Tras un reinicio la lista está vacía, y durante un despliegue la versión nueva no conoce lo que revocó la anterior. Un token revocado puede servir hasta 15 minutos y 30 segundos. Se acepta como [RA-02](../threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio).
+- **Quitar un correo de la lista autorizada no corta el acceso al instante.** La lista es una variable de entorno: cambiarla reinicia el servicio, y el cambio se nota en la siguiente renovación. El último token puede servir esos mismos 15 minutos y 30 segundos.
 - Solo funciona con una instancia.
 
 ## Cuándo revisarla
