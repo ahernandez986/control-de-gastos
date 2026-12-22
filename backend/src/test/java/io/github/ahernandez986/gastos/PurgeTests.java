@@ -135,12 +135,15 @@ class PurgeTests {
 		Phone phone = app().signIn(PERSON, "iPhone 15");
 		UUID user = phone.user();
 		Instant limit = now.minus(Duration.ofDays(90));
+		// Uses the purge of this hour, so that the expired row still exists when the list is read.
+		call("GET", EVENTS, phone);
 		PurgeWorker.await(context);
 		insertEvent(user, "Vencido", limit);
 		insertEvent(user, "Vigente", limit.plusMillis(1));
 
 		assertThat(events(call("GET", EVENTS, phone))).extracting(event -> event.get("deviceName"))
 			.containsExactly("iPhone 15", "Vigente");
+		assertThat(count("security_events")).as("the expired row is still there").isEqualTo(3);
 
 		IntStream.range(0, 120).forEach(i -> insertEvent(user, "Muchos", now.minusSeconds(i + 1)));
 		assertThat(events(call("GET", EVENTS, phone))).hasSize(100)
@@ -232,6 +235,8 @@ class PurgeTests {
 		UUID demo = UUID.randomUUID();
 		jdbc.update("INSERT INTO users (id, is_demo, expires_at, created_at) VALUES (?, TRUE, ?, ?)", demo,
 				utc(now.plusSeconds(60)), utc(old));
+		// A demo has no identity. With one, only the condition about demos protects it.
+		insertIdentity(demo);
 
 		purge.purgeAll();
 
@@ -465,9 +470,13 @@ class PurgeTests {
 		UUID user = UUID.randomUUID();
 		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, ?)", user,
 				utc(createdAt));
+		insertIdentity(user);
+		return user;
+	}
+
+	private void insertIdentity(UUID user) {
 		jdbc.update("INSERT INTO user_identities (id, user_id, provider, sub, email) VALUES (?, ?, 'GOOGLE', ?, ?)",
 				UUID.randomUUID(), user, user.toString(), FakeGoogle.EMAIL);
-		return user;
 	}
 
 	/** Accepted the notice, so the purge never deletes it. */
