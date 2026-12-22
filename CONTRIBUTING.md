@@ -56,7 +56,7 @@ CodeQL analyses Java, TypeScript, the workflows and the Python scripts on every 
 
 A contract can be merged before its code. Such operations go in the `NOT_BUILT` list of `ContractTests`, and the task that builds one removes it from there; the tests fail if a listed operation already answers, or if a missing one is not listed.
 
-`ContractRulesTests` checks the file itself. Every operation needs an access token except a closed list, no token goes in a URL, every 401 declares `WWW-Authenticate`, and every 429 and 503 declares `Retry-After`. A new public operation or URL parameter must be added to its lists, so that a review sees it. Do not extend a schema with `allOf`: the validator rejects the fields of the other part.
+`ContractRulesTests` checks the file itself. Every operation needs an access token except a closed list, no token goes in a URL, every operation with a token declares 401 and 429, every 401 declares `WWW-Authenticate`, and every 429 and 503 declares `Retry-After`. A new public operation or URL parameter must be added to its lists, so that a review sees it. Do not extend a schema with `allOf`: the validator rejects the fields of the other part.
 
 CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
 

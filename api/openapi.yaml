@@ -214,6 +214,8 @@ paths:
           description: Closed
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/auth/reauth:
@@ -335,6 +337,8 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
     delete:
@@ -360,6 +364,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ReauthenticationProblem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/me/privacy-acceptance:
@@ -388,6 +394,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/sessions:
@@ -405,6 +413,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/sessions/{id}:
@@ -433,6 +443,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/sessions/revoke-others:
@@ -446,6 +458,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/security-events:
@@ -463,6 +477,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
 components:
@@ -763,19 +779,19 @@ components:
       properties:
         name:
           type: string
-          description: Absent for the demo.
+          description: Absent only for the demo.
         email:
           type: string
-          description: Absent for the demo.
+          description: Absent only for the demo.
         demo:
           type: boolean
         demoEndsAt:
           type: string
           format: date-time
-          description: Present only for the demo.
+          description: Always present for the demo, and only for it.
         privacyNotice:
           type: object
-          description: Accepted version. Absent for the demo.
+          description: Accepted version. Absent only for the demo.
           required: [version, acceptedAt]
           properties:
             version:

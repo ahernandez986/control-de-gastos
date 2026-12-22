@@ -69,6 +69,8 @@ class ContractRulesTests {
 			operationId: getMe                 | operationId: getMe\\n      security: [{}]            | GET /api/v1/me is public
 			operationId: getMe                 | operationId: getMe\\n      security: [{accessToken: []}, {}] | GET /api/v1/me is public
 			security:\\n  - accessToken: []\\n |                                                      | GET /api/v1/me is public
+			401':                              | 402':                                                | GET /api/v1/me does not declare 401
+			429':                              | 428':                                                | GET /api/v1/me does not declare 429
 			name: request_id                   | name: access_token                                   | access_token in a URL
 			WWW-Authenticate:\\n          required: true | WWW-Authenticate:\\n          required: false | 401 without WWW-Authenticate
 			Retry-After:                       | Retry-Later:                                         | 429 without Retry-After
@@ -86,7 +88,7 @@ class ContractRulesTests {
 	void validResponsesAreAccepted() {
 		assertThat(errors("/api/v1/auth/exchange", Method.POST, tokens(TOKENS).build())).isEmpty();
 		assertThat(errors("/.well-known/jwks.json", Method.GET, json("{\"keys\": [" + KEY + "]}"))).isEmpty();
-		assertThat(errors("/api/v1/me", Method.GET, json("{\"demo\": true}"))).isEmpty();
+		assertThat(errors("/api/v1/me", Method.GET, json("{\"demo\": true, \"demoEndsAt\": \"2030-01-01T00:00:00Z\"}"))).isEmpty();
 		assertThat(errors("/api/v1/auth/demo", Method.POST, problem(429, null).withHeader("Retry-After", "60").build()))
 			.isEmpty();
 		assertThat(errors("/api/v1/me", Method.GET, problem(401, null).withHeader("WWW-Authenticate", "Bearer").build()))
@@ -158,8 +160,10 @@ class ContractRulesTests {
 					violations.add(name + " has " + parameter.getName() + " in a URL");
 				}
 			}
-			if (!isPublic(api, operation) && !operation.getResponses().containsKey("401")) {
-				violations.add(name + " does not declare 401");
+			for (String status : List.of("401", "429")) {
+				if (!isPublic(api, operation) && !operation.getResponses().containsKey(status)) {
+					violations.add(name + " does not declare " + status);
+				}
 			}
 			operation.getResponses().forEach((status, response) -> check(api, name, status, response, violations));
 		}));

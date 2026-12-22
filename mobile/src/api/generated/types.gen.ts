@@ -130,20 +130,20 @@ export type PrivacyAcceptance = {
 
 export type Me = {
     /**
-     * Absent for the demo.
+     * Absent only for the demo.
      */
     name?: string;
     /**
-     * Absent for the demo.
+     * Absent only for the demo.
      */
     email?: string;
     demo: boolean;
     /**
-     * Present only for the demo.
+     * Always present for the demo, and only for it.
      */
     demoEndsAt?: string;
     /**
-     * Accepted version. Absent for the demo.
+     * Accepted version. Absent only for the demo.
      */
     privacyNotice?: {
         version: PrivacyNoticeVersion;
@@ -458,6 +458,10 @@ export type LogoutErrors = {
      */
     401: Problem;
     /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
      * Error
      */
     default: Problem;
@@ -646,6 +650,10 @@ export type DeleteMeErrors = {
      */
     403: ReauthenticationProblem;
     /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
      * Error
      */
     default: Problem;
@@ -674,6 +682,10 @@ export type GetMeErrors = {
      * Missing, invalid, expired or revoked token
      */
     401: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
     /**
      * Error
      */
@@ -716,6 +728,10 @@ export type AcceptPrivacyNoticeErrors = {
      */
     409: Problem;
     /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
      * Error
      */
     default: Problem;
@@ -748,6 +764,10 @@ export type ListSessionsErrors = {
      * The user must accept the current privacy notice first
      */
     403: PrivacyNoticeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
     /**
      * Error
      */
@@ -792,6 +812,10 @@ export type RevokeSessionErrors = {
      */
     404: Problem;
     /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
      * Error
      */
     default: Problem;
@@ -825,6 +849,10 @@ export type RevokeOtherSessionsErrors = {
      */
     403: PrivacyNoticeProblem;
     /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
      * Error
      */
     default: Problem;
@@ -857,6 +885,10 @@ export type ListSecurityEventsErrors = {
      * The user must accept the current privacy notice first
      */
     403: PrivacyNoticeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
     /**
      * Error
      */
