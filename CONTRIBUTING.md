@@ -56,7 +56,7 @@ CodeQL analyses Java, TypeScript, the workflows and the Python scripts on every 
 
 A contract can be merged before its code. Such operations go in the `NOT_BUILT` list of `ContractTests`, and the task that builds one removes it from there; the tests fail if a listed operation already answers, or if a missing one is not listed.
 
-`ContractRulesTests` checks the file itself. Every operation needs an access token except a closed list, no token goes in a URL, every operation with a token declares 401 and 429, every 401 declares `WWW-Authenticate`, and every 429 and 503 declares `Retry-After`. A new public operation or URL parameter must be added to its lists, so that a review sees it. Do not extend a schema with `allOf`: the validator rejects the fields of the other part.
+`ContractRulesTests` checks the file itself. Every operation needs an access token except a closed list, no token goes in a URL, every operation with a token declares 401 and 429, every 401 declares `WWW-Authenticate`, and every 429 and 503 declares `Retry-After`. A new public operation or URL parameter must be added to its lists, so that a review sees it. The backend also rejects every route without a token, so a public one must be opened in `SecurityConfiguration` and listed in `ContractTests` by the task that builds it. Do not extend a schema with `allOf`: the validator rejects the fields of the other part.
 
 CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
 
@@ -126,10 +126,34 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 | `DB_URL` | JDBC address of the Neon database, with `sslmode=require&channelBinding=require` |
 | `DB_USERNAME`, `DB_PASSWORD` | The application role, with data access only |
 | `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | The role that owns the database and runs the migrations |
+| `AUTH_SIGNING_KEYS` | The keys that sign and verify access tokens; see [Signing keys](#signing-keys) |
 
 Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history. The migration role must not belong to `neon_superuser` either.
 
 The migration password is still in the environment of the running app, because Flyway runs at startup. The separation protects against bugs and SQL injection through the application connection, not against someone who can run code in the process: they would get the migration role, which owns only this database.
+
+### Signing keys
+
+`AUTH_SIGNING_KEYS` is a JWK Set. The only key with its private part signs; the others verify tokens that were already issued ([ADR 0005](docs/adr/0005-llaves-es256-y-rotacion.md)). The application does not start if it is missing or invalid, and then Render keeps the previous version running. Use an environment variable, not a Secret File, which Render copies into the Docker build context, and never name it in an `ARG` of the Dockerfile.
+
+Docker Compose, the tests and the image build set `AUTH_TEMPORARY_KEY_ALLOWED=true` instead, which signs with a key that is lost on every restart. Set it too if you start the backend with Maven. Never set it in Render.
+
+`scripts/new-signing-key.mjs` (Node 24) prepares the value and never shows it. Run it in your own terminal, not inside a Claude Code session. `wl-copy` and `wl-paste` are for Wayland; use `pbcopy` and `pbpaste` on macOS. Afterwards run `wl-copy --clear`, and delete the value from the clipboard history if you keep one. There is no backup: if the key is lost, do an emergency rotation.
+
+**First key.** Run `node scripts/new-signing-key.mjs | wl-copy`, paste it in Render and choose **Save only**. The next deployment uses it.
+
+**Normal rotation**, once a year. Nobody has to sign in again.
+
+1. Copy the current value from Render.
+2. Run `wl-paste | node scripts/new-signing-key.mjs --rotate | wl-copy`. The new key becomes active, and the previous one loses its private part.
+3. Paste the result in Render and choose **Save and deploy**. Check that `/.well-known/jwks.json` shows both keys.
+4. At least 16 minutes after the previous version stopped, copy the value again, run the same command with `--finish` instead of `--rotate`, and save and deploy.
+
+**Emergency rotation**, if the private key may have leaked.
+
+1. Create a set with only a new key, as for the first one, but choose **Save and deploy**. Never use `--rotate`: it would keep accepting the leaked key.
+2. Check that the deployment is live and that `/.well-known/jwks.json` shows only the new key. Tokens signed with the old one stop working when the previous version stops, and the app renews its session.
+3. If the leak came from the environment or the process in Render, every other secret was exposed too. Change the Google client secret and both Neon passwords, and deploy. Once the previous version has stopped, delete every session, refresh token, login code, and reauthentication request and permission, and review the users and their identities. Everyone signs in again.
 
 ## Secrets and real data
 
