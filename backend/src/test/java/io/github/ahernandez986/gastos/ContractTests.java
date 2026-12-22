@@ -159,9 +159,19 @@ class ContractTests {
 		}
 	}
 
+	/** Browsers send cookies on their own; ignoring them is what makes CSRF protection unnecessary. */
 	@Test
 	void aTokenInTheUrlOrACookieIsIgnored() throws Exception {
 		assertThat(send(new Example("GET", "/missing?access_token=" + token(), ""), "*/*").statusCode()).isEqualTo(401);
+		for (String name : List.of("access_token", "Authorization", "JSESSIONID")) {
+			HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/probe/input"))
+				.header("Cookie", name + "=" + token())
+				.POST(BodyPublishers.noBody())
+				.build();
+			try (HttpClient client = HttpClient.newHttpClient()) {
+				assertThat(client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode()).as(name).isEqualTo(401);
+			}
+		}
 		assertThat(send(new Example("GET", "/missing", ""), "*/*", token()).headers().map()).doesNotContainKey("set-cookie");
 	}
 
