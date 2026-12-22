@@ -28,6 +28,9 @@ import io.github.ahernandez986.gastos.auth.adapter.PurgeWorker;
 import io.github.ahernandez986.gastos.auth.application.ExpiredData;
 import io.github.ahernandez986.gastos.auth.application.ExpiredRows;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
+import io.github.ahernandez986.gastos.auth.application.SecurityEvents;
+import io.github.ahernandez986.gastos.auth.domain.DeviceName;
+import io.github.ahernandez986.gastos.auth.domain.SecurityEventType;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,6 +77,9 @@ class PurgeTests {
 
 	@Autowired
 	PurgeExpiredData purge;
+
+	@Autowired
+	SecurityEvents events;
 
 	@Autowired
 	FakeGoogle google;
@@ -380,6 +386,20 @@ class PurgeTests {
 		assertThat(jdbc.queryForList("SELECT device_name FROM security_events", String.class))
 			.containsExactly("iPhone 15");
 		assertThat(codesAt(now)).as("only the events").isEqualTo(1);
+	}
+
+	@Test
+	void anEventThatIsRolledBackPurgesNothing() throws Exception {
+		UUID user = finishedUser();
+		insertEvent(user, "Vencido", now.minus(Duration.ofDays(90)));
+
+		transaction.executeWithoutResult(status -> {
+			events.write(SecurityEventType.SIGNED_IN, user, UUID.randomUUID(), new DeviceName("iPhone 15"), now);
+			status.setRollbackOnly();
+		});
+
+		PurgeWorker.await(context);
+		assertThat(count("security_events")).isEqualTo(1);
 	}
 
 	@ParameterizedTest
