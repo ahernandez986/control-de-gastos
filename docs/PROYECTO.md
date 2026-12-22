@@ -494,7 +494,8 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 - Borrar la cuenta elimina sus datos de forma definitiva. **[Propuesto]** Plazo máximo de 30 días para respaldos del proveedor.
 - El demo no requiere aceptación porque usa datos inventados.
 - Guardarlo como `docs/aviso-de-privacidad.md` y servirlo también desde el backend.
-- **[Por validar]** Revisarlo contra la ley mexicana vigente de protección de datos personales antes de invitar a otras personas. No es asesoría legal.
+- **[Decidido]** Como el repositorio es público, el texto no lleva nombre, domicilio ni correo. El correo de contacto es una cuenta dedicada y sale de una variable de Render.
+- **[Por validar]** Revisarlo contra la ley mexicana vigente de protección de datos personales antes de invitar a otras personas. No es asesoría legal. Pendiente conocido: la ley vigente (DOF, 20 de marzo de 2025, artículo 15) pide la identidad y el domicilio del responsable, que el aviso todavía no lleva.
 
 ## 9. Modelo de datos inicial [Propuesto]
 

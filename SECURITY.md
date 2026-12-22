@@ -59,8 +59,9 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V9.1.1, V9.1.2, V9.2.1, V9.2.3 | Access tokens need a known key, ES256, and a valid issuer, audience and dates | `AccessTokenTests`, `ContractTests` |
 | ASVS V8.2.1 | Only authorized and verified emails can sign in, and a rejected one leaves no data in the database or the logs | `GoogleLoginTests`, `AuthorizedEmailsTests` |
 | ASVS V7.2.4, V7.4.1, V10.4.5 | New session on login, logout ends it, refresh tokens rotate, and reuse closes the session | `SessionTests`, `GoogleLoginTests` |
-| ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh and session routes limit their attempts, and public routes reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `AttemptLimitsTests`, `ClientAddressTests` |
+| ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh and session routes limit their attempts, and public routes and the acceptance of the privacy notice reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `AttemptLimitsTests`, `ClientAddressTests` |
 | ASVS V8.2.2, API1 | A user reads only their own sessions and security events, and closes only their own sessions | `SessionTests`, `PurgeTests` |
+| ASVS V8.2.1, V8.2.2, API1, API5 | Without the current privacy notice the API refuses every operation except a closed list, and a user reads and changes only their own profile and acceptance | `PrivacyNoticeTests` |
 | ASVS V14.2.4 | Retention: expired codes, sessions, unfinished users and security events are deleted, and the server adds no email, token or address to the events. The device name is text that the app sends | `PurgeTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 
