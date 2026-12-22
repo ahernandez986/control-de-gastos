@@ -22,6 +22,7 @@ La limpieza aprovecha momentos en que la base ya está despierta:
 | Usuarios demo vencidos, con sus datos | Al arrancar y durante una petición, como máximo una vez por hora |
 | Códigos y permisos vencidos | Igual que los usuarios demo |
 | Sesiones cerradas o vencidas, con todos sus tokens de renovación | Igual que los usuarios demo |
+| Usuarios que no terminaron el login, a las 24 horas de crearse | Igual que los usuarios demo |
 
 - No hay tareas programadas, sondeos ni un cron de GitHub Actions que despierte el servicio.
 - Las purgas son idempotentes y trabajan por lotes pequeños, para no alargar la petición que las dispara. Si una falla, se registra sin datos personales y esa petición continúa.
@@ -29,6 +30,7 @@ La limpieza aprovecha momentos en que la base ya está despierta:
 - **Un token de renovación ya rotado se conserva mientras viva su sesión**, aunque él ya haya vencido. La sesión se extiende con cada uso: si se borrara a los 30 días, un ladrón que siga renovando no sería detectado cuando la víctima vuelva a abrir la app. Reutilizarlo revoca la sesión, vencido o no.
 - Una sesión vencida no aparece entre las activas, aunque su fila todavía exista.
 - Al purgar un usuario demo también se publica `UserDeletedEvent`, para que los demás módulos borren lo suyo ([ADR 0011](0011-borrado-de-cuenta-entre-modulos.md)). No se registra el evento de seguridad "cuenta borrada", porque nadie la borró.
+- **Un usuario que no terminó el login** es el que no es demo, nunca aceptó un aviso y no tiene sesiones ni códigos vigentes. Existe porque el usuario se crea al volver de Google y el aviso se acepta después, en el canje. Se borra con una sola sentencia que comprueba todo a la vez, para no eliminar a quien está entrando en ese momento. Si vuelve, empieza con una cuenta nueva. No publica `UserDeletedEvent`: sin aviso aceptado, la API no le dejó crear datos en otros módulos.
 
 ## Alternativas
 
