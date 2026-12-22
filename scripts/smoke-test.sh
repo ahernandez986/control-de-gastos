@@ -11,7 +11,7 @@ export JAVA_TOOL_OPTIONS="-XX:AOTMode=on"
 DB_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
 export DB_PASSWORD
 # The login stays off, whatever the local .env says.
-export AUTH_GOOGLE_CLIENT_ID= AUTH_GOOGLE_CLIENT_SECRET=
+export AUTH_GOOGLE_CLIENT_ID= AUTH_GOOGLE_CLIENT_SECRET= AUTH_ALLOWED_EMAILS=
 
 trap 'docker compose down --volumes --rmi local >/dev/null 2>&1' EXIT
 docker compose up --build --detach
