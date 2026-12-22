@@ -1,5 +1,7 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
+import java.util.stream.Stream;
+
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
@@ -12,9 +14,14 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /** Every route needs an access token, except a closed list. */
 @Configuration(proxyBeanMethods = false)
@@ -23,7 +30,9 @@ class SecurityConfiguration {
 
 	/** Render checks the liveness route; if it asked for a token, no deployment would succeed. */
 	private static final String[] PUBLIC_GET_ROUTES = { "/actuator/health", "/actuator/health/liveness",
-			"/.well-known/jwks.json" };
+			"/.well-known/jwks.json", GoogleLogin.START_PATH };
+
+	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH };
 
 	@Bean
 	SecurityFilterChain api(HttpSecurity http) throws Exception {
@@ -34,23 +43,41 @@ class SecurityConfiguration {
 		};
 		AccessDeniedHandler forbidden = (request, response, ex) -> response.sendError(HttpStatus.FORBIDDEN.value());
 
-		return http
+		return stateless(http)
 			.authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR)
 				.permitAll()
 				.requestMatchers(HttpMethod.GET, PUBLIC_GET_ROUTES)
 				.permitAll()
+				.requestMatchers(HttpMethod.POST, PUBLIC_POST_ROUTES)
+				.permitAll()
 				.anyRequest()
 				.authenticated())
 			.oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults())
+				.bearerTokenResolver(tokensOutsidePublicRoutes())
 				.authenticationEntryPoint(unauthorized)
 				.accessDeniedHandler(forbidden))
 			.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.build();
+	}
+
+	/** What every route shares, also the callback of Google. */
+	static HttpSecurity stateless(HttpSecurity http) throws Exception {
+		return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			// The token travels in a header that browsers never send on their own, not in a cookie.
 			.csrf(AbstractHttpConfigurer::disable)
 			.logout(AbstractHttpConfigurer::disable)
-			.requestCache(AbstractHttpConfigurer::disable)
-			.build();
+			.requestCache(AbstractHttpConfigurer::disable);
+	}
+
+	/** An app whose old token expired can still sign in, even if it sends that token. */
+	private static BearerTokenResolver tokensOutsidePublicRoutes() {
+		PathPatternRequestMatcher.Builder paths = PathPatternRequestMatcher.withDefaults();
+		RequestMatcher publicRoutes = new OrRequestMatcher(
+				Stream.concat(Stream.of(PUBLIC_GET_ROUTES).map(path -> paths.matcher(HttpMethod.GET, path)),
+						Stream.of(PUBLIC_POST_ROUTES).map(path -> paths.matcher(HttpMethod.POST, path)))
+					.toArray(RequestMatcher[]::new));
+		BearerTokenResolver header = new DefaultBearerTokenResolver();
+		return request -> publicRoutes.matches(request) ? null : header.resolve(request);
 	}
 
 }

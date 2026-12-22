@@ -45,8 +45,28 @@ auth:
   signing-keys: ${AUTH_SIGNING_KEYS:}
   # Never in production: signs with a key that is lost on every restart.
   temporary-key-allowed: ${AUTH_TEMPORARY_KEY_ALLOWED:false}
+  # Login with Google. All four together, or none to turn it off.
+  google:
+    client-id: ${AUTH_GOOGLE_CLIENT_ID:}
+    client-secret: ${AUTH_GOOGLE_CLIENT_SECRET:}
+    # Where Google returns the browser. Never taken from the request, which can be forged.
+    callback-uri: ${AUTH_GOOGLE_CALLBACK_URI:}
+  # Addresses of the app that can receive a login code, separated by commas and compared exactly.
+  app-redirect-uris: ${AUTH_APP_REDIRECT_URIS:}
 server:
   port: ${PORT:8080}
+  # Only the login with Google uses an HTTP session, until the browser returns.
+  servlet:
+    session:
+      timeout: 10m
+      tracking-modes: cookie
+      cookie:
+        name: __Host-login
+        path: /
+        secure: true
+        http-only: true
+        # Strict would lose it when Google sends the browser back.
+        same-site: lax
   shutdown: graceful
 management:
   endpoints:

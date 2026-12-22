@@ -50,6 +50,19 @@ class BackendIntegrationTests {
 		assertThat(get("/actuator/health/liveness").statusCode()).isEqualTo(200);
 	}
 
+	/** This context has no Google variables. */
+	@Test
+	void withoutGoogleVariablesTheLoginIsOff() throws Exception {
+		LoginFlow flow = new LoginFlow(port, null);
+		HttpResponse<String> response = flow.get(LoginFlow.START, flow.startParameters());
+
+		assertThat(response.statusCode()).isEqualTo(503);
+		assertThat(response.headers().firstValue("Retry-After")).hasValue("3600");
+		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+		assertThat(response.headers().map()).doesNotContainKey("set-cookie");
+		assertThat(get(LoginFlow.CALLBACK + "?state=x&code=x").statusCode()).isEqualTo(400);
+	}
+
 	@Test
 	void baselineMigrationRunsOnPostgres18() {
 		assertThat(jdbc.queryForObject("SELECT current_setting('server_version_num')::int / 10000", Integer.class))

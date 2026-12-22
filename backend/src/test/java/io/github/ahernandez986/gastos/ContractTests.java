@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.model.Request;
@@ -28,8 +30,10 @@ import com.atlassian.oai.validator.report.ValidationReport;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.apiprobe.ApiProbe;
+import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.AccessTokenSigner;
 import io.github.ahernandez986.gastos.auth.domain.AccessTokenClaims;
 import io.swagger.v3.parser.OpenAPIV3Parser;
@@ -53,7 +57,7 @@ import org.springframework.web.util.pattern.PathPatternParser;
 
 /** Compares the running API with api/openapi.yaml, in both directions. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import({ BackendIntegrationTests.Database.class, ApiProbe.class })
+@Import({ BackendIntegrationTests.Database.class, ApiProbe.class, FakeGoogle.Setup.class })
 @ExtendWith(OutputCaptureExtension.class)
 class ContractTests {
 
@@ -61,18 +65,39 @@ class ContractTests {
 
 	/**
 	 * A successful request for every operation, with only what the contract requires. A new operation
-	 * fails the tests until it has one.
+	 * fails the tests until it has one. The parts of a login work once, so each request is new.
 	 */
-	private static final Map<String, Example> EXAMPLES = Map.of("GET /actuator/health",
-			new Example("GET", "/actuator/health", ""), "GET /.well-known/jwks.json",
-			new Example("GET", "/.well-known/jwks.json", ""));
+	private Map<String, Callable<Example>> examples() {
+		return Map.of("GET /actuator/health",
+			() -> new Example("GET", "/actuator/health", ""), "GET /.well-known/jwks.json",
+			() -> new Example("GET", "/.well-known/jwks.json", ""), "GET " + LoginFlow.START, () -> {
+				LoginFlow flow = new LoginFlow(port, google);
+				return new Example("GET", LoginFlow.START + "?" + LoginFlow.query(flow.startParameters()), "");
+			}, "GET " + LoginFlow.CALLBACK, () -> {
+				LoginFlow flow = new LoginFlow(port, google).start();
+				return new Example("GET", LoginFlow.CALLBACK + "?" + LoginFlow.query(flow.approved(PERSON)), "",
+						flow.cookie);
+			}, "POST " + LoginFlow.EXCHANGE, () -> {
+				LoginFlow flow = new LoginFlow(port, google);
+				return new Example("POST", LoginFlow.EXCHANGE,
+						LoginFlow.body(flow.code(PERSON), flow.verifier, "iPhone 15"));
+			});
+	}
+
+	private static final Consumer<JWTClaimsSet.Builder> PERSON = LoginFlow.person("100000000000000000001",
+			"persona.inventada@example.com");
+
+	/** Operations that answer with a redirect. */
+	private static final Set<String> REDIRECTS = Set.of("GET " + LoginFlow.START, "GET " + LoginFlow.CALLBACK);
+
+	/** Operations that a filter of Spring Security answers, so they are not in the list of routes. */
+	private static final Set<String> FILTERS = Set.of("GET " + LoginFlow.CALLBACK);
 
 	/**
 	 * Operations of the contract that no task has built yet. Remove each one in the task that builds
 	 * it; the tests fail if it stays. Empty at the end of phase 2.
 	 */
-	private static final Set<String> NOT_BUILT = Set.of("GET /api/v1/auth/google/start", "GET /api/v1/auth/google/callback", "POST /api/v1/auth/exchange",
-			"POST /api/v1/auth/refresh", "POST /api/v1/auth/demo", "POST /api/v1/auth/logout",
+	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/refresh", "POST /api/v1/auth/demo", "POST /api/v1/auth/logout",
 			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
 			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance",
 			"GET /api/v1/sessions", "DELETE /api/v1/sessions/{id}", "POST /api/v1/sessions/revoke-others",
@@ -85,14 +110,22 @@ class ContractTests {
 	private static final Set<String> PROBE_ROUTES = Set.of("GET /probe/failure", "GET /probe/denied",
 			"POST /probe/input");
 
-	/** The only routes that answer without an access token. */
-	private static final Set<String> PUBLIC_ROUTES = Set.of("GET /actuator/health", "GET /actuator/health/liveness",
-			"GET /.well-known/jwks.json");
+	/** The only routes that answer without an access token, and what they say to an empty request. */
+	private static final Map<String, Integer> PUBLIC_ROUTES = Map.of("GET /actuator/health", 200,
+			"GET /actuator/health/liveness", 200, "GET /.well-known/jwks.json", 200, "GET " + LoginFlow.START, 400,
+			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400);
 
-	private record Example(String method, String path, String body) {
+	private record Example(String method, String path, String body, String cookie) {
+
+		Example(String method, String path, String body) {
+			this(method, path, body, "");
+		}
+
 	}
 
 	private final OpenApiInteractionValidator validator = validator();
+
+	private String lastBody;
 
 	@LocalServerPort
 	int port;
@@ -106,12 +139,17 @@ class ContractTests {
 	@Autowired
 	AccessTokenSigner signer;
 
+	@Autowired
+	FakeGoogle google;
+
 	@Test
 	void routesAndContractDescribeTheSameOperations() {
 		Set<String> undocumented = routes();
 		undocumented.removeAll(operations());
 		Set<String> missing = operations();
 		missing.removeAll(routes());
+		assertThat(missing).as("operations that a filter answers").containsAll(FILTERS);
+		missing.removeAll(FILTERS);
 
 		assertThat(missing).as("operations without a route").isEqualTo(NOT_BUILT);
 		// The probe routes prove that an undocumented route is detected.
@@ -140,7 +178,9 @@ class ContractTests {
 		routes.addAll(List.of("GET /missing", "GET /actuator/env", "GET /actuator/health/readiness",
 				"POST /actuator/health", "POST /.well-known/jwks.json", "GET /.well-known/jwks.json/", "GET /login", "POST /login",
 				"GET /logout", "POST /logout"));
-		routes.removeAll(PUBLIC_ROUTES);
+		routes.addAll(List.of("POST " + LoginFlow.START, "POST " + LoginFlow.CALLBACK, "GET " + LoginFlow.CALLBACK + "/",
+				"GET " + LoginFlow.EXCHANGE, "GET /oauth2/authorization/google", "GET /login/oauth2/code/google"));
+		routes.removeAll(PUBLIC_ROUTES.keySet());
 		assertThat(routes).contains("ANY /error", "GET /actuator", "GET /actuator/health/**", "GET /probe/failure");
 
 		// Past our tolerance of 30 seconds, but within the 60 that Spring Security allows by default.
@@ -159,8 +199,13 @@ class ContractTests {
 					.isEmpty();
 			}
 		}
-		for (String route : PUBLIC_ROUTES) {
-			assertThat(send(new Example("GET", route.split(" ")[1], ""), "*/*").statusCode()).as(route).isEqualTo(200);
+		for (var route : PUBLIC_ROUTES.entrySet()) {
+			String[] parts = route.getKey().split(" ");
+			// An app whose token expired can still sign in.
+			for (String token : Arrays.asList(null, expired)) {
+				assertThat(send(new Example(parts[0], parts[1], ""), "*/*", token).statusCode()).as(route.getKey())
+					.isEqualTo(route.getValue());
+			}
 		}
 	}
 
@@ -182,7 +227,7 @@ class ContractTests {
 
 	@Test
 	void thePublishedKeysArePublicAndVerifyTheTokens() throws Exception {
-		JWKSet published = JWKSet.parse(send(EXAMPLES.get("GET /.well-known/jwks.json"), "*/*").body());
+		JWKSet published = JWKSet.parse(send(examples().get("GET /.well-known/jwks.json").call(), "*/*").body());
 
 		assertThat(published.getKeys()).isNotEmpty().noneMatch(JWK::isPrivate);
 		SignedJWT token = SignedJWT.parse(token());
@@ -194,19 +239,26 @@ class ContractTests {
 	void everyOperationAnswersAsTheContractSays() throws Exception {
 		Set<String> built = operations();
 		built.removeAll(NOT_BUILT);
-		assertThat(EXAMPLES.keySet()).isEqualTo(built);
+		assertThat(examples().keySet()).isEqualTo(built);
 
-		for (var entry : EXAMPLES.entrySet()) {
-			Example example = entry.getValue();
+		for (var entry : examples().entrySet()) {
 			String[] operation = entry.getKey().split(" ");
-			assertThat(example.method()).isEqualTo(operation[0]);
-			assertThat(PathPatternParser.defaultInstance.parse(operation[1])
-				.matches(PathContainer.parsePath(URI.create(example.path()).getPath()))).as(entry.getKey()).isTrue();
+			boolean redirects = REDIRECTS.contains(entry.getKey());
+			// Only a browser opens the redirects, and they have no JSON.
+			for (String accept : redirects ? List.of("*/*") : List.of("*/*", "application/json")) {
+				Example example = entry.getValue().call();
+				assertThat(example.method()).isEqualTo(operation[0]);
+				assertThat(PathPatternParser.defaultInstance.parse(operation[1])
+					.matches(PathContainer.parsePath(URI.create(example.path()).getPath()))).as(entry.getKey()).isTrue();
 
-			for (String accept : List.of("*/*", "application/json")) {
 				HttpResponse<String> response = send(example, accept);
 
-				assertThat(response.statusCode()).isBetween(200, 299);
+				if (redirects) {
+					assertThat(response.statusCode()).as(entry.getKey()).isEqualTo(302);
+				}
+				else {
+					assertThat(response.statusCode()).as(entry.getKey()).isBetween(200, 299);
+				}
 				assertMatchesContract(response);
 			}
 		}
@@ -327,10 +379,14 @@ class ContractTests {
 	}
 
 	private HttpResponse<String> send(Example example, String accept, String token) throws Exception {
+		lastBody = example.body();
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + example.path()))
 			.header("Accept", accept);
 		if (token != null) {
 			request.header("Authorization", "Bearer " + token);
+		}
+		if (!example.cookie().isEmpty()) {
+			request.header("Cookie", example.cookie());
 		}
 		if (example.body().isEmpty()) {
 			request.method(example.method(), BodyPublishers.noBody());
@@ -348,6 +404,12 @@ class ContractTests {
 		HttpRequest request = response.request();
 		SimpleRequest.Builder sent = new SimpleRequest.Builder(request.method(), request.uri().getPath());
 		request.headers().map().forEach(sent::withHeader);
+		if (request.uri().getRawQuery() != null) {
+			FakeGoogle.parameters(request.uri().getRawQuery()).forEach(sent::withQueryParam);
+		}
+		if (request.method().equals("POST")) {
+			sent.withBody(lastBody);
+		}
 		assertThat(errors(validator.validate(sent.build(), simple(response)))).isEmpty();
 	}
 
