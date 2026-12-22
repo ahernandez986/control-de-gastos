@@ -173,7 +173,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 **Sesiones y actividad, en una pantalla "Seguridad"**
 - Lista de sesiones activas: dispositivo, fecha de inicio y último uso. Cerrar una o todas.
-- Eventos: inicio de sesión, cierre, sesión revocada, reúso de token detectado, correo no autorizado, token de Atajos creado o revocado y reautenticación.
+- Eventos: inicio de sesión, cierre, sesión revocada, reúso de token detectado, correo retirado de la lista, token de Atajos creado o revocado, reautenticación y cuenta borrada.
 - **[Propuesto]** Sin datos sensibles en los eventos. Conservarlos 90 días.
 
 **Reautenticación**
@@ -201,7 +201,7 @@ Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
 
 ### Modo demo [Decidido]
 
-Botón "Probar demo" sin cuenta de Google. **[Propuesto]** Crea un usuario temporal con datos inventados, aislado de los demás, que se borra a las 24 horas.
+Botón "Probar demo" sin cuenta de Google. **[Propuesto]** Crea un usuario temporal con datos inventados, aislado de los demás. Deja de funcionar a las 24 horas y se borra después.
 
 ## 5. Captura de compras
 
@@ -651,10 +651,10 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 - [ ] El dueño crea una automatización que guarde el texto de la notificación en Notas, **sin enviarlo a ningún servidor**.
 - [x] Conocer el formato visible de Banamex: compra, cancelación, cheques y depósito.
-- [ ] Confirmar que Atajos entrega el texto completo de Banamex, también con el teléfono bloqueado.
+- [x] Confirmar que Atajos entrega el texto completo de Banamex, también con el teléfono bloqueado.
 - [x] Conocer el formato del detalle de compra de Banorte dentro de su app.
 - [x] Conocer el texto de la notificación push de Banorte.
-- [ ] Confirmar que Atajos entrega completo el texto de Banorte, aunque en pantalla se vea recortado.
+- [x] Confirmar que Atajos entrega completo el texto de Banorte, aunque en pantalla se vea recortado.
 - [x] Apple Pay en Banamex: avisan el banco y Wallet. Se usa solo la del banco.
 - [ ] Confirmar lo mismo con Banorte.
 - [x] Regla de corte de Banorte confirmada con estados de cuenta.
