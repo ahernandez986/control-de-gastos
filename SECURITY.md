@@ -51,7 +51,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 
 | Requirement | What is checked | Test |
 |---|---|---|
-| ASVS V13.4.5, API8 | Only the health endpoint of Actuator is exposed, without details | `BackendIntegrationTests` |
+| ASVS V13.4.5, API8 | Only the health endpoint of Actuator is exposed, without details | `ContractTests`, `BackendIntegrationTests` |
 | ASVS V16.5.1, API8 | Errors use Problem Details without exception messages, also for unexpected ones | `ContractTests` |
 | ASVS V16.2.5 | Exception messages, which could contain personal data, stay out of the logs | `ContractTests` |
 | ASVS V4.1.1 | Every response declares a content type that matches the contract | `ContractTests` |
