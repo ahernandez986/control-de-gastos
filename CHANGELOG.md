@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.7.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.6.0...v0.7.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** sign access tokens with ES256 and require them ([93e23a5](https://github.com/ahernandez986/control-de-gastos/commit/93e23a5af4163d44164e43f085bee7d8fa381955))
+
+
+### Documentation
+
+* close the way in before replacing leaked secrets ([43850ac](https://github.com/ahernandez986/control-de-gastos/commit/43850accb92f079c614155afdd6de94c73b62c16))
+* explain the signing keys and how to rotate them ([a6ed0c3](https://github.com/ahernandez986/control-de-gastos/commit/a6ed0c311f4adf297a92eca517adb723c0036d34))
+* record the reviews of task 2.6 ([fe75dde](https://github.com/ahernandez986/control-de-gastos/commit/fe75dde65458ffadf15ce5d3b49cb239cc62ef60))
+
+
+### Tests
+
+* **auth:** cover expired tokens over HTTP and both published keys ([1349836](https://github.com/ahernandez986/control-de-gastos/commit/1349836734584ecd2750fb4bab1fc3092bce4052))
+* **auth:** prove that a token in a cookie is ignored ([624c724](https://github.com/ahernandez986/control-de-gastos/commit/624c724f48a4a2c0ea413d670e1ecbda1614ab73))
+
+
+### CI
+
+* detect private signing keys and add a script to create them ([98061d3](https://github.com/ahernandez986/control-de-gastos/commit/98061d3229c9c41f6294b2c42f4cd4c4777b057c))
+
 ## [0.6.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.5.0...v0.6.0) (2026-12-22)
 
 
