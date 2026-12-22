@@ -26,7 +26,7 @@ La limpieza aprovecha momentos en que la base ya está despierta:
 
 - No hay tareas programadas, sondeos ni un cron de GitHub Actions que despierte el servicio.
 - Las purgas son idempotentes y corren **en un solo hilo en segundo plano**, así que ninguna petición las espera ni falla con ellas. Borran lotes de 100 filas, 10 como máximo por tipo de dato; lo que sobre queda para la siguiente. Si un tipo falla, los demás continúan y el log solo guarda cuál fue y la clase del error.
-- **Solo una petición con un token de acceso válido la dispara.** Así un desconocido no despierta la base con ella.
+- **Solo una petición con un token de acceso válido la dispara.** Así un desconocido no despierta la base con ella. Tampoco la dispara una petición rechazada por no haber aceptado el aviso vigente, que no usa la base.
 - La hora sale de un reloj inyectado, para probar los vencimientos sin esperar.
 - **Un token de renovación ya rotado se conserva mientras viva su sesión**, aunque él ya haya vencido. La sesión se extiende con cada uso: si se borrara a los 30 días, un ladrón que siga renovando no sería detectado cuando la víctima vuelva a abrir la app. Reutilizarlo revoca la sesión, vencido o no.
 - Una sesión vencida no aparece entre las activas, aunque su fila todavía exista.
