@@ -127,7 +127,7 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 | `DB_USERNAME`, `DB_PASSWORD` | The application role, with data access only |
 | `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | The role that owns the database and runs the migrations |
 | `AUTH_SIGNING_KEYS` | The keys that sign and verify access tokens; see [Signing keys](#signing-keys) |
-| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | The Google client; see [Google login](#google-login). **Do not set them until task 2.10 is merged**: before that there is no limit of attempts |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | The Google client; see [Google login](#google-login) |
 | `AUTH_GOOGLE_CALLBACK_URI` | HTTPS address of the service plus `/api/v1/auth/google/callback` |
 | `AUTH_APP_REDIRECT_URIS` | Addresses of the app that can receive a login code |
 | `AUTH_ALLOWED_EMAILS` | The only people who can sign in; see [Authorized emails](#authorized-emails) |
@@ -147,6 +147,14 @@ The *Testing* status of the Google project does not decide who can sign in: with
 **Addresses of the app.** `AUTH_APP_REDIRECT_URIS` lists them separated by commas, without query or fragment, and they are compared character by character. In Expo Go the address is `exp://<address of the computer>:8081/--/<path>`, as `Linking.createURL('<path>')` returns it. It contains the IP address of the computer, so it changes with the network: check it when the login answers 400, and restart the backend after changing it. Real addresses go only in `.env` or in Render, never in a commit; examples use `192.0.2.10`.
 
 The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on localhost, but a phone needs HTTPS.
+
+### Attempt limits
+
+The numbers and their reasons are in [ADR 0007](docs/adr/0007-limites-en-memoria.md). Over a limit, the API answers 429 with the seconds to wait in `Retry-After`.
+
+- The counters live in memory: a restart or a deployment resets them.
+- Render sets `RENDER=true` in every service, and only then does the backend read the address of the client from `CF-Connecting-IP`. Never set it anywhere else: a client could forge the header.
+- In tests, `FakeGoogle.LimitsTime` keeps the limits recovered. Call `stop()` to test them, as `LimitTests` does.
 
 ### Authorized emails
 

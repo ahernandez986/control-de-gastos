@@ -42,10 +42,11 @@ flowchart LR
 | R | Alguien le manda a la víctima un enlace de login con la versión vigente del aviso, para que quede registrada una aceptación que ella no vio | La aceptación se registra solo al canjear el código, que exige el verificador PKCE de quien inició el login. Riesgo restante: la versión la declara la app, así que prueba qué se mostró, no que se leyó | Fase 2 |
 | R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad | Fase 2 |
 | I | Un token aparece en una URL, un log o el almacenamiento del teléfono | Nunca en la URL de regreso ni en logs; solo en SecureStore; el de renovación se guarda como hash | Fase 2 |
-| I | La IP de una persona queda guardada y revela dónde estuvo | Solo existe en memoria, para los límites. Ninguna tabla, log ni métrica la contiene | Fase 2 |
+| I | La IP de una persona queda guardada y revela dónde estuvo | Solo existe en memoria, para los límites. Ninguna tabla, log ni métrica la contiene | Implementado (2.10) |
 | I | Un correo, el `sub` de Google o un token llega a los eventos de seguridad o a los logs | La tabla de eventos no tiene esas columnas. Un correo no autorizado solo deja un log sin el correo y una métrica. Pruebas que revisan eventos y logs | Fase 2 |
-| D | Intentos masivos de login, canje o renovación | Límites por IP y globales antes de consultar la base, y por usuario o sesión en cuanto se conoce ([ADR 0007](adr/0007-limites-en-memoria.md)) | Fase 2 |
-| D | Alguien falsifica `X-Forwarded-For` para evadir el límite por IP o bloquear a otro | Nunca se usa el primer valor, que escribe el cliente. Los límites globales y por sesión no dependen de la IP ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Fase 2 |
+| D | Intentos masivos de login, canje o renovación | Límites por IP y globales antes de consultar la base, y por sesión en cuanto se conoce. Cuerpos de más de 4 KB, rechazados sin leerlos completos ([ADR 0007](adr/0007-limites-en-memoria.md)) | Login, canje, renovación y rutas con token: implementado (2.10). Demo y reautenticación: Fase 2 (2.13 y 2.14) |
+| D | Alguien falsifica `X-Forwarded-For` para evadir el límite por IP o bloquear a otro | Nunca se usa. La IP sale de `CF-Connecting-IP`, que Cloudflare no deja falsificar, y solo en Render. Los límites globales y por sesión no dependen de la IP ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Implementado (2.10) |
+| D | Alguien consulta la base cada pocos minutos con tokens inventados para que Neon no se duerma y se agoten sus horas del mes | Sin control: ningún límite razonable lo evita ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Documentado, sin control |
 | D | Dos renovaciones simultáneas del mismo teléfono parecen un reúso y cierran la sesión | La app hace una sola renovación a la vez. Si se pierde la respuesta, hay que entrar de nuevo; no hay periodo de gracia, porque también serviría a un ladrón ([ADR 0004](adr/0004-emision-propia-de-tokens.md)) | Fase 2 |
 | D | Alguien crea usuarios demo en masa, el único alta sin autenticar, para agotar las horas de Neon o la cuota de Gemini | Límite por IP, tope de usuarios demo activos y demo sin IA real | Fase 2 |
 | E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, aunque haya vencido, se revoca toda la sesión. Los rotados se conservan mientras viva la sesión ([ADR 0009](adr/0009-purga-sin-sondeo.md)). Riesgo restante: la sesión no tiene duración máxima, así que si la víctima nunca vuelve a abrir la app, el ladrón sigue renovando hasta que ella cierre esa sesión desde la pantalla Seguridad. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Rotación y reúso: implementado (2.9). Pantalla y DPoP: Fase 2 y 8 |
@@ -131,15 +132,16 @@ flowchart LR
 
 ### RA-03: límites por IP que dependen del proxy de Render
 
-- **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir los límites en memoria.
-- **Riesgo:** el backend solo conoce la IP por lo que agrega el proxy de Render, que podría cambiar sin aviso, y el cliente puede mandar valores falsos en `X-Forwarded-For`. Además, los contadores se reinician en cada despliegue o despertar del servicio.
+- **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir los límites en memoria. El 22 de diciembre pidió documentar aquí el agotamiento de Neon.
+- **Riesgo:** el backend solo conoce la IP por lo que agrega el proxy de Render, que podría cambiar sin aviso, y el cliente puede mandar valores falsos. Además, los contadores se reinician en cada despliegue o despertar del servicio.
 - **Controles:**
-  - Límites globales y por usuario o sesión, que no usan la IP.
+  - Límites globales y por sesión, que no usan la IP.
   - Tope de 50 usuarios demo activos, contado en la base, que sobrevive a un reinicio.
-  - Nunca se usa el primer valor del encabezado. La tarea 2.10 mide en Render cuál agrega su proxy.
+  - La IP sale de `CF-Connecting-IP`. En la medición de la tarea 2.10, Cloudflare rechazó con 403 a quien lo mandaba falso ([ADR 0007](adr/0007-limites-en-memoria.md)). Si falta, todos comparten el límite de la conexión, que es más estricto.
 - **Riesgo restante:** un atacante con muchas IP puede agotar el límite global y dejar fuera a usuarios legítimos por un rato. Con 3 altas por hora por IP, 17 IP pueden llenar los 50 lugares del demo y dejarlo sin servicio hasta 24 horas. Personas en la misma red comparten el límite por IP.
-- **Se elimina cuando:** Render documente un encabezado que el cliente no pueda alterar y los contadores vivan fuera del proceso.
-- **Verificación:** prueba de la tarea 2.10 con un `X-Forwarded-For` falso.
+- **Riesgo restante, las horas de Neon:** la base se duerme tras 5 minutos sin consultas, y el plan gratuito alcanza para unas 400 horas al mes. Una sola petición cada pocos minutos, con un token inventado de formato válido, la mantiene despierta y agota el mes en unos 17 días; después nadie puede usar la app hasta el mes siguiente. La solución sería que los tokens lleven una firma que se compruebe sin consultar la base. Cambia su formato, así que necesita su propia tarea.
+- **Se elimina cuando:** Render documente un encabezado que el cliente no pueda alterar, los contadores vivan fuera del proceso y un token inventado se rechace sin consultar la base.
+- **Verificación:** `LimitTests` manda encabezados falsos contra los límites por IP y global, y `GoogleLoginTests` comprueba que fuera de Render no se confía en ninguno.
 
 ### RA-04: el backend no puede probar que la contraseña se escribió de nuevo
 
