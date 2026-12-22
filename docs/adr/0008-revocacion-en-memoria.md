@@ -15,7 +15,7 @@ Consultar la base en cada petición lo resolvería, pero agrega una consulta a t
 La base es la fuente de verdad de las sesiones y los tokens de renovación. Además, el backend guarda en memoria los identificadores de **sesiones y usuarios revocados hace poco**, y revisa esa lista en cada petición después de validar el JWT.
 
 - Se agrega al cerrar una o varias sesiones, detectar reúso, borrar la cuenta o rechazar una renovación porque el correo ya no está autorizado.
-- Se agrega después de confirmar la transacción. Si la transacción falla, no se revoca nada.
+- Se agrega después de confirmar la transacción. Si la transacción se deshace, no se revoca nada. Si se pierde la respuesta de la base y no se sabe si confirmó, sí se agrega: es preferible rechazar 16 minutos una sesión que quizá siga abierta.
 - **Cada entrada dura 16 minutos.** Un token vive 15 minutos y se acepta con 30 segundos de tolerancia ([ADR 0005](0005-llaves-es256-y-rotacion.md)). Con una lista de 15 minutos exactos, un token recién emitido volvería a servir durante esos 30 segundos.
 - Solo guarda UUID. No tiene un tamaño máximo que expulse entradas, porque expulsar una revocación la anularía. Su tamaño lo limita la cantidad de revocaciones en 16 minutos.
 - La renovación siempre consulta la base, así que una sesión revocada nunca obtiene tokens nuevos.
