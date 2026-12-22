@@ -25,6 +25,7 @@ import com.nimbusds.jose.crypto.RSASSASigner;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
@@ -128,11 +129,20 @@ class AccessTokenTests {
 		}
 	}
 
+	/** The keys are trusted here, so only the list of algorithms can reject these tokens. */
 	@Test
-	void otherAlgorithmsAreRejected() throws Exception {
-		assertThat(accepts(sign(header(JWSAlgorithm.RS256), new RSASSASigner(new RSAKeyGenerator(2048).generate()))))
+	void otherAlgorithmsAreRejectedEvenWithATrustedKey() throws Exception {
+		RSAKey rsa = new RSAKeyGenerator(2048).keyID("rsa").generate();
+		ECKey p384 = new ECKeyGenerator(Curve.P_384).keyID("p384").generate();
+		SigningKeys trusted = new SigningKeys(keys.active(),
+				new JWKSet(List.of(keys.active().toPublicJWK(), rsa.toPublicJWK(), p384.toPublicJWK())));
+
+		assertThat(accepts(trusted, es256(claims), 0)).isTrue();
+		assertThat(accepts(trusted, sign(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("rsa").build(),
+				new RSASSASigner(rsa)), 0))
 			.isFalse();
-		assertThat(accepts(sign(header(JWSAlgorithm.ES384), new ECDSASigner(new ECKeyGenerator(Curve.P_384).generate()))))
+		assertThat(accepts(trusted, sign(new JWSHeader.Builder(JWSAlgorithm.ES384).keyID("p384").build(),
+				new ECDSASigner(p384)), 0))
 			.isFalse();
 	}
 
