@@ -73,6 +73,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: ver y cerrar sesiones comprueba en la base que la sesión actual siga abierta |
 | 22 dic 2026 | Fase 2: con el login apagado tampoco se renueva; responde 401 sin consultar la base |
 | 22 dic 2026 | Fase 2: cada cierre de sesión deja un solo evento, según su causa |
+| 22 dic 2026 | Fase 2: las cifras de los límites de intentos, también las del demo y la reautenticación ([ADR 0007](adr/0007-limites-en-memoria.md)) |
+| 22 dic 2026 | Fase 2: medir el proxy de Render con un servicio temporal aparte, no con una ruta en producción |
+| 22 dic 2026 | Fase 2: documentar que los límites no evitan que se agoten las horas de Neon ([RA-03](threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) |
 
 ## Revisiones y hallazgos
 
