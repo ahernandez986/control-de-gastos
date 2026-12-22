@@ -20,13 +20,18 @@ La tarea 2.1 lo probó en un iPhone con Expo Go ([resultado](../ai-team.md#reaut
 
 **Opción A: sesión efímera y login completo con Google.**
 
-1. La app, con su sesión vigente, pide empezar la reautenticación.
-2. El backend crea una solicitud ligada al usuario y a la sesión, con su propio `nonce`.
+1. La app, con su sesión vigente, pide empezar la reautenticación y envía un reto PKCE nuevo.
+2. El backend guarda una solicitud ligada al usuario, a la sesión y a ese reto, con su propio `nonce`.
 3. La app abre el login con `openAuthSessionAsync` y `preferEphemeralSession`, que no comparte cookies con Safari.
 4. El backend acepta el ID token solo si el `nonce` es el de esa solicitud, el `sub` de Google es el del usuario de la sesión y el `iat` es de hace menos de 5 minutos.
-5. Entrega un permiso de **un solo uso**, vigente 5 minutos, que solo sirve para ese usuario y esa sesión.
+5. El backend regresa a la dirección exacta de la app con un código de un solo uso, de 60 segundos. Ese código **no es el permiso** y el login por sí solo no activa nada.
+6. La app canjea el código con el token de acceso de la misma sesión y el verificador PKCE de esa solicitud. Solo entonces existe el permiso: de **un solo uso**, vigente 5 minutos, y solo para ese usuario y esa sesión.
 
-Otro `sub`, un `nonce` distinto, un permiso vencido o un login cancelado no cambian nada. No se depende de `auth_time`. El `iat` por sí solo no prueba un login nuevo, porque Google lo pone al emitir el token; lo que obliga a entrar de nuevo es la sesión efímera.
+El paso 6 evita un ataque: quien robe un token de acceso podría empezar la solicitud y mandarle el enlace a la víctima. Si ella lo completa, el código llega a su teléfono, no al atacante. Y su app no puede canjearlo, porque no tiene el verificador.
+
+La solicitud y el permiso se guardan en la base, sin el correo ni el ID token. El `iat` y el permiso tienen cada uno su plazo, así que entre el login y la acción pueden pasar unos 10 minutos como máximo.
+
+Otro `sub`, un `nonce` distinto, un permiso vencido o un login cancelado no cambian nada. No se depende de `auth_time`. El `iat` por sí solo no prueba un login nuevo, porque Google lo pone al emitir el token; lo que obligó a entrar de nuevo en la prueba fue la sesión efímera.
 
 ## Alternativas
 
@@ -39,7 +44,7 @@ Otro `sub`, un `nonce` distinto, un permiso vencido o un login cancelado no camb
 ## Consecuencias
 
 - El usuario escribe sus credenciales de Google, o deja que el Llavero las llene, en acciones que casi nunca hace.
-- **El backend no puede probar que la contraseña se escribió de nuevo.** La sesión efímera la abre la app, y un cliente modificado podría omitirla. Se acepta como [RA-04](../threat-model.md#ra-04-el-backend-no-puede-probar-que-la-contraseña-se-escribió-de-nuevo). Aun así, quien solo robe un token no puede completar el login de Google con el mismo `sub`.
+- **El backend no puede probar que la contraseña se escribió de nuevo.** La sesión efímera la abre la app, y un cliente modificado podría omitirla. Se acepta como [RA-04](../threat-model.md#ra-04-el-backend-no-puede-probar-que-la-contraseña-se-escribió-de-nuevo). Aun así, quien solo robe un token no puede completar el login de Google con el mismo `sub`, ni aprovechar el que complete la víctima.
 - El demo no reautentica: no tiene cuenta de Google ni ofrece borrar la cuenta.
 - La reautenticación depende de un comportamiento de iOS que las pruebas automáticas no ven. Se repite a mano en la tarea 2.17 y al cambiar de versión de Expo SDK.
 
