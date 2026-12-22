@@ -6,6 +6,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doCallRealMethod;
 
 import java.net.http.HttpResponse;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -191,7 +196,7 @@ class SessionTests {
 		assertThat(refresh(other).statusCode()).isEqualTo(200);
 	}
 
-	@RepeatedTest(5)
+	@Test
 	void simultaneousRefreshesNeverBothSucceed() throws Exception {
 		Phone phone = signIn();
 
@@ -209,6 +214,7 @@ class SessionTests {
 		assertThat(eventTypes()).containsExactly("SIGNED_IN", "REFRESH_REUSE_DETECTED");
 	}
 
+	/** Repeated because either of the two can go first. */
 	@RepeatedTest(5)
 	void aRefreshDuringALogoutLeavesNothingThatWorks() throws Exception {
 		Phone phone = signIn();
@@ -302,21 +308,23 @@ class SessionTests {
 		clock.stopAt(NOW.minusSeconds(120));
 		Phone current = signIn("iPhone 15");
 		clock.stopAt(NOW.minusSeconds(60));
-		Phone last = signIn("iPad");
+		Phone newer = signIn("iPad");
 		call("POST", LOGOUT, signIn("Cerrado"));
 		signInOther("Ajeno");
 		clock.stopAt(NOW);
+		// The oldest session becomes the last used.
+		current = Phone.of(refresh(current));
 
 		HttpResponse<String> response = call("GET", SESSIONS, current);
 
 		assertThat(response.statusCode()).isEqualTo(200);
 		ContractTests.assertResponseMatches(SESSIONS, response);
 		assertThat(JSONObjectUtils.parse(response.body())).isEqualTo(Map.of("sessions", List.of(
-				Map.of("id", last.session().toString(), "deviceName", "iPad", "startedAt",
-						NOW.minusSeconds(60).toString(), "lastUsedAt", NOW.minusSeconds(60).toString(), "current", false),
 				Map.of("id", current.session().toString(), "deviceName", "iPhone 15", "startedAt",
-						NOW.minusSeconds(120).toString(), "lastUsedAt", NOW.minusSeconds(120).toString(), "current",
-						true))));
+						NOW.minusSeconds(120).toString(), "lastUsedAt", NOW.toString(), "current", true),
+				Map.of("id", newer.session().toString(), "deviceName", "iPad", "startedAt",
+						NOW.minusSeconds(60).toString(), "lastUsedAt", NOW.minusSeconds(60).toString(), "current",
+						false))));
 	}
 
 	@Test
@@ -345,6 +353,8 @@ class SessionTests {
 		assertThat(call("DELETE", SESSIONS + "/" + current.session(), current).statusCode()).isEqualTo(204);
 
 		assertThat(works(current)).isFalse();
+		assertThat(reason(current)).isEqualTo("CLOSED_BY_USER");
+		assertThat(eventTypes()).containsExactly("SIGNED_IN", "SESSION_REVOKED");
 	}
 
 	@Test
@@ -387,7 +397,7 @@ class SessionTests {
 		assertThat(call("DELETE", SESSIONS + "/not-a-uuid", mine).statusCode()).isEqualTo(400);
 	}
 
-	@RepeatedTest(3)
+	@Test
 	void twoSessionsCannotCloseEachOther() throws Exception {
 		Phone one = signIn();
 		Phone two = signIn();
@@ -438,6 +448,8 @@ class SessionTests {
 		Phone kept = signInOther("iPad");
 		// Issued just before the change, so it can still be exchanged.
 		LoginFlow late = app();
+		// Ahead of the real clock, so that a slow start of the other application does not expire it.
+		clock.stopAt(Instant.now().plusSeconds(300));
 		String code = late.code(PERSON);
 
 		try (Restarted restarted = restart(publishedKeysAnd("invented-next"), FakeGoogle.OTHER_EMAIL)) {
@@ -574,13 +586,36 @@ class SessionTests {
 		return metrics.get("hikaricp.connections.acquire").timer().count();
 	}
 
-	private static <T> List<T> together(List<Callable<T>> actions) throws Exception {
-		try (var threads = Executors.newFixedThreadPool(actions.size())) {
+	/** Holds the sessions until every action waits for them, so that they really coincide. */
+	private <T> List<T> together(List<Callable<T>> actions) throws Exception {
+		try (Connection holder = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(),
+				postgres.getPassword()); var threads = Executors.newFixedThreadPool(actions.size())) {
+			holder.setAutoCommit(false);
+			List<Future<T>> futures;
+			try (Statement statement = holder.createStatement()) {
+				statement.execute("SELECT id FROM sessions FOR UPDATE");
+				futures = actions.stream().map(threads::submit).toList();
+				Instant limit = Instant.now().plusSeconds(20);
+				while (waiting(statement) < actions.size()) {
+					assertThat(Instant.now()).as("every action waits").isBefore(limit);
+					Thread.sleep(10);
+				}
+			}
+			finally {
+				holder.rollback();
+			}
 			List<T> results = new ArrayList<>();
-			for (Future<T> future : threads.invokeAll(actions)) {
+			for (Future<T> future : futures) {
 				results.add(future.get());
 			}
 			return results;
+		}
+	}
+
+	private static int waiting(Statement statement) throws SQLException {
+		try (ResultSet row = statement.executeQuery("SELECT count(*) FROM pg_locks WHERE NOT granted")) {
+			row.next();
+			return row.getInt(1);
 		}
 	}
 
