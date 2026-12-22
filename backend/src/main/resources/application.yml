@@ -40,6 +40,11 @@ spring:
     # Publishes hourly and daily events that nothing uses.
     moments:
       enabled: false
+auth:
+  # JWK Set where only the active key has its private part. The application does not start without it.
+  signing-keys: ${AUTH_SIGNING_KEYS:}
+  # Never in production: signs with a key that is lost on every restart.
+  temporary-key-allowed: ${AUTH_TEMPORARY_KEY_ALLOWED:false}
 server:
   port: ${PORT:8080}
   shutdown: graceful

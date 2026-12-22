@@ -22,6 +22,17 @@ class DockerImagesTests {
 			.contains("FROM " + PostgresImage.REFERENCE + " AS train");
 	}
 
+	/** Render offers every variable as a build argument, so an ARG could leave the signing key in the image. */
+	@Test
+	void onlyTheTrainingUsesATemporarySigningKey() throws IOException {
+		String dockerfile = Files.readString(DOCKERFILE);
+
+		assertThat(dockerfile.lines().map(String::strip)).noneMatch(line -> line.matches("(?i)(ARG|ENV)\\s.*"));
+		assertThat(dockerfile).containsOnlyOnce("AUTH_");
+		assertThat(dockerfile.substring(0, dockerfile.indexOf("-XX:AOTCacheOutput")))
+			.contains("AUTH_TEMPORARY_KEY_ALLOWED=true");
+	}
+
 	/** The JVM refuses an AOT cache recorded with other heap or compiler options. */
 	@Test
 	void cacheIsRecordedWithTheOptionsTheImageRunsWith() throws IOException {

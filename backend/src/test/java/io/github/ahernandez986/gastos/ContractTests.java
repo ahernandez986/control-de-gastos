@@ -11,17 +11,26 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID;
 
 import com.atlassian.oai.validator.OpenApiInteractionValidator;
 import com.atlassian.oai.validator.model.Request;
 import com.atlassian.oai.validator.model.SimpleRequest;
 import com.atlassian.oai.validator.model.SimpleResponse;
 import com.atlassian.oai.validator.report.ValidationReport;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jose.jwk.JWK;
+import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.apiprobe.ApiProbe;
+import io.github.ahernandez986.gastos.auth.application.AccessTokenSigner;
+import io.github.ahernandez986.gastos.auth.domain.AccessTokenClaims;
 import io.swagger.v3.parser.OpenAPIV3Parser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -54,14 +63,14 @@ class ContractTests {
 	 * fails the tests until it has one.
 	 */
 	private static final Map<String, Example> EXAMPLES = Map.of("GET /actuator/health",
-			new Example("GET", "/actuator/health", ""));
+			new Example("GET", "/actuator/health", ""), "GET /.well-known/jwks.json",
+			new Example("GET", "/.well-known/jwks.json", ""));
 
 	/**
 	 * Operations of the contract that no task has built yet. Remove each one in the task that builds
 	 * it; the tests fail if it stays. Empty at the end of phase 2.
 	 */
-	private static final Set<String> NOT_BUILT = Set.of("GET /.well-known/jwks.json",
-			"GET /api/v1/auth/google/start", "GET /api/v1/auth/google/callback", "POST /api/v1/auth/exchange",
+	private static final Set<String> NOT_BUILT = Set.of("GET /api/v1/auth/google/start", "GET /api/v1/auth/google/callback", "POST /api/v1/auth/exchange",
 			"POST /api/v1/auth/refresh", "POST /api/v1/auth/demo", "POST /api/v1/auth/logout",
 			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
 			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance",
@@ -72,7 +81,12 @@ class ContractTests {
 	private static final Set<String> INTERNAL_ROUTES = Set.of("ANY /error", "GET /actuator",
 			"GET /actuator/health/**");
 
-	private static final Set<String> PROBE_ROUTES = Set.of("GET /probe/failure", "POST /probe/input");
+	private static final Set<String> PROBE_ROUTES = Set.of("GET /probe/failure", "GET /probe/denied",
+			"POST /probe/input");
+
+	/** The only routes that answer without an access token. */
+	private static final Set<String> PUBLIC_ROUTES = Set.of("GET /actuator/health", "GET /actuator/health/liveness",
+			"GET /.well-known/jwks.json");
 
 	private record Example(String method, String path, String body) {
 	}
@@ -87,6 +101,9 @@ class ContractTests {
 
 	@Autowired
 	ApiProbe probe;
+
+	@Autowired
+	AccessTokenSigner signer;
 
 	@Test
 	void routesAndContractDescribeTheSameOperations() {
@@ -104,16 +121,58 @@ class ContractTests {
 
 	/**
 	 * Filters, such as the Google callback, answer without a route that the previous test can list.
-	 * When every route needs a token, send a valid one here: accepting 401 would hide a built route.
+	 * The token is valid because accepting 401 would hide a built route.
 	 */
 	@Test
 	void operationsNotBuiltDoNotAnswer() throws Exception {
 		for (String operation : NOT_BUILT) {
 			String[] parts = operation.split(" ");
-			String path = parts[1].replace("{id}", "00000000-0000-0000-0000-000000000000");
 
-			assertThat(send(new Example(parts[0], path, ""), "*/*").statusCode()).as(operation).isIn(404, 405);
+			assertThat(send(new Example(parts[0], concrete(parts[1]), ""), "*/*", token()).statusCode()).as(operation).isIn(404, 405);
 		}
+	}
+
+	@Test
+	void everyRouteNeedsATokenExceptAClosedList() throws Exception {
+		Set<String> routes = routes();
+		routes.addAll(NOT_BUILT);
+		routes.addAll(List.of("GET /missing", "GET /actuator/env", "GET /actuator/health/readiness",
+				"POST /actuator/health", "POST /.well-known/jwks.json", "GET /.well-known/jwks.json/"));
+		routes.removeAll(PUBLIC_ROUTES);
+		assertThat(routes).contains("ANY /error", "GET /actuator", "GET /actuator/health/**", "GET /probe/failure");
+
+		for (String route : routes) {
+			String[] parts = route.split(" ");
+			Example example = new Example(parts[0].equals("ANY") ? "GET" : parts[0], concrete(parts[1]), "");
+
+			for (String token : Arrays.asList(null, "invented", token() + "x")) {
+				HttpResponse<String> response = send(example, "*/*", token);
+
+				assertThat(response.statusCode()).as(route).isEqualTo(401);
+				assertThat(response.headers().allValues("WWW-Authenticate")).containsExactly("Bearer");
+				assertThat(errors(validator.validateResponse("/api/v1/me", Request.Method.GET, simple(response))))
+					.isEmpty();
+			}
+		}
+		for (String route : PUBLIC_ROUTES) {
+			assertThat(send(new Example("GET", route.split(" ")[1], ""), "*/*").statusCode()).as(route).isEqualTo(200);
+		}
+	}
+
+	@Test
+	void aTokenInTheUrlOrACookieIsIgnored() throws Exception {
+		assertThat(send(new Example("GET", "/missing?access_token=" + token(), ""), "*/*").statusCode()).isEqualTo(401);
+		assertThat(send(new Example("GET", "/missing", ""), "*/*", token()).headers().map()).doesNotContainKey("set-cookie");
+	}
+
+	@Test
+	void thePublishedKeysArePublicAndVerifyTheTokens() throws Exception {
+		JWKSet published = JWKSet.parse(send(EXAMPLES.get("GET /.well-known/jwks.json"), "*/*").body());
+
+		assertThat(published.getKeys()).isNotEmpty().noneMatch(JWK::isPrivate);
+		SignedJWT token = SignedJWT.parse(token());
+		assertThat(token.verify(new ECDSAVerifier(published.getKeyByKeyId(token.getHeader().getKeyID()).toECKey())))
+			.isTrue();
 	}
 
 	@Test
@@ -154,7 +213,9 @@ class ContractTests {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "404, GET, /missing, ''", //
+	@CsvSource({ "403, GET, /probe/denied, ''", //
+			"404, GET, /missing, ''", //
+			"404, GET, /actuator/env, ''", //
 			"404, GET, /error, ''", //
 			"405, POST, /actuator/health, ''", //
 			"400, POST, /probe/input, '{\"number\": \"invented private text\"}'", //
@@ -163,7 +224,7 @@ class ContractTests {
 	void errorsAreProblemDetailsWithoutPrivateText(int status, String method, String path, String body)
 			throws Exception {
 		for (String accept : List.of("*/*", "application/json", "text/html")) {
-			HttpResponse<String> response = send(new Example(method, path, body), accept);
+			HttpResponse<String> response = send(new Example(method, path, body), accept, token());
 
 			assertThat(response.statusCode()).isEqualTo(status);
 			assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
@@ -176,7 +237,7 @@ class ContractTests {
 
 	@Test
 	void unexpectedErrorsAreLoggedWithoutTheirMessages(CapturedOutput output) throws Exception {
-		send(new Example("GET", "/probe/failure", ""), "*/*");
+		send(new Example("GET", "/probe/failure", ""), "*/*", token());
 
 		assertThat(output).contains("java.lang.IllegalStateException", "java.lang.IllegalArgumentException",
 				"ApiProbe.fail")
@@ -234,9 +295,25 @@ class ContractTests {
 		return routes;
 	}
 
+	private String token() {
+		return signer
+			.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), "invented-1", Instant.now()));
+	}
+
+	private static String concrete(String path) {
+		return path.replace("{id}", "00000000-0000-0000-0000-000000000000").replace("/**", "/other");
+	}
+
 	private HttpResponse<String> send(Example example, String accept) throws Exception {
+		return send(example, accept, null);
+	}
+
+	private HttpResponse<String> send(Example example, String accept, String token) throws Exception {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + example.path()))
 			.header("Accept", accept);
+		if (token != null) {
+			request.header("Authorization", "Bearer " + token);
+		}
 		if (example.body().isEmpty()) {
 			request.method(example.method(), BodyPublishers.noBody());
 		}
