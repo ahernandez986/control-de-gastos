@@ -35,6 +35,9 @@ class LoginFlow {
 
 	final String state = FakeGoogle.random();
 
+	/** Sent with every request. */
+	private final Map<String, String> headers = new LinkedHashMap<>();
+
 	private final int port;
 
 	private final FakeGoogle google;
@@ -48,6 +51,11 @@ class LoginFlow {
 	LoginFlow(int port, FakeGoogle google) {
 		this.port = port;
 		this.google = google;
+	}
+
+	LoginFlow with(String header, String value) {
+		headers.put(header, value);
+		return this;
 	}
 
 	static Consumer<JWTClaimsSet.Builder> person(String sub, String email) {
@@ -182,7 +190,8 @@ class LoginFlow {
 		return URI.create("http://localhost:" + port + path);
 	}
 
-	private static HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
+	private HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
+		headers.forEach(request::header);
 		try (HttpClient client = HttpClient.newHttpClient()) {
 			return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
 		}

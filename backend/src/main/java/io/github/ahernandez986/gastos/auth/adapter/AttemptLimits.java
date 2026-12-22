@@ -1,0 +1,127 @@
+package io.github.ahernandez986.gastos.auth.adapter;
+
+import java.nio.ByteBuffer;
+import java.time.Duration;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.UUID;
+
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Ticker;
+import io.github.ahernandez986.gastos.auth.application.RefreshLimit;
+import io.github.ahernandez986.gastos.auth.application.TooManyAttemptsException;
+import io.github.bucket4j.Bucket;
+import io.github.bucket4j.ConsumptionProbe;
+import io.github.bucket4j.TimeMeter;
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * Counts attempts in memory, so an attack does not reach the database
+ * (docs/adr/0007-limites-en-memoria.md). It is empty after a restart. Each limit allows its attempts
+ * at once and recovers them little by little during its period.
+ */
+class AttemptLimits implements RefreshLimit {
+
+	/** Counters of each kind. With more, an attack could use up the memory. */
+	static final int MAX_COUNTERS = 10_000;
+
+	private static final Duration PUBLIC_PERIOD = Duration.ofMinutes(10);
+
+	private final ClientAddress clientAddress;
+
+	private final TimeMeter time;
+
+	private final Map<PublicRoute, Counters<ByteBuffer>> byAddress = new EnumMap<>(PublicRoute.class);
+
+	private final Map<PublicRoute, Bucket> global = new EnumMap<>(PublicRoute.class);
+
+	private final Counters<UUID> refreshes;
+
+	private final Counters<UUID> requests;
+
+	/** The time only moves forward, unlike the clock of the system. */
+	AttemptLimits(ClientAddress clientAddress, Ticker ticker) {
+		this.clientAddress = clientAddress;
+		this.time = new TimeMeter() {
+
+			@Override
+			public long currentTimeNanos() {
+				return ticker.read();
+			}
+
+			@Override
+			public boolean isWallClockBased() {
+				return false;
+			}
+
+		};
+		for (PublicRoute route : PublicRoute.values()) {
+			byAddress.put(route, new Counters<>(route.perAddress, PUBLIC_PERIOD, ticker));
+			global.put(route, bucket(route.global, PUBLIC_PERIOD));
+		}
+		this.refreshes = new Counters<>(10, PUBLIC_PERIOD, ticker);
+		this.requests = new Counters<>(60, Duration.ofMinutes(1), ticker);
+	}
+
+	/** After checking the format and before using the database. */
+	void count(PublicRoute route, HttpServletRequest request) {
+		// First the address: if it spent the global limit too, a single one could leave everyone out.
+		byAddress.get(route).count(clientAddress.of(request));
+		consume(global.get(route));
+	}
+
+	@Override
+	public void count(UUID sessionId) {
+		refreshes.count(sessionId);
+	}
+
+	/**
+	 * Any request with an access token. By session and not by user: whoever steals a token could
+	 * otherwise spend the limit and keep the owner from closing that session.
+	 */
+	void countRequest(UUID sessionId) {
+		requests.count(sessionId);
+	}
+
+	private Bucket bucket(int attempts, Duration period) {
+		return Bucket.builder()
+			.addLimit(limit -> limit.capacity(attempts).refillGreedy(attempts, period))
+			.withCustomTimePrecision(time)
+			.build();
+	}
+
+	private static void consume(Bucket bucket) {
+		ConsumptionProbe attempt = bucket.tryConsumeAndReturnRemaining(1);
+		if (!attempt.isConsumed()) {
+			throw new TooManyAttemptsException(Duration.ofNanos(attempt.getNanosToWaitForRefill()));
+		}
+	}
+
+	private class Counters<K> {
+
+		private final Cache<K, Bucket> buckets;
+
+		private final int attempts;
+
+		private final Duration period;
+
+		Counters(int attempts, Duration period, Ticker ticker) {
+			this.attempts = attempts;
+			this.period = period;
+			// After a whole period without attempts, a counter is full again and can be forgotten.
+			this.buckets = Caffeine.newBuilder()
+				.maximumSize(MAX_COUNTERS)
+				.expireAfterAccess(period)
+				.ticker(ticker)
+				.executor(Runnable::run)
+				.build();
+		}
+
+		void count(K key) {
+			consume(buckets.get(key, absent -> bucket(attempts, period)));
+		}
+
+	}
+
+}

@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 import io.github.ahernandez986.gastos.auth.application.ExchangeLoginCode;
 import io.github.ahernandez986.gastos.auth.application.SessionTokens;
 import io.github.ahernandez986.gastos.auth.domain.DeviceName;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,9 +28,12 @@ class LoginExchangeController {
 
 	private final ExchangeLoginCode exchangeLoginCode;
 
-	LoginExchangeController(GoogleLogin google, ExchangeLoginCode exchangeLoginCode) {
+	private final AttemptLimits limits;
+
+	LoginExchangeController(GoogleLogin google, ExchangeLoginCode exchangeLoginCode, AttemptLimits limits) {
 		this.google = google;
 		this.exchangeLoginCode = exchangeLoginCode;
+		this.limits = limits;
 	}
 
 	record LoginExchange(String code, String codeVerifier, String deviceName) {
@@ -58,7 +62,7 @@ class LoginExchangeController {
 
 	/** Every failure gets the same answer, which does not say what was wrong. */
 	@PostMapping(PATH)
-	ResponseEntity<Tokens> exchange(@RequestBody LoginExchange body) {
+	ResponseEntity<Tokens> exchange(@RequestBody LoginExchange body, HttpServletRequest request) {
 		// With the login turned off no code can be valid, and asking would keep the database awake.
 		if (!google.enabled() || !matches(CODE, body.code()) || !matches(CODE_VERIFIER, body.codeVerifier())) {
 			throw invalid();
@@ -70,6 +74,7 @@ class LoginExchangeController {
 		catch (IllegalArgumentException ex) {
 			throw invalid();
 		}
+		limits.count(PublicRoute.LOGIN_EXCHANGE, request);
 		return exchangeLoginCode.exchange(body.code(), body.codeVerifier(), device)
 			.map(tokens -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Tokens.of(tokens)))
 			.orElseThrow(LoginExchangeController::invalid);

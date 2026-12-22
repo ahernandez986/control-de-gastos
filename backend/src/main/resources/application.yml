@@ -55,6 +55,9 @@ auth:
   allowed-emails: ${AUTH_ALLOWED_EMAILS:}
   # Addresses of the app that can receive a login code, separated by commas and compared exactly.
   app-redirect-uris: ${AUTH_APP_REDIRECT_URIS:}
+  # Render sets RENDER to true in every service. Only then can the address of the client be read from
+  # the header that its proxy writes; anywhere else a client could forge it.
+  behind-render: ${RENDER:false}
 server:
   port: ${PORT:8080}
   # Only the login with Google uses an HTTP session, until the browser returns.
