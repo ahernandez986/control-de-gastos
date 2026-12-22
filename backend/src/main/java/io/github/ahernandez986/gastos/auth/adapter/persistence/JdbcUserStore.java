@@ -1,6 +1,9 @@
 package io.github.ahernandez986.gastos.auth.adapter.persistence;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,6 +28,38 @@ class JdbcUserStore implements UserStore {
 	@Override
 	public UUID findOrCreate(GoogleAccount account, Instant now) {
 		return updateEmail(account).orElseGet(() -> create(account, now));
+	}
+
+	@Override
+	public Optional<UserProfile> findProfile(UUID userId) {
+		return jdbc.sql("""
+				SELECT u.name, i.email, u.is_demo, u.expires_at, u.privacy_notice_version, u.privacy_notice_accepted_at
+				FROM users u
+				LEFT JOIN user_identities i ON i.user_id = u.id AND i.provider = 'GOOGLE'
+				WHERE u.id = :id
+				""")
+			.param("id", userId)
+			.query((row, index) -> new UserProfile(row.getString("name"), row.getString("email"),
+					row.getBoolean("is_demo"), instant(row, "expires_at"), row.getString("privacy_notice_version"),
+					instant(row, "privacy_notice_accepted_at")))
+			.optional();
+	}
+
+	@Override
+	public void acceptPrivacyNotice(UUID userId, String version, Instant now) {
+		jdbc.sql("""
+				UPDATE users SET privacy_notice_version = :version, privacy_notice_accepted_at = :now
+				WHERE id = :id AND privacy_notice_version IS DISTINCT FROM :version
+				""")
+			.param("version", version)
+			.param("now", now.atOffset(ZoneOffset.UTC))
+			.param("id", userId)
+			.update();
+	}
+
+	private static Instant instant(ResultSet row, String column) throws SQLException {
+		OffsetDateTime date = row.getObject(column, OffsetDateTime.class);
+		return date == null ? null : date.toInstant();
 	}
 
 	private Optional<UUID> updateEmail(GoogleAccount account) {

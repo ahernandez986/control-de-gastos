@@ -31,6 +31,9 @@ class LoginFlow {
 
 	static final String REFRESH = "/api/v1/auth/refresh";
 
+	/** The current version of the privacy notice. */
+	static final String NOTICE = "1";
+
 	final String verifier = FakeGoogle.random();
 
 	final String state = FakeGoogle.random();
@@ -41,6 +44,8 @@ class LoginFlow {
 	private final int port;
 
 	private final FakeGoogle google;
+
+	private String notice = NOTICE;
 
 	/** The cookie of the browser, as name=value. */
 	String cookie = "";
@@ -58,6 +63,12 @@ class LoginFlow {
 		return this;
 	}
 
+	/** Starts the login after showing another version of the privacy notice. */
+	LoginFlow showing(String noticeVersion) {
+		notice = noticeVersion;
+		return this;
+	}
+
 	static Consumer<JWTClaimsSet.Builder> person(String sub, String email) {
 		return claims -> claims.subject(sub).claim("email", email).claim("name", "Persona Inventada");
 	}
@@ -68,7 +79,7 @@ class LoginFlow {
 		parameters.put("state", state);
 		parameters.put("code_challenge", FakeGoogle.challenge(verifier));
 		parameters.put("code_challenge_method", "S256");
-		parameters.put("privacy_notice_version", "invented-1");
+		parameters.put("privacy_notice_version", notice);
 		return parameters;
 	}
 

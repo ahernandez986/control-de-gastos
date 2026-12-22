@@ -145,8 +145,7 @@ class GoogleLoginTests {
 		Map<String, Object> user = jdbc.queryForMap("SELECT * FROM users");
 		assertThat(user).containsEntry("name", "Persona Inventada")
 			.containsEntry("is_demo", false)
-			// The exchange records the acceptance from task 2.12 on, and the callback never does.
-			.containsEntry("privacy_notice_version", null);
+			.containsEntry("privacy_notice_version", LoginFlow.NOTICE);
 		assertThat(jdbc.queryForMap("SELECT user_id, provider, sub, email FROM user_identities")).containsExactlyInAnyOrderEntriesOf(
 				Map.of("user_id", user.get("id"), "provider", "GOOGLE", "sub", SUB, "email", EMAIL));
 		Map<String, Object> session = jdbc.queryForMap("SELECT * FROM sessions");
@@ -156,7 +155,7 @@ class GoogleLoginTests {
 		JWTClaimsSet claims = SignedJWT.parse((String) tokens.get("accessToken")).getJWTClaimsSet();
 		assertThat(claims.getSubject()).isEqualTo(user.get("id").toString()).isNotEqualTo(SUB);
 		assertThat(claims.getStringClaim("sid")).isEqualTo(session.get("id").toString());
-		assertThat(claims.getClaims()).containsEntry("demo", false).doesNotContainKey("pv");
+		assertThat(claims.getClaims()).containsEntry("demo", false).containsEntry("pv", LoginFlow.NOTICE);
 
 		String refreshToken = (String) tokens.get("refreshToken");
 		assertThat(refreshToken).matches("cdg_rt_[A-Za-z0-9_-]{43}");
@@ -482,7 +481,7 @@ class GoogleLoginTests {
 
 	@Test
 	void nothingPrivateReachesTheLogsOrTheAddress(CapturedOutput output) throws Exception {
-		LoginFlow flow = new LoginFlow(port, google).start();
+		LoginFlow flow = new LoginFlow(port, google).showing("invented-1").start();
 		Map<String, String> approved = flow.approved(person(SUB, EMAIL));
 		HttpResponse<String> returned = flow.callback(approved);
 		String code = returned(returned).get("code");
@@ -498,7 +497,7 @@ class GoogleLoginTests {
 
 	@Test
 	void theDatabaseKeepsOnlyTheHashOfTheCode() throws Exception {
-		String code = new LoginFlow(port, google).code(person(SUB, EMAIL));
+		String code = new LoginFlow(port, google).showing("invented-1").code(person(SUB, EMAIL));
 
 		Map<String, Object> row = jdbc.queryForMap("SELECT * FROM login_codes");
 		assertThat(row).containsEntry("code_hash", FakeGoogle.sha256(code))

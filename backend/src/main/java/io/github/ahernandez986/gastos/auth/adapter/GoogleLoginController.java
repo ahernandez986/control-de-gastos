@@ -26,8 +26,6 @@ class GoogleLoginController {
 
 	private static final Pattern CODE_CHALLENGE = Pattern.compile("[A-Za-z0-9_-]{43}");
 
-	private static final Pattern PRIVACY_NOTICE_VERSION = Pattern.compile("[A-Za-z0-9._-]{1,20}");
-
 	/** Only a new deployment turns the login on. */
 	private static final Duration RETRY_AFTER = Duration.ofHours(1);
 
@@ -59,7 +57,7 @@ class GoogleLoginController {
 		}
 		if (!google.appRedirectUris().contains(redirectUri) || !STATE.matcher(state).matches()
 				|| !CODE_CHALLENGE.matcher(codeChallenge).matches() || !"S256".equals(codeChallengeMethod)
-				|| !PRIVACY_NOTICE_VERSION.matcher(privacyNoticeVersion).matches()) {
+				|| !UserAccountController.PRIVACY_NOTICE_VERSION.matcher(privacyNoticeVersion).matches()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		limits.count(PublicRoute.LOGIN_START, request);

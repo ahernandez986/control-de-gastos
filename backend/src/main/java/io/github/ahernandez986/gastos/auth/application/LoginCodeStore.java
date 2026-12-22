@@ -7,7 +7,8 @@ import java.util.UUID;
 /** One-time codes that the app trades for the tokens of a session. */
 public interface LoginCodeStore {
 
-	record UsedLoginCode(UUID userId, String codeChallenge) {
+	/** @param privacyNoticeVersion the version that the app showed when the login started */
+	record UsedLoginCode(UUID userId, String codeChallenge, String privacyNoticeVersion) {
 	}
 
 	void save(UUID userId, byte[] codeHash, String codeChallenge, String redirectUri, String privacyNoticeVersion,

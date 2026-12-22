@@ -1,0 +1,50 @@
+# Aviso de privacidad
+
+Versión 1 · Vigente desde el 23 de diciembre de 2026
+
+## Responsable y contacto
+
+La persona que administra Control de Gastos es responsable de tus datos. Puedes escribirle a {{correo_de_contacto}}.
+
+## Qué datos guardamos
+
+- **De tu cuenta de Google:** nombre, correo e identificador de la cuenta. Nunca vemos tu contraseña.
+- **De tus sesiones:** modelo del dispositivo, fechas de uso y actividad de seguridad, como inicios y cierres de sesión.
+- **Cuando uses esas funciones:** las notificaciones de tu banco que decidas enviar, tus compras y la terminación de tus tarjetas. Tus compras son datos financieros.
+
+Usamos tu dirección IP para limitar los intentos de acceso, pero no la guardamos en nuestra base de datos.
+
+## Qué no pedimos
+
+El número completo de tu tarjeta, el CVV ni las claves de tu banco.
+
+## Para qué los usamos
+
+Para darte acceso, calcular tus gastos y proteger tu cuenta. No vendemos tus datos ni los usamos para publicidad.
+
+## Quién los procesa
+
+- **Google**, para que entres con tu cuenta.
+- **Render y Neon**, para operar la app y guardar los datos. Sus servidores están en Estados Unidos.
+- **Gemini, de Google**, solo si activas la inteligencia artificial. Su versión gratuita puede usar lo que recibe para mejorar sus productos. Antes de enviarlo ocultamos nombres, números de tarjeta, referencias y saldos.
+
+## Cuánto tiempo los conservamos
+
+- El texto original de cada notificación deja de estar disponible a los 30 días.
+- La actividad de seguridad deja de estar disponible a los 90 días.
+- Una sesión vence después de 30 días sin uso.
+- Si nunca aceptaste una versión de este aviso y ya no tienes sesiones, tu registro se puede borrar a partir de las 24 horas de haberse creado.
+
+Lo que vence deja de usarse en ese momento y se borra después, en una limpieza que ocurre cuando la app está en uso. Por eso no podemos prometer la hora exacta.
+
+## Si borras tu cuenta
+
+Tu cuenta deja de funcionar de inmediato y tus datos se eliminan de la app. Los respaldos de nuestro proveedor pueden conservarlos hasta 30 días más. Durante 90 días guardamos que se borró una cuenta y cuándo, sin decir cuál.
+
+## Tus derechos
+
+Puedes consultar, corregir o borrar tus datos, oponerte a su uso, limitarlo o retirar tu consentimiento. Escribe al correo de contacto, o borra tu cuenta desde la pantalla Seguridad.
+
+## Cambios a este aviso
+
+Si cambiamos este aviso, la app te mostrará la nueva versión y te pedirá aceptarla antes de continuar. Si no la aceptas, cerraremos tu sesión. Tus datos no se borran, salvo que tú lo pidas.

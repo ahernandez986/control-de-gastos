@@ -53,6 +53,8 @@ auth:
     callback-uri: ${AUTH_GOOGLE_CALLBACK_URI:}
   # The only people who can sign in: @gmail.com addresses separated by commas. Empty, nobody can.
   allowed-emails: ${AUTH_ALLOWED_EMAILS:}
+  # Shown in the privacy notice, whose text in the repository does not have it. Needed with the login on.
+  privacy-contact-email: ${PRIVACY_CONTACT_EMAIL:}
   # Addresses of the app that can receive a login code, separated by commas and compared exactly.
   app-redirect-uris: ${AUTH_APP_REDIRECT_URIS:}
   # Render sets RENDER to true in every service. Only then can the address of the client be read from

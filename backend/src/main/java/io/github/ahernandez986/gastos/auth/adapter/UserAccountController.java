@@ -1,0 +1,80 @@
+package io.github.ahernandez986.gastos.auth.adapter;
+
+import java.time.Instant;
+import java.util.regex.Pattern;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.ahernandez986.gastos.auth.application.UserAccount;
+import io.github.ahernandez986.gastos.auth.application.UserStore.UserProfile;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+/** The user and the current session always come from the access token, never from the request. */
+@RestController
+class UserAccountController {
+
+	static final String PATH = "/api/v1/me";
+
+	static final String ACCEPTANCE_PATH = PATH + "/privacy-acceptance";
+
+	static final Pattern PRIVACY_NOTICE_VERSION = Pattern.compile("[A-Za-z0-9._-]{1,20}");
+
+	private final UserAccount account;
+
+	UserAccountController(UserAccount account) {
+		this.account = account;
+	}
+
+	/** The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record Me(String name, String email, boolean demo, Instant demoEndsAt, AcceptedNotice privacyNotice) {
+
+		static Me of(UserProfile user) {
+			return new Me(user.name(), user.email(), user.demo(), user.demoEndsAt(),
+					user.privacyNoticeVersion() == null ? null
+							: new AcceptedNotice(user.privacyNoticeVersion(), user.privacyNoticeAcceptedAt()));
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Me";
+		}
+
+	}
+
+	record AcceptedNotice(String version, Instant acceptedAt) {
+	}
+
+	record PrivacyAcceptance(String version) {
+	}
+
+	@GetMapping(PATH)
+	Me me(@AuthenticationPrincipal Jwt token) {
+		return Me.of(account.profile(SessionController.userId(token), SessionController.sessionId(token)));
+	}
+
+	/** The token keeps its old version, so the app refreshes the session afterwards. */
+	@PostMapping(ACCEPTANCE_PATH)
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void acceptPrivacyNotice(@AuthenticationPrincipal Jwt token, @RequestBody PrivacyAcceptance body) {
+		if (PrivacyNoticeAuthorization.isDemo(token)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
+		if (body.version() == null || !PRIVACY_NOTICE_VERSION.matcher(body.version()).matches()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		if (!account.acceptPrivacyNotice(SessionController.userId(token), SessionController.sessionId(token),
+				body.version())) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT);
+		}
+	}
+
+}

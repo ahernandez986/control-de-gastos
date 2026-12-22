@@ -53,6 +53,9 @@ public class FakeGoogle implements AutoCloseable {
 
 	public static final String OTHER_EMAIL = "otra_persona@gmail.com";
 
+	/** The contact that the privacy notice shows. */
+	public static final String CONTACT = "contacto_inventado@example.com";
+
 	private static final String CLIENT_ID = "invented-client";
 
 	private static final String CLIENT_SECRET = "invented-client-value";
@@ -78,6 +81,7 @@ public class FakeGoogle implements AutoCloseable {
 				variables.add("AUTH_GOOGLE_CALLBACK_URI", () -> CALLBACK);
 				variables.add("AUTH_APP_REDIRECT_URIS", () -> APP + ", " + OTHER_APP);
 				variables.add("AUTH_ALLOWED_EMAILS", () -> "Persona_Inventada@Gmail.com , " + OTHER_EMAIL);
+				variables.add("PRIVACY_CONTACT_EMAIL", () -> CONTACT);
 			};
 		}
 

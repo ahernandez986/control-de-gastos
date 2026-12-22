@@ -2,6 +2,7 @@ package io.github.ahernandez986.gastos.auth.adapter;
 
 import java.util.stream.Stream;
 
+import io.github.ahernandez986.gastos.auth.application.PrivacyNotice;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
@@ -10,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -35,18 +37,39 @@ class SecurityConfiguration {
 
 	/** Render checks the liveness route; if it asked for a token, no deployment would succeed. */
 	private static final String[] PUBLIC_GET_ROUTES = { "/actuator/health", "/actuator/health/liveness",
-			"/.well-known/jwks.json", GoogleLogin.START_PATH };
+			"/.well-known/jwks.json", PrivacyNoticeController.PATH, GoogleLogin.START_PATH };
 
 	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH };
 
+	/** Small bodies too, although it needs a token. */
+	private static final String[] LIMITED_BODY_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
+			UserAccountController.ACCEPTANCE_PATH };
+
+	/**
+	 * What a user can do without accepting the current privacy notice: read their profile, accept it,
+	 * or reject it by leaving or deleting the account. The contract lists the same operations.
+	 */
+	private static final RequestMatcher WITHOUT_CURRENT_NOTICE = new OrRequestMatcher(
+			matcher(HttpMethod.GET, UserAccountController.PATH),
+			matcher(HttpMethod.DELETE, UserAccountController.PATH),
+			matcher(HttpMethod.POST, UserAccountController.ACCEPTANCE_PATH, "/api/v1/auth/logout",
+					"/api/v1/auth/reauth", "/api/v1/auth/reauth/exchange"));
+
 	@Bean
-	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits, BackgroundPurge purge) throws Exception {
+	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits, BackgroundPurge purge,
+			PrivacyNotice notice) throws Exception {
 		// ProblemErrorController writes the body. The reason of the rejection is not explained.
 		AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
 			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER);
 			response.sendError(HttpStatus.UNAUTHORIZED.value());
 		};
-		AccessDeniedHandler forbidden = (request, response, ex) -> response.sendError(HttpStatus.FORBIDDEN.value());
+		AccessDeniedHandler forbidden = (request, response, ex) -> {
+			if (ex instanceof AuthorizationDeniedException denied
+					&& denied.getAuthorizationResult() == PrivacyNoticeAuthorization.OUTDATED) {
+				request.setAttribute(ProblemErrorController.TYPE, PrivacyNoticeAuthorization.PROBLEM_TYPE);
+			}
+			response.sendError(HttpStatus.FORBIDDEN.value());
+		};
 
 		return stateless(http)
 			.authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR)
@@ -55,17 +78,20 @@ class SecurityConfiguration {
 				.permitAll()
 				.requestMatchers(HttpMethod.POST, PUBLIC_POST_ROUTES)
 				.permitAll()
+				.requestMatchers(WITHOUT_CURRENT_NOTICE)
+				.authenticated()
 				.anyRequest()
-				.authenticated())
+				.access(new PrivacyNoticeAuthorization(notice)))
 			.oauth2ResourceServer(server -> server.jwt(Customizer.withDefaults())
 				.bearerTokenResolver(tokensOutsidePublicRoutes())
 				.authenticationEntryPoint(unauthorized)
 				.accessDeniedHandler(forbidden))
 			.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-			.addFilterBefore(new BodySizeFilter(matcher(HttpMethod.POST, PUBLIC_POST_ROUTES)),
+			.addFilterBefore(new BodySizeFilter(matcher(HttpMethod.POST, LIMITED_BODY_ROUTES)),
 					BearerTokenAuthenticationFilter.class)
-			.addFilterAfter(new SessionLimitFilter(limits), AuthorizationFilter.class)
-			.addFilterAfter(new PurgeFilter(purge), SessionLimitFilter.class)
+			// Before the authorization, so that rejected requests count too.
+			.addFilterBefore(new SessionLimitFilter(limits), AuthorizationFilter.class)
+			.addFilterAfter(new PurgeFilter(purge), AuthorizationFilter.class)
 			.build();
 	}
 

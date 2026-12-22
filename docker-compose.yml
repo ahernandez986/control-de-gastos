@@ -31,6 +31,8 @@ services:
       AUTH_GOOGLE_CALLBACK_URI: ${AUTH_GOOGLE_CLIENT_ID:+${AUTH_GOOGLE_CALLBACK_URI:-http://localhost:8080/api/v1/auth/google/callback}}
       AUTH_APP_REDIRECT_URIS: ${AUTH_GOOGLE_CLIENT_ID:+${AUTH_APP_REDIRECT_URIS:-}}
       AUTH_ALLOWED_EMAILS: ${AUTH_ALLOWED_EMAILS:-}
+      # Appears in the privacy notice. An invented address unless .env has another.
+      PRIVACY_CONTACT_EMAIL: ${PRIVACY_CONTACT_EMAIL:-contacto_inventado@example.com}
       # Extra JVM options; the smoke test uses it to require the AOT cache.
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:-}
     ports:
