@@ -131,6 +131,7 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 | `AUTH_GOOGLE_CALLBACK_URI` | HTTPS address of the service plus `/api/v1/auth/google/callback` |
 | `AUTH_APP_REDIRECT_URIS` | Addresses of the app that can receive a login code |
 | `AUTH_ALLOWED_EMAILS` | The only people who can sign in; see [Authorized emails](#authorized-emails) |
+| `PRIVACY_CONTACT_EMAIL` | The public contact of the [privacy notice](#privacy-notice) |
 
 Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history. The migration role must not belong to `neon_superuser` either.
 
@@ -172,6 +173,20 @@ The access does not end at once. The list is checked at each login and at each r
 Turning the login off, by removing the Google variables, also stops every refresh with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on.
 
 A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public.
+
+### Privacy notice
+
+`docs/aviso-de-privacidad.md` is the text that people accept, in Spanish. The backend serves an identical copy, `backend/src/main/resources/privacy-notice.md`, because the Docker build only sees `backend/`.
+
+**The contact.** Neither file has the address: it replaces a mark when the application starts. `PRIVACY_CONTACT_EMAIL` is a dedicated mailbox, never a personal one, because anyone can read the notice without signing in. With the login on, the application does not start without it, and then Render keeps the previous version running. Changing the address does not create a new version of the notice.
+
+**To change the text**, even a comma:
+
+1. Edit the document, with a new version and date in its third line, and copy it over the one in the backend.
+2. Add the version and its SHA-256 to `PrivacyNoticeTextTests`. Never change the hash of a version already published. Update the version in `LoginFlow` too.
+3. When it is deployed, everyone must accept the new version before using the app again. Without it, the API only allows reading the notice and the profile, accepting it, signing out, refreshing, and deleting the account.
+
+A new route needs the current notice by default. The exceptions are in `SecurityConfiguration`, and a test compares them with the 403 responses of the contract.
 
 ### Signing keys
 

@@ -80,6 +80,8 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: la purga corre en un solo hilo en segundo plano, y no dentro de la petición que la dispara |
 | 22 dic 2026 | Fase 2: la purga bloquea también la identidad del usuario, y solo borra a quien ya no tiene ningún código ni sesión ([ADR 0009](adr/0009-purga-sin-sondeo.md)) |
 | 22 dic 2026 | Fase 2: la especificación da por decidido que los eventos no llevan datos sensibles y se conservan 90 días |
+| 22 dic 2026 | Fase 2: el aviso de privacidad es general, sin nombre ni domicilio, y el correo de contacto sale de una variable de Render, porque el repositorio es público |
+| 22 dic 2026 | Fase 2: el aviso describe desde ahora las notificaciones, las compras y Gemini, para no pedir otra aceptación en cada fase |
 
 ## Revisiones y hallazgos
 
@@ -350,3 +352,15 @@ La API muestra al usuario sus eventos de los últimos 90 días, y una purga borr
 **Revisiones.** Ni `qa` ni `security` encontraron fallas altas. Ambos señalaron lo mismo como medio: hasta la 2.12 nadie puede aceptar el aviso, así que quien se quede sin sesiones pierde su usuario y sus eventos desde las 24 horas. El plan aprobado ya lo decía; faltaba en el modelo de amenazas y quedaba corto en el ADR 0009. `qa` pidió dos pruebas más, que se agregaron. También notó que una conexión cortada sin aviso podría detener la purga hasta el siguiente arranque; no se corrigió, porque un límite de espera afectaría a toda la aplicación.
 
 **Reglas rotas a propósito.** Diecinueve, en copias del código. Dos no hicieron fallar nada y se corrigieron sus pruebas. Otra sigue sin prueba: la segunda comprobación antes de borrar a un usuario, porque el instante que protege no se puede provocar de forma confiable.
+
+### Aviso de privacidad y su aceptación (tarea 2.12)
+
+El backend sirve el aviso, registra qué versión aceptó cada usuario y, sin la vigente, responde 403 a todo salvo una lista cerrada. No hubo migraciones ni dependencias nuevas. Las pantallas llegan en las tareas 2.15 y 2.16.
+
+**Datos del dueño.** El primer plan pedía su nombre, su ciudad y un correo dentro del texto. El dueño señaló que el repositorio es público, y se cambió: el texto es general y el correo entra al arrancar, desde una variable.
+
+**Plazos comprobados.** Neon, en el plan gratuito, permite restaurar 6 horas y conserva 30 días sus archivos internos, así que el plazo de 30 días de la especificación se sostiene.
+
+**Pendiente antes de invitar a otras personas:** revisar el aviso contra la [ley vigente](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf). Al menos faltan la identidad y el domicilio del responsable (artículo 15), y hay que confirmar que continuar con Google cuenta como consentimiento expreso para datos financieros (artículo 7).
+
+**Reglas rotas a propósito.** Diecisiete, en copias del código. Todas hicieron fallar alguna prueba.

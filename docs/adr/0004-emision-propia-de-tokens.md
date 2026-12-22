@@ -25,6 +25,8 @@ El backend completa el login con Google y después emite **sus propios tokens**,
 - El `sub` del token de acceso es el UUID interno del usuario, nunca el `sub` de Google. Lleva también `sid` (sesión), `pv` (versión del aviso) y `demo`.
 - La aceptación del aviso se registra en el canje del código, no en el regreso de Google: así, quien solo complete un login que otro inició no acepta nada.
 - `pv` es la versión aceptada al emitir el token. Se omite si el usuario no ha aceptado ninguna, y entonces la API responde 403 igual que con una versión anterior. Solo `demo` exime del aviso, nunca la falta de `pv`. Después de aceptar un aviso nuevo, la app renueva de inmediato para recibir un token con la versión actual.
+- La comprobación compara `pv` con la versión que sirve el backend, sin consultar la base, y se aplica a toda ruta con token salvo una lista cerrada: leer el perfil, aceptar el aviso, cerrar sesión, reautenticarse y borrar la cuenta. Una ruta nueva la exige mientras nadie decida lo contrario.
+- Si el login llega con una versión desactualizada, el token lleva la que el usuario ya hubiera aceptado, o ninguna.
 - El `exp` de un token demo nunca pasa del vencimiento del demo, y a esos tokens no se les aplica la tolerancia de reloj. Así el demo termina a las 24 horas exactas sin consultar la base.
 - El token de renovación no es un JWT: es `cdg_rt_` más 32 bytes aleatorios, y la base solo guarda su hash SHA-256. Un hash rápido basta porque el valor es aleatorio y no una contraseña.
 - Los tokens de Google no se guardan. El backend lee el ID token una vez y lo descarta.
