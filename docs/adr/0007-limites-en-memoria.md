@@ -67,10 +67,10 @@ Se eligió `CF-Connecting-IP` y no la tercera posición de `X-Forwarded-For` des
 
 ## Consecuencias
 
-- **No evitan que se agoten las horas de Neon.** La base se duerme tras [5 minutos sin consultas](https://neon.com/docs/introduction/scale-to-zero), y el plan gratuito alcanza para [unas 400 horas al mes](https://neon.com/docs/introduction/plans). Una petición cada pocos minutos, con un token inventado de formato válido, la mantiene despierta y agota el mes en unos 17 días ([RA-03](../threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)).
+- **No evitan que se agoten las horas de Neon.** La base se duerme tras [5 minutos sin consultas](https://neon.com/docs/introduction/scale-to-zero), y el plan gratuito alcanza para [unas 400 horas al mes](https://neon.com/docs/introduction/plans). Una petición cada pocos minutos, con un token inventado de formato válido o a `/actuator/health`, que consulta la base sin token, la mantiene despierta y agota el mes en unos 17 días ([RA-03](../threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)).
 - Los contadores se reinician con cada despliegue o cuando el servicio despierta ([RA-03](../threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)). El tope de demos activos no, porque cuenta filas en la base.
-- Un ataque puede agotar un límite global y dejar fuera a usuarios legítimos por un rato. Se prefiere eso a agotar la cuota del mes.
-- Con 3 altas por hora por IP, 17 IP pueden llenar los 50 lugares del demo y dejarlo sin servicio hasta 24 horas.
+- Un ataque puede agotar un límite global y dejar fuera a usuarios legítimos mientras dure. Bastan 6 IP para el inicio de login o el canje y 4 para la renovación. Se prefiere eso a agotar la cuota del mes.
+- Con 3 altas por hora por IP, y 20 en total, 7 IP pueden llenar en unas 2 horas los 50 lugares del demo y dejarlo sin servicio hasta 24 horas.
 - Personas detrás de una misma red comparten el límite por IP.
 - La caché tiene tamaño máximo, así que un ataque con muchas IP no agota la memoria. A cambio, puede expulsar contadores; el límite global sigue contando.
 

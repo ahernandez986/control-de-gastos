@@ -307,3 +307,17 @@ El backend renueva sesiones con tokens que rotan, detecta el reúso y permite ve
 **Reglas rotas a propósito.** Veintiuna, en copias del código; todas hacen fallar alguna prueba.
 
 **Una prueba intermitente frenó un despliegue.** `simultaneousFirstLoginsCreateOneUser`, de la 2.7, falló una vez en `main` y Render no desplegó la versión 0.9.0. Repetida en local, falló 13 de 500 veces. El error estaba en el Google inventado de las pruebas: con dos logins a la vez, podía entregar a uno el ID token del otro. El backend lo rechazaba por el `nonce`, como debe. Corregido, pasó 300 de 300.
+
+### Límites de intentos (tarea 2.10)
+
+El inicio de login, el canje, la renovación y las rutas con token de acceso limitan sus intentos en memoria, y las rutas públicas rechazan cuerpos de más de 4 KB. El demo y la reautenticación aplicarán sus cifras cuando existan. El dueño aprobó el enfoque y las decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Medir sin tocar producción.** El issue preveía una ruta temporal y un segundo PR para borrarla. En su lugar, la sesión principal creó en Render un servicio aparte que devolvía sus encabezados, lo midió y lo suspendió. El resultado está en el [ADR 0007](adr/0007-limites-en-memoria.md). El ejemplo de la documentación de Render usa el primer valor de `X-Forwarded-For`, justo el que el cliente puede falsificar.
+
+**Hallazgo al planear:** los límites no evitan que se agoten las horas gratuitas de Neon. El ADR 0007 daba a entender que sí.
+
+**Lo que hallaron las pruebas.** Con un cuerpo mal formado, Tomcat ya había respondido 400 y el filtro intentaba responder otra vez, lo que terminaba en un 500.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas altas. `qa` pidió probar el tope de los contadores y el orden en la renovación. `security` corrigió cifras de los documentos: bastan 6 IP para agotar un límite global, no "muchas". También señaló dos riesgos anteriores a esta tarea, confirmados con una prueba y documentados en el [modelo de amenazas](threat-model.md): `/actuator/health` consulta la base sin token, y un cuerpo enviado muy despacio ocupa un hilo.
+
+**Reglas rotas a propósito.** Quince, en copias del código; todas hacen fallar alguna prueba.
