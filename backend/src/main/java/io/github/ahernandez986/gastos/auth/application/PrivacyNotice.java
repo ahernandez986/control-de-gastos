@@ -9,11 +9,11 @@ public final class PrivacyNotice {
 	/** The repository is public, so the text holds this mark instead of the address. */
 	private static final String CONTACT_MARK = "{{correo_de_contacto}}";
 
-	private static final Pattern VERSION = Pattern.compile("^Versión ([A-Za-z0-9._-]{1,20}) · Vigente desde el .+$",
+	private static final Pattern VERSION_LINE = Pattern.compile("^Versión ([A-Za-z0-9._-]{1,20}) · Vigente desde el .+$",
 			Pattern.MULTILINE);
 
 	/** Without characters that Markdown could read as something else than an address. */
-	private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+");
+	private static final Pattern EMAIL = Pattern.compile("[A-Za-z0-9._+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
 
 	private final String version;
 
@@ -28,7 +28,7 @@ public final class PrivacyNotice {
 	 * @param contactRequired whether people can sign in, because they must know whom to write to
 	 */
 	public static PrivacyNotice parse(String text, String contactEmail, boolean contactRequired) {
-		Matcher version = VERSION.matcher(text);
+		Matcher version = VERSION_LINE.matcher(text);
 		if (!version.find() || !text.contains(CONTACT_MARK)) {
 			throw new IllegalStateException("The privacy notice needs its version and the mark of the contact email");
 		}
