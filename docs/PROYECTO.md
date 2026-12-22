@@ -501,8 +501,12 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 |---|---|
 | `users` | Perfil, versión y fecha de aceptación del aviso, preferencia de IA, si es demo y cuándo vence |
 | `user_identities` | Proveedor y `sub`; combinación única |
-| `refresh_tokens` | Hash, sesión, vencimiento y revocación |
-| `login_codes` | Hash, reto PKCE, vencimiento y uso |
+| `sessions` | Dispositivo, inicio, último uso, vencimiento, revocación y motivo |
+| `refresh_tokens` | Hash, sesión, estado y vencimiento |
+| `login_codes` | Hash, reto PKCE, propósito, versión del aviso mostrada, vencimiento y uso |
+| `reauthentication_requests` | Usuario, sesión, reto PKCE, nonce como hash, vencimiento y uso |
+| `reauthentication_permissions` | Hash, usuario, sesión, vencimiento y uso |
+| `security_events` | Usuario, sesión, tipo, dispositivo y fecha; sin IP, correo ni tokens |
 | `ingestion_tokens` | Hash, nombre, último uso y revocación |
 | `credit_accounts` | Banco, alias, terminación de notificación (Banorte), día de corte, tipo de corte, días para pagar y límite |
 | `statement_cutoffs` | Corte real confirmado por periodo |
@@ -517,7 +521,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `merchant_rules` | Categoría elegida por el usuario para cada comercio |
 | `ai_runs` | Métricas de ejecución, sin datos personales |
 
-**Faltantes por diseñar en su fase [Propuesto]:** eventos de seguridad, errores de proceso, registro de publicación de eventos y periodo asignado manualmente a una compra.
+**Faltantes por diseñar en su fase [Propuesto]:** errores de proceso, registro de publicación de eventos y periodo asignado manualmente a una compra.
 
 Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `POSIBLE_DUPLICADO`, `DESCARTADO`.
 
