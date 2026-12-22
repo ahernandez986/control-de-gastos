@@ -11,10 +11,13 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 
 /** One login, with the parts of the app and of the browser. */
@@ -25,6 +28,8 @@ class LoginFlow {
 	static final String CALLBACK = "/api/v1/auth/google/callback";
 
 	static final String EXCHANGE = "/api/v1/auth/exchange";
+
+	static final String REFRESH = "/api/v1/auth/refresh";
 
 	final String verifier = FakeGoogle.random();
 
@@ -105,6 +110,54 @@ class LoginFlow {
 		return send(HttpRequest.newBuilder(address(EXCHANGE))
 			.header("Content-Type", "application/json")
 			.POST(BodyPublishers.ofString(body)));
+	}
+
+	/** What the phone keeps after signing in. */
+	record Phone(String accessToken, String refreshToken) {
+
+		static Phone of(HttpResponse<String> response) throws Exception {
+			assertThat(response.statusCode()).isEqualTo(200);
+			Map<String, Object> tokens = JSONObjectUtils.parse(response.body());
+			return new Phone((String) tokens.get("accessToken"), (String) tokens.get("refreshToken"));
+		}
+
+		JWTClaimsSet claims() throws Exception {
+			return SignedJWT.parse(accessToken).getJWTClaimsSet();
+		}
+
+		UUID user() throws Exception {
+			return UUID.fromString(claims().getSubject());
+		}
+
+		UUID session() throws Exception {
+			return UUID.fromString(claims().getStringClaim("sid"));
+		}
+
+	}
+
+	Phone signIn(Consumer<JWTClaimsSet.Builder> person, String device) throws Exception {
+		return Phone.of(exchange(body(code(person), verifier, device)));
+	}
+
+	static String refreshBody(String refreshToken) {
+		return "{\"refreshToken\":\"%s\"}".formatted(refreshToken);
+	}
+
+	/** Without a token if it is null. */
+	HttpResponse<String> post(String path, String body, String token) throws Exception {
+		return call("POST", path, body, token);
+	}
+
+	HttpResponse<String> call(String method, String path, String body, String token) throws Exception {
+		HttpRequest.Builder builder = HttpRequest.newBuilder(address(path))
+			.method(method, body.isEmpty() ? BodyPublishers.noBody() : BodyPublishers.ofString(body));
+		if (!body.isEmpty()) {
+			builder.header("Content-Type", "application/json");
+		}
+		if (token != null) {
+			builder.header("Authorization", "Bearer " + token);
+		}
+		return send(builder);
 	}
 
 	HttpResponse<String> get(String path, Map<String, String> parameters, String... headers) throws Exception {
