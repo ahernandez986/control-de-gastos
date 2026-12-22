@@ -102,7 +102,10 @@ class ContractTests {
 		assertThat(context.getBeansOfType(RouterFunction.class)).as("routes this test cannot list").isEmpty();
 	}
 
-	/** Filters, such as the Google callback, answer without a route that the previous test can list. */
+	/**
+	 * Filters, such as the Google callback, answer without a route that the previous test can list.
+	 * When every route needs a token, send a valid one here: accepting 401 would hide a built route.
+	 */
 	@Test
 	void operationsNotBuiltDoNotAnswer() throws Exception {
 		for (String operation : NOT_BUILT) {
