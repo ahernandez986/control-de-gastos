@@ -6,7 +6,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.UUID;
 
+import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -58,9 +60,22 @@ class BackendIntegrationTests {
 
 		assertThat(response.statusCode()).isEqualTo(503);
 		assertThat(response.headers().firstValue("Retry-After")).hasValue("3600");
-		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+		ContractTests.assertResponseMatches(LoginFlow.START, response);
 		assertThat(response.headers().map()).doesNotContainKey("set-cookie");
 		assertThat(get(LoginFlow.CALLBACK + "?state=x&code=x").statusCode()).isEqualTo(400);
+
+		UUID user = UUID.randomUUID();
+		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, now())", user);
+		String code = FakeGoogle.random();
+		jdbc.update("""
+				INSERT INTO login_codes (id, user_id, purpose, code_hash, code_challenge, redirect_uri,
+				privacy_notice_version, expires_at)
+				VALUES (?, ?, 'LOGIN', ?, ?, ?, 'invented-1', now() + interval '1 minute')
+				""", UUID.randomUUID(), user, FakeGoogle.sha256(code), FakeGoogle.challenge(flow.verifier),
+				FakeGoogle.APP);
+		assertThat(flow.exchange(code, flow.verifier).statusCode()).isEqualTo(400);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM login_codes WHERE used_at IS NULL", Integer.class))
+			.isEqualTo(1);
 	}
 
 	@Test

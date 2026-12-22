@@ -2,7 +2,6 @@ package io.github.ahernandez986.gastos.auth.adapter;
 
 import java.io.IOException;
 import java.time.Duration;
-import java.util.List;
 
 import io.github.ahernandez986.gastos.auth.adapter.PendingLogin.LoginError;
 import io.github.ahernandez986.gastos.auth.application.FinishLogin;
@@ -29,9 +28,6 @@ import org.springframework.security.oauth2.client.endpoint.OAuth2AccessTokenResp
 import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCodeGrantRequest;
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.http.OAuth2ErrorResponseErrorHandler;
-import org.springframework.security.oauth2.client.oidc.authentication.logout.OidcLogoutToken;
-import org.springframework.security.oauth2.client.oidc.session.OidcSessionInformation;
-import org.springframework.security.oauth2.client.oidc.session.OidcSessionRegistry;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -43,7 +39,6 @@ import org.springframework.web.client.RestClient;
 
 /** Completes the login with Google and returns to the app with a one-time code (docs/adr/0004). */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnWebApplication(type = Type.SERVLET)
 class GoogleLoginConfiguration {
 
 	private static final Logger LOG = LoggerFactory.getLogger(GoogleLoginConfiguration.class);
@@ -64,6 +59,7 @@ class GoogleLoginConfiguration {
 	/** Only the callback. Every other route belongs to SecurityConfiguration. */
 	@Bean
 	@Order(1)
+	@ConditionalOnWebApplication(type = Type.SERVLET)
 	SecurityFilterChain googleCallback(HttpSecurity http, GoogleLogin google, PendingLoginRepository pendingLogins,
 			FinishLogin finishLogin) throws Exception {
 		SecurityConfiguration.stateless(http)
@@ -76,7 +72,6 @@ class GoogleLoginConfiguration {
 			http.oauth2Login(login -> login.loginProcessingUrl(GoogleLogin.CALLBACK_PATH)
 				.clientRegistrationRepository(new InMemoryClientRegistrationRepository(google.client()))
 				.authorizedClientRepository(new NoAuthorizedClients())
-				.oidcSessionRegistry(new NoOidcSessions())
 				.authorizationEndpoint(endpoint -> endpoint.authorizationRequestRepository(pendingLogins))
 				.tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(tokenClient()))
 				.successHandler((request, response, authentication) -> returnToApp(finishLogin, request, response,
@@ -152,26 +147,6 @@ class GoogleLoginConfiguration {
 		public void removeAuthorizedClient(String registrationId, Authentication principal,
 				HttpServletRequest request, HttpServletResponse response) {
 			// Nothing is stored.
-		}
-
-	}
-
-	/** By default Spring Security can keep the ID token, with the email, to close sessions from Google. */
-	private static class NoOidcSessions implements OidcSessionRegistry {
-
-		@Override
-		public void saveSessionInformation(OidcSessionInformation info) {
-			// The HTTP session already ended, and there is nothing to close later.
-		}
-
-		@Override
-		public OidcSessionInformation removeSessionInformation(String clientSessionId) {
-			return null;
-		}
-
-		@Override
-		public Iterable<OidcSessionInformation> removeSessionInformation(OidcLogoutToken logoutToken) {
-			return List.of();
 		}
 
 	}

@@ -3,9 +3,10 @@ package io.github.ahernandez986.gastos;
 import static io.github.ahernandez986.gastos.LoginFlow.person;
 import static io.github.ahernandez986.gastos.LoginFlow.returned;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
 import java.net.http.HttpResponse;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,7 +14,9 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.function.Consumer;
@@ -22,6 +25,9 @@ import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.github.ahernandez986.gastos.auth.application.UserStore;
+import jakarta.servlet.http.HttpSessionEvent;
+import jakarta.servlet.http.HttpSessionListener;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,15 +37,19 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /** The whole login over HTTP, with a real database and an invented Google. */
@@ -51,6 +61,33 @@ class GoogleLoginTests {
 	private static final String SUB = "100000000000000000001";
 
 	private static final String EMAIL = "persona.inventada@example.com";
+
+	private static final Set<String> OPEN_HTTP_SESSIONS = ConcurrentHashMap.newKeySet();
+
+	@TestConfiguration(proxyBeanMethods = false)
+	static class HttpSessions {
+
+		@Bean
+		ServletListenerRegistrationBean<HttpSessionListener> httpSessions() {
+			return new ServletListenerRegistrationBean<>(new HttpSessionListener() {
+
+				@Override
+				public void sessionCreated(HttpSessionEvent event) {
+					OPEN_HTTP_SESSIONS.add(event.getSession().getId());
+				}
+
+				@Override
+				public void sessionDestroyed(HttpSessionEvent event) {
+					OPEN_HTTP_SESSIONS.remove(event.getSession().getId());
+				}
+
+			});
+		}
+
+	}
+
+	@MockitoSpyBean
+	UserStore users;
 
 	@LocalServerPort
 	int port;
@@ -74,7 +111,7 @@ class GoogleLoginTests {
 
 	@AfterEach
 	void resetClock() {
-		clock.moveTo(Duration.ZERO);
+		clock.resume();
 	}
 
 	@Test
@@ -171,6 +208,7 @@ class GoogleLoginTests {
 
 		assertThat(response.statusCode()).isEqualTo(400);
 		assertThat(response.headers().map()).doesNotContainKeys("location", "set-cookie");
+		ContractTests.assertResponseMatches(LoginFlow.START, response);
 	}
 
 	@Test
@@ -226,14 +264,16 @@ class GoogleLoginTests {
 
 	@Test
 	void aCodeLastsSixtySeconds() throws Exception {
+		Instant now = Instant.parse("2030-01-15T12:00:00Z");
+		clock.stopAt(now);
 		LoginFlow early = new LoginFlow(port, google);
 		String inTime = early.code(person(SUB, EMAIL));
 		LoginFlow late = new LoginFlow(port, google);
 		String expired = late.code(person(SUB, EMAIL));
 
-		clock.moveTo(Duration.ofSeconds(50));
+		clock.stopAt(now.plusSeconds(60).minusMillis(1));
 		assertThat(early.exchange(inTime, early.verifier).statusCode()).isEqualTo(200);
-		clock.moveTo(Duration.ofSeconds(60));
+		clock.stopAt(now.plusSeconds(60));
 		assertThat(late.exchange(expired, late.verifier).statusCode()).isEqualTo(400);
 	}
 
@@ -331,11 +371,31 @@ class GoogleLoginTests {
 	}
 
 	@Test
-	void eachStartUsesANewSession() throws Exception {
+	void theHttpSessionEndsWithTheLoginWhateverItsResult() throws Exception {
+		OPEN_HTTP_SESSIONS.clear();
 		LoginFlow flow = new LoginFlow(port, google).start();
 		String first = flow.cookie;
-
+		// A new start ends the previous session.
 		assertThat(flow.start().cookie).isNotEqualTo(first);
+		assertThat(OPEN_HTTP_SESSIONS).hasSize(1);
+
+		flow.callback(flow.approved(person(SUB, EMAIL)));
+		assertThat(OPEN_HTTP_SESSIONS).isEmpty();
+		for (String error : List.of("access_denied", "invented_error")) {
+			flow.start().callback(Map.of("state", flow.request.get("state"), "error", error));
+			assertThat(OPEN_HTTP_SESSIONS).as(error).isEmpty();
+		}
+	}
+
+	@Test
+	void aFailureWhenSavingIsLoggedWithoutItsMessage(CapturedOutput output) throws Exception {
+		doThrow(new IllegalStateException("invented private text")).when(users).findOrCreate(any(), any());
+		LoginFlow flow = new LoginFlow(port, google).start();
+
+		assertFailed(flow, flow.callback(flow.approved(person(SUB, EMAIL))));
+
+		assertThat(output).contains("could not be saved")
+			.doesNotContain("invented private text", EMAIL);
 	}
 
 	@Test
@@ -367,7 +427,7 @@ class GoogleLoginTests {
 		assertThat(row.values()).doesNotContain(code);
 	}
 
-	/** The defaults of Spring keep the access token and the ID token of Google in memory. */
+	/** By default Spring keeps the access token of Google in memory. */
 	@Test
 	void theTokensOfGoogleAreNotKeptInMemory() {
 		assertThat(context.getBeansOfType(OAuth2AuthorizedClientService.class)).isEmpty();
@@ -385,14 +445,14 @@ class GoogleLoginTests {
 
 	private void assertRejected(HttpResponse<String> response) {
 		assertThat(response.statusCode()).isEqualTo(400);
-		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+		ContractTests.assertResponseMatches(LoginFlow.EXCHANGE, response);
 		assertThat(count("sessions")).isZero();
 		assertThat(count("security_events")).isZero();
 	}
 
 	private static void assertUnknown(HttpResponse<String> response) {
 		assertThat(response.statusCode()).isEqualTo(400);
-		assertThat(response.headers().firstValue("Content-Type")).hasValue("application/problem+json");
+		ContractTests.assertResponseMatches(LoginFlow.CALLBACK, response);
 		assertThat(response.headers().map()).doesNotContainKey("location");
 	}
 
