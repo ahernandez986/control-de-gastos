@@ -60,6 +60,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 21 dic 2026 | Fase 2: los mockups que faltaban se proponen en Claude Code y no fuera de él, como dice la sección 12 de la especificación. Es una excepción para la tarea 2.2 |
 | 21 dic 2026 | Fase 2: el rojo se permite en alertas y en acciones destructivas; "Registrar devolución" pasa al color principal |
 | 21 dic 2026 | Fase 2: el botón de Google usa su logo oficial a color, y los campos llevan un borde más oscuro que en los mockups |
+| 21 dic 2026 | Fase 2: los ADR 0004 a 0011 se fusionan como Propuesto y se aceptan o reemplazan al cerrar la fase, porque se escriben antes que su código |
+| 21 dic 2026 | Fase 2: la lista de revocación dura 16 minutos y no 15, para cubrir los 30 segundos de tolerancia de reloj |
+| 21 dic 2026 | Fase 2: la especificación da por decidida la reautenticación con sesión efímera, sin depender de `auth_time` |
 
 ## Revisiones y hallazgos
 
