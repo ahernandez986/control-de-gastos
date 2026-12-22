@@ -36,6 +36,17 @@ test('rotates and finishes without keeping the previous private part', () => {
   assert.deepEqual(keys(run(['--finish'], rotated.stdout)), [active]);
 });
 
+test('refuses to show a private key on a terminal', { skip: process.platform !== 'linux' }, () => {
+  // script(1) runs the command in a pseudo-terminal.
+  const { error, status, stdout } = spawnSync('script', ['-qec', `"${process.execPath}" "${script}"`, '/dev/null'], {
+    encoding: 'utf8',
+  });
+  assert.equal(error, undefined);
+  assert.equal(status, 1);
+  assert.match(stdout, /contains a private key/);
+  assert.ok(!stdout.includes('"d"'));
+});
+
 test('rejects bad input without repeating it or writing a key', () => {
   for (const input of ['', 'invented text', '{}', '{"keys":[]}', '{"keys":[{"kid":"one"}]}']) {
     for (const mode of ['--rotate', '--finish']) {
