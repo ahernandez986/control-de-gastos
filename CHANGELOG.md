@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.3.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.2.2...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* **mobile:** take the theme from the mockups ([3d4ef5d](https://github.com/ahernandez986/control-de-gastos/commit/3d4ef5d9bcc04aff80840f06f12f39a0cd95c2b1))
+
+
+### Bug fixes
+
+* **mobile:** add the text sizes and spacing missing from the theme ([4797f31](https://github.com/ahernandez986/control-de-gastos/commit/4797f3192f7fd368e24cbf0511894b48bcc276de))
+
+
+### Documentation
+
+* add the visual guide ([b1d8aa9](https://github.com/ahernandez986/control-de-gastos/commit/b1d8aa998c5e96245ea235915b2352627db8b544))
+* correct the proposed mockups and the guide after review ([b53c1d3](https://github.com/ahernandez986/control-de-gastos/commit/b53c1d362149caad0f2689190b379c6a433d4dcd))
+* propose the missing mockups and use an invented name ([cbef6e1](https://github.com/ahernandez986/control-de-gastos/commit/cbef6e1f9eb068ecb3ef47daa04d8b488e360a45))
+* record the reviews of the theme ([e383ddc](https://github.com/ahernandez986/control-de-gastos/commit/e383ddc6da37bb8ae281104dfe17f3ee62f121cd))
+
 ## [0.2.2](https://github.com/ahernandez986/control-de-gastos/compare/v0.2.1...v0.2.2) (2026-12-22)
 
 
