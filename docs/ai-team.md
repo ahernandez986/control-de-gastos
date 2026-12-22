@@ -72,9 +72,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 1.10 Dependencias | #24 | `security`: faltaba documentar la cadena de suministro. `qa`: una ruta que dependía de la carpeta de ejecución | RP-04 agregado; ruta corregida |
 | 1.11 Documentos | #28 | `security`: una línea revelaba que hubo datos reales y faltaban amenazas (alta de demo, `email_verified`, red local). `qa`: afirmaciones de los ADR que no coincidían con el código | Corregido; segunda revisión de `security` sin hallazgos |
 | Mantenimiento | #29 | `qa`: reintentos de Maven y reglas de Dependabot correctos; reintenta cualquier fallo | Aceptado |
-| 2.1 Reautenticación | #57 | `qa` y `security`: la página aceptaba cualquier dirección `exp://`. `security`: el experimento se apartaba de PKCE y de la lista exacta de RA-01. CodeQL: el texto de `state` llegaba a la redirección | Solo IP privadas con puerto y dirección reconstruida desde números; excepción temporal aprobada por el dueño y retirada en el segundo PR |
 | 1.12 Versiones | #30 | `security`: con la llave de la App se podía fusionar en `main` sin el dueño, y el secreto era legible desde los PR. `qa`: la tabla de versiones no coincidía con la configuración | Ruleset, environment y etiquetas protegidas; tabla corregida |
 | 1.13 Despliegue | #32, #34, #35 | `qa`: una prueba de privilegios que pasaba con un solo permiso y otra que no reproducía Neon. `security`: la contraseña de migraciones vive en el proceso de la app | Pruebas corregidas; riesgo restante registrado en STRIDE |
+| 2.1 Reautenticación | #57 | `qa` y `security`: la página aceptaba cualquier dirección `exp://`. `security`: el experimento se apartaba de PKCE y de la lista exacta de RA-01. CodeQL: el texto de `state` llegaba a la redirección | Solo IP privadas con puerto y dirección reconstruida desde números; excepción temporal aprobada por el dueño y retirada en el segundo PR |
 
 **Hallazgos descartados, con su razón:**
 
@@ -173,17 +173,17 @@ Despierto responde en 0.12 a 0.20 s. Los logs ya no muestran errores de la cach�
 
 ### Reautenticación con sesión efímera (tarea 2.1)
 
-El 21 de diciembre de 2026, el dueño probó en su iPhone, con Expo Go, si `openAuthSessionAsync` con `preferEphemeralSession` obliga a Google a pedir credenciales aunque Safari ya tenga una sesión abierta (H9). Se usó una página temporal del backend que recibía el ID token del flujo implícito y regresaba a la app solo `iat`, `auth_time`, el `nonce` y un hash corto del `sub`. La página, su prueba y la excepción a RA-01 se borraron en el segundo PR de la tarea, y no se registraron valores reales.
+El 21 de diciembre de 2026, el dueño probó en su iPhone, con Expo Go, si `openAuthSessionAsync` con `preferEphemeralSession` obliga a Google a pedir credenciales aunque Safari ya tenga una sesión abierta. Se usó una página temporal del backend que recibía el ID token del flujo implícito y regresaba a la app solo `iat`, `auth_time`, el `nonce` y un hash corto del `sub`. La página, su prueba y la excepción a RA-01 se borraron en el segundo PR de la tarea, y no se registraron valores reales.
 
 | Intento | ngrok (ensayo antes de fusionar) | Render |
 |---|---|---|
-| Sin sesión efímera (control) | Entró sin pedir contraseña | Entró sin pedir contraseña; `iat` a los 7 s |
+| Sin sesión efímera (control) | Entró sin pedir contraseña; no regresó a la app porque se quedó en el aviso de ngrok | Entró sin pedir contraseña; `iat` a los 7 s |
 | Sesión efímera | Pidió correo y contraseña; `iat` a los 8 s | Pidió correo y contraseña; `iat` a los 39 s |
 | Sesión efímera, otra vez | Pidió correo y contraseña; `iat` a los 11 s; mismo `sub` | Pidió correo y contraseña; `iat` a los 8 s; mismo `sub` |
 
-Los segundos se cuentan desde que se abrió el navegador. En todos los intentos el regreso a Expo Go por `exp://` funcionó y el `nonce` coincidió.
+Los segundos se cuentan desde que se abrió el navegador. En los cinco intentos que regresaron a la app, el regreso a Expo Go por `exp://` funcionó y el `nonce` coincidió.
 
-**Resultado: la opción A funciona.** La sesión efímera no comparte cookies con Safari, así que Google siempre pide las credenciales, y el `iat` queda muy por debajo de los 5 minutos. El regreso a `exp://` desde una sesión de autenticación funciona en Expo Go, aunque Expo recomienda una compilación nativa.
+**Resultado: la opción A funciona.** La sesión efímera no comparte cookies con Safari: en los cuatro intentos con sesión efímera, en un iPhone, Google pidió las credenciales, y el `iat` queda muy por debajo de los 5 minutos. El regreso a `exp://` desde una sesión de autenticación funciona en Expo Go, aunque Expo recomienda una compilación nativa.
 
 **Hallazgos:**
 
@@ -191,6 +191,6 @@ Los segundos se cuentan desde que se abrió el navegador. En todos los intentos 
 - **El backend no puede saber si la contraseña se escribió o la llenó el Llavero de iCloud.** Es el riesgo RA-04, que se agrega en la tarea 2.3.
 - **Una cuenta que no es usuario de prueba recibe `access_denied`**, y la app no cambia nada. En un intento el dueño entró con otra cuenta por error.
 - **ngrok gratuito muestra su página de aviso en cada sesión efímera**, porque la cookie que la quita no se conserva. Después de tocar "Visit Site", el token sí llega. Sirve para ensayar, no para el uso diario.
+- **Limpieza en Google:** el cliente OAuth exclusivo de la prueba se borra al cerrar la tarea, con sus direcciones de regreso.
 
 **Incidente: Render dejó de desplegar `main`.** El último despliegue automático fue a las 14:10 del 21 de diciembre. Las versiones 0.2.0 y 0.2.1 y el PR #57 no se desplegaron, y Render no registró ningún evento: ni un build ni un commit ignorado. Los checks de esos commits pasaron. Con el MCP de Render, autorizado por el dueño, se lanzó un despliegue manual del último commit de `main`, que terminó en menos de 2 minutos. La causa sigue abierta; lo más probable es la conexión de Render con GitHub.
-
