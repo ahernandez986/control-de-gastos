@@ -16,6 +16,12 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 @Configuration(proxyBeanMethods = false)
 class AccessTokenConfiguration {
 
+	/** The only clock of the module, so that tests can move it. */
+	@Bean
+	Clock clock() {
+		return Clock.systemUTC();
+	}
+
 	@Bean
 	SigningKeys signingKeys(@Value("${auth.signing-keys}") String configured,
 			@Value("${auth.temporary-key-allowed}") boolean temporaryAllowed) {
@@ -36,8 +42,8 @@ class AccessTokenConfiguration {
 	}
 
 	@Bean
-	JwtDecoder accessTokenDecoder(SigningKeys keys) {
-		return decoder(keys, Clock.systemUTC());
+	JwtDecoder accessTokenDecoder(SigningKeys keys, Clock clock) {
+		return decoder(keys, clock);
 	}
 
 	/** The kid only chooses between the configured keys; a key inside the token is ignored. */
