@@ -17,13 +17,14 @@ El backend completa el login con Google y después emite **sus propios tokens**,
 | Paso | Pieza | Detalle |
 |---|---|---|
 | Login con Google | `oauth2Login` (OIDC) | Cliente web con secreto. El backend también usa PKCE S256 ante Google y comprueba el `nonce` del ID token |
-| Estado del login | Sesión HTTP | Guarda el `state`, el reto PKCE y la dirección de regreso de la app. Solo vive durante el login, con cookie `Secure`, `HttpOnly` y `SameSite=Lax` |
+| Estado del login | Sesión HTTP | Guarda el `state`, el reto PKCE, la dirección de regreso de la app y la versión del aviso que mostró. Solo vive durante el login, con cookie `Secure`, `HttpOnly` y `SameSite=Lax` |
 | Regreso a la app | Código propio | Aleatorio, de un solo uso, vigente 60 segundos, guardado como hash y ligado al reto PKCE de la app |
 | Canje, renovación y demo | Casos de uso de `auth` | Únicos lugares que entregan tokens, siempre en el cuerpo de la respuesta y nunca en una URL |
 | Validación de cada petición | Resource Server con JWT | Sin estado: no usa la sesión HTTP ni consulta la base |
 
 - El `sub` del token de acceso es el UUID interno del usuario, nunca el `sub` de Google. Lleva también `sid` (sesión), `pv` (versión del aviso) y `demo`.
-- `pv` es la versión aceptada al emitir el token. Después de aceptar un aviso nuevo, la app renueva de inmediato para recibir un token con la versión actual.
+- La aceptación del aviso se registra en el canje del código, no en el regreso de Google: así, quien solo complete un login que otro inició no acepta nada.
+- `pv` es la versión aceptada al emitir el token. Se omite si el usuario no ha aceptado ninguna, y entonces la API responde 403 igual que con una versión anterior. Solo `demo` exime del aviso, nunca la falta de `pv`. Después de aceptar un aviso nuevo, la app renueva de inmediato para recibir un token con la versión actual.
 - El `exp` de un token demo nunca pasa del vencimiento del demo, y a esos tokens no se les aplica la tolerancia de reloj. Así el demo termina a las 24 horas exactas sin consultar la base.
 - El token de renovación no es un JWT: es `cdg_rt_` más 32 bytes aleatorios, y la base solo guarda su hash SHA-256. Un hash rápido basta porque el valor es aleatorio y no una contraseña.
 - Los tokens de Google no se guardan. El backend lee el ID token una vez y lo descarta.
