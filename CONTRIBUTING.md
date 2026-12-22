@@ -149,11 +149,21 @@ Docker Compose, the tests and the image build set `AUTH_TEMPORARY_KEY_ALLOWED=tr
 3. Paste the result in Render and choose **Save and deploy**. Check that `/.well-known/jwks.json` shows both keys.
 4. At least 16 minutes after the previous version stopped, copy the value again, run the same command with `--finish` instead of `--rotate`, and save and deploy.
 
-**Emergency rotation**, if the private key may have leaked.
+**Emergency rotation**, if the private key may have leaked. Never use `--rotate`: it would keep accepting the leaked key.
 
-1. Create a set with only a new key, as for the first one, but choose **Save and deploy**. Never use `--rotate`: it would keep accepting the leaked key.
+If only the key leaked, for example through a paste in the wrong place:
+
+1. Create a set with only a new key, as for the first one, but choose **Save and deploy**.
 2. Check that the deployment is live and that `/.well-known/jwks.json` shows only the new key. Tokens signed with the old one stop working when the previous version stops, and the app renews its session.
-3. If the leak came from the environment or the process in Render, every other secret was exposed too. Change the Google client secret and both Neon passwords, and deploy. Once the previous version has stopped, delete every session, refresh token, login code, and reauthentication request and permission, and review the users and their identities. Everyone signs in again.
+
+If it leaked from Render, from the running process or from an unknown place, every other secret was exposed too, and a new key would leak again. In this order:
+
+1. Suspend the service in Render.
+2. Close the way in: change the Render password, end its other sessions, delete its API keys, and fix the code if that was the cause.
+3. Change the password of both Neon roles. Then restart the Neon compute, because a new password does not close the connections that are already open.
+4. Compare the tables, triggers, functions and permissions with the Flyway migrations, because the migration role could have left something behind. Then delete every session, refresh token, login code, and reauthentication request and permission, and review the users and their identities.
+5. Change the Google client secret and create a new set of keys, even if you already changed it before step 2.
+6. Save every new value, resume the service and check `/.well-known/jwks.json`. Everyone signs in again.
 
 ## Secrets and real data
 
