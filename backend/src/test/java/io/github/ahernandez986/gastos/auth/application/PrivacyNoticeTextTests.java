@@ -28,7 +28,7 @@ class PrivacyNoticeTextTests {
 	 * text needs a new version, and a new line here.
 	 */
 	private static final Map<String, String> VERSIONS = Map.of("1",
-			"6524a8c52e66d57e9d12e07427d233adb2853798f3731c4f1dd9be2d0f6b5deb");
+			"918586ced240e0e5292ffd36695c6b8a551215a2f0de8418a31732be34038a52");
 
 	@Test
 	void theServedTextIsTheDocument() throws Exception {

@@ -46,15 +46,17 @@ class JdbcUserStore implements UserStore {
 	}
 
 	@Override
-	public void acceptPrivacyNotice(UUID userId, String version, Instant now) {
-		jdbc.sql("""
-				UPDATE users SET privacy_notice_version = :version, privacy_notice_accepted_at = :now
-				WHERE id = :id AND privacy_notice_version IS DISTINCT FROM :version
+	public boolean acceptPrivacyNotice(UUID userId, String version, Instant now) {
+		return jdbc.sql("""
+				UPDATE users SET privacy_notice_version = :version,
+				    privacy_notice_accepted_at = CASE WHEN privacy_notice_version = :version
+				        THEN privacy_notice_accepted_at ELSE :now END
+				WHERE id = :id
 				""")
 			.param("version", version)
 			.param("now", now.atOffset(ZoneOffset.UTC))
 			.param("id", userId)
-			.update();
+			.update() == 1;
 	}
 
 	private static Instant instant(ResultSet row, String column) throws SQLException {

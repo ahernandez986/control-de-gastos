@@ -44,7 +44,10 @@ public class UserAccount {
 			return false;
 		}
 		sessions.list(userId, currentSessionId);
-		users.acceptPrivacyNotice(userId, version, clock.instant());
+		if (!users.acceptPrivacyNotice(userId, version, clock.instant())) {
+			// Deleted after the session was checked.
+			throw new SessionClosedException();
+		}
 		return true;
 	}
 

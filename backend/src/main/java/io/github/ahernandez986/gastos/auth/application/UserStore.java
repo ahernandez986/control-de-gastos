@@ -31,7 +31,10 @@ public interface UserStore {
 
 	Optional<UserProfile> findProfile(UUID userId);
 
-	/** Records the version with its date, unless it is the one that the user had already accepted. */
-	void acceptPrivacyNotice(UUID userId, String version, Instant now);
+	/**
+	 * Records the version with its date. A version already accepted keeps the one it had.
+	 * @return false if the user no longer exists
+	 */
+	boolean acceptPrivacyNotice(UUID userId, String version, Instant now);
 
 }

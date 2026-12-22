@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -78,7 +80,7 @@ class PurgeTests {
 	@Autowired
 	PurgeExpiredData purge;
 
-	@Autowired
+	@MockitoSpyBean
 	SecurityEvents events;
 
 	@Autowired
@@ -302,6 +304,25 @@ class PurgeTests {
 		assertThat(count("users WHERE id = '" + user + "'")).isEqualTo(1);
 		assertThat(count("sessions")).isEqualTo(1);
 		assertThat(count("login_codes")).isZero();
+	}
+
+	/** The real exchange, which also records the privacy notice, with a purge in the middle. */
+	@Test
+	void anExchangeRecordsTheNoticeDuringAPurge() throws Exception {
+		LoginFlow flow = app();
+		String code = flow.code(PERSON);
+		jdbc.update("UPDATE users SET created_at = ?", utc(now.minus(Duration.ofDays(2))));
+		doAnswer(write -> {
+			inAnotherThread(purge::purgeAll);
+			return write.callRealMethod();
+		}).when(events).write(eq(SecurityEventType.SIGNED_IN), any(), any(), any(), any());
+
+		Phone phone = Phone.of(flow.exchange(code, flow.verifier));
+
+		verify(data).delete(eq(ExpiredRows.UNFINISHED_USERS), any(), anyInt());
+		assertThat(jdbc.queryForObject("SELECT privacy_notice_version FROM users WHERE id = ?", String.class,
+				phone.user())).isEqualTo(LoginFlow.NOTICE);
+		assertThat(count("sessions")).isEqualTo(1);
 	}
 
 	@Test
