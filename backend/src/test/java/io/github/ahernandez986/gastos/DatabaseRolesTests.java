@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Map;
 
 import org.flywaydb.core.Flyway;
@@ -78,12 +79,19 @@ class DatabaseRolesTests {
 
 	@Test
 	void applicationRoleCanUseTheData() {
+		// The owner grants them, so pg_tables is read instead of what this role may already see.
+		List<String> tables = jdbc.queryForList(
+				"SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'",
+				String.class);
+		assertThat(tables).contains("event_publication", "users", "user_identities", "sessions", "refresh_tokens",
+				"login_codes", "reauthentication_requests", "reauthentication_permissions", "security_events");
 		// has_table_privilege is true if any listed privilege is held, so each one is checked alone.
-		for (String privilege : new String[] { "SELECT", "INSERT", "UPDATE", "DELETE" }) {
-			assertThat(jdbc.queryForObject("SELECT has_table_privilege('event_publication', ?)", Boolean.class,
-					privilege))
-				.as(privilege)
-				.isTrue();
+		for (String table : tables) {
+			for (String privilege : new String[] { "SELECT", "INSERT", "UPDATE", "DELETE" }) {
+				assertThat(jdbc.queryForObject("SELECT has_table_privilege(?, ?)", Boolean.class, table, privilege))
+					.as(privilege + " on " + table)
+					.isTrue();
+			}
 		}
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM event_publication", Integer.class)).isZero();
 	}
