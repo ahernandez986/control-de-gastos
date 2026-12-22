@@ -32,11 +32,19 @@ flowchart LR
 | S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Fase 2 |
 | S | Entra una cuenta de Google no autorizada | Lista de correos en una variable de entorno, que solo acepta correos con `email_verified=true`. Después del primer login, la identidad es el `sub`, nunca el correo | Fase 2 |
 | T | Alguien fabrica o altera un JWT | ES256 con llaves en JWKS y `kid`, lista cerrada de algoritmos, validación de `iss`, `aud`, `exp` y `nbf` | Fase 2 |
+| T | Alguien confunde al validador: `alg` en `none`, HS256 firmado con la llave pública o un `kid` inventado | Solo ES256. El `kid` elige entre las llaves configuradas; nunca se descarga una ni se usa la que venga en el token ([ADR 0005](adr/0005-llaves-es256-y-rotacion.md)) | Fase 2 |
+| S | Se filtra la llave privada y alguien firma tokens de cualquier usuario | Solo en una variable secreta de Render, nunca en el repositorio, en logs ni en el JWKS. Rotación de emergencia sin conservar la llave anterior; las sesiones legítimas renuevan ([ADR 0005](adr/0005-llaves-es256-y-rotacion.md)) | Fase 2 |
+| S | Alguien reautentica con otra cuenta de Google para borrar la cuenta de la víctima | El `sub` debe ser el del usuario de la sesión, con el `nonce` de esa solicitud. El permiso es de un solo uso, dura 5 minutos y está ligado a la sesión ([RA-04](#ra-04-el-backend-no-puede-probar-que-la-contraseña-se-escribió-de-nuevo)) | Fase 2 |
 | R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad | Fase 2 |
 | I | Un token aparece en una URL, un log o el almacenamiento del teléfono | Nunca en la URL de regreso ni en logs; solo en SecureStore; el de renovación se guarda como hash | Fase 2 |
-| D | Intentos masivos de login o de canje de códigos | Límite de intentos por usuario y por IP | Fase 2 |
+| I | La IP de una persona queda guardada y revela dónde estuvo | Solo existe en memoria, para los límites. Ninguna tabla, log ni métrica la contiene | Fase 2 |
+| I | Un correo, el `sub` de Google o un token llega a los eventos de seguridad o a los logs | La tabla de eventos no tiene esas columnas. Un correo no autorizado solo deja un log sin el correo y una métrica. Pruebas que revisan eventos y logs | Fase 2 |
+| D | Intentos masivos de login, canje o renovación | Límites por IP, por usuario o sesión, y globales, revisados antes de consultar la base ([ADR 0007](adr/0007-limites-en-memoria.md)) | Fase 2 |
+| D | Alguien falsifica `X-Forwarded-For` para evadir el límite por IP o bloquear a otro | Nunca se usa el primer valor, que escribe el cliente. Los límites globales y por sesión no dependen de la IP ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Fase 2 |
+| D | Dos renovaciones simultáneas del mismo teléfono parecen un reúso y cierran la sesión | La app hace una sola renovación a la vez. Si se pierde la respuesta, hay que entrar de nuevo; no hay periodo de gracia, porque también serviría a un ladrón ([ADR 0004](adr/0004-emision-propia-de-tokens.md)) | Fase 2 |
 | D | Alguien crea usuarios demo en masa, el único alta sin autenticar, para agotar las horas de Neon o la cuota de Gemini | Límite por IP, tope de usuarios demo activos y demo sin IA real | Fase 2 |
 | E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, se revoca toda la sesión. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Fase 2 y 8 |
+| E | El token de una cuenta borrada o de una sesión cerrada sigue sirviendo hasta vencer | Lista en memoria de usuarios y sesiones revocados, revisada en cada petición durante 16 minutos ([ADR 0008](adr/0008-revocacion-en-memoria.md), [RA-02](#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)) | Fase 2 |
 
 ### Captura de notificaciones (Fase 5)
 
@@ -65,8 +73,9 @@ flowchart LR
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado, con pruebas entre dos usuarios. El demo usa usuarios aislados que se borran a las 24 h | Fase 2 y 3 |
+| I | Un usuario demo, que cualquiera puede crear, lee datos reales | El demo es un usuario más, con su propio UUID: aplica el mismo filtro que a todos. Pruebas de demo contra demo y de demo contra un usuario real | Fase 2 y 3 |
 | T | La base cambia fuera del control de versiones | Solo migraciones de Flyway, con un rol de migraciones dueño de la base que no crea roles ni bases. La app usa otro rol, que solo se conecta y lee y escribe datos | Flyway: implementado (1.4). Rol: configurado en Neon |
-| R | No queda rastro del borrado de una cuenta | Evento de seguridad al borrar, sin datos sensibles | Fase 2 |
+| R | No queda rastro del borrado de una cuenta | Evento de seguridad con `user_id`, sesión y dispositivo nulos, guardado 90 días. Dice que se borró una cuenta y cuándo, no cuál ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Fase 2 |
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
@@ -101,6 +110,53 @@ flowchart LR
 - **Riesgo restante:** PKCE protege un código interceptado, pero no impide que un proyecto malicioso inicie su propio login e imite a la app.
 - **Se elimina cuando:** exista compilación nativa. Entonces se retira `exp://` y se acepta solo el esquema propio.
 - **Verificación:** pruebas de la Fase 2 para URL no listada, verificador ausente o incorrecto, código vencido y código reutilizado.
+
+### RA-02: un token revocado puede servir tras un reinicio
+
+- **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir la lista en memoria.
+- **Riesgo:** la lista de revocación vive en memoria. Si el backend se reinicia justo después de cerrar una sesión o borrar una cuenta, su token de acceso puede servir **hasta 15 minutos y 30 segundos** desde que se emitió: 15 minutos de vigencia y 30 segundos de tolerancia de reloj. En un despliegue pasa lo mismo, porque la versión nueva no conoce lo que revocó la anterior.
+- **Controles:**
+  - La renovación consulta la base, así que esa sesión nunca obtiene otro token.
+  - Borrar la cuenta y crear un token de captura exigen además un permiso de reautenticación, que se guarda en la base.
+  - Las filas de una cuenta borrada ya no existen: ese token no encuentra datos.
+- **Riesgo restante:** quien tenga el token robado de una sesión cerrada puede leer y editar los datos de ese usuario durante esa ventana.
+- **Se elimina cuando:** la revocación se comparta entre reinicios, por ejemplo al consultar la base ([ADR 0008](adr/0008-revocacion-en-memoria.md)).
+- **Verificación:** pruebas de la tarea 2.9: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia.
+
+### RA-03: límites por IP que dependen del proxy de Render
+
+- **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir los límites en memoria.
+- **Riesgo:** el backend solo conoce la IP por lo que agrega el proxy de Render, que podría cambiar sin aviso, y el cliente puede mandar valores falsos en `X-Forwarded-For`. Además, los contadores se reinician en cada despliegue o despertar del servicio.
+- **Controles:**
+  - Límites globales y por usuario o sesión, que no usan la IP.
+  - Tope de 50 usuarios demo activos, contado en la base, que sobrevive a un reinicio.
+  - Nunca se usa el primer valor del encabezado. La tarea 2.10 mide en Render cuál agrega su proxy.
+- **Riesgo restante:** un atacante con muchas IP puede agotar el límite global y dejar fuera a usuarios legítimos por un rato. Personas en la misma red comparten el límite por IP.
+- **Se elimina cuando:** Render documente un encabezado que el cliente no pueda alterar y los contadores vivan fuera del proceso.
+- **Verificación:** prueba de la tarea 2.10 con un `X-Forwarded-For` falso.
+
+### RA-04: el backend no puede probar que la contraseña se escribió de nuevo
+
+- **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir la opción A de reautenticación.
+- **Riesgo:** Google no entrega `auth_time`, así que el backend sabe que hubo un login nuevo para su `nonce`, pero no si alguien escribió la contraseña, la llenó el Llavero de iCloud o el navegador ya tenía una sesión. La sesión efímera la abre la app; un cliente modificado podría omitirla.
+- **Controles:**
+  - Mismo `sub` que el usuario de la sesión, `nonce` propio e `iat` de menos de 5 minutos.
+  - Permiso de un solo uso, vigente 5 minutos y ligado a la sesión.
+  - La reautenticación y el borrado dejan un evento de seguridad.
+- **Riesgo restante:** quien tenga el teléfono desbloqueado y pueda usar su Llavero puede reautenticar. Quien robe solo un token de esta app no puede, porque le falta la cuenta de Google.
+- **Se elimina cuando:** Google entregue `auth_time` y el backend lo exija.
+- **Verificación:** pruebas de la tarea 2.14 para otro `sub`, `nonce` distinto, permiso vencido y permiso reutilizado. El comportamiento de iOS se probó a mano en la 2.1 y se repite en la 2.17.
+
+### RA-05: filas demo vencidas que tardan en borrarse
+
+- **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir la purga sin sondeo.
+- **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte.
+- **Controles:**
+  - El demo deja de funcionar a las 24 horas exactas: se rechazan sus peticiones y renovaciones, exista o no la fila.
+  - Solo contiene datos inventados y no guarda correo, nombre ni IP.
+- **Riesgo restante:** ocupan espacio en la base. Los demos vencidos no cuentan para el tope de 50 activos.
+- **Se elimina cuando:** el proyecto use una base que no se suspenda y permita una tarea programada ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
+- **Verificación:** pruebas de la tarea 2.13 con un reloj inyectado.
 
 ## Riesgos con controles
 
