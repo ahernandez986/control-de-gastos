@@ -11,6 +11,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
@@ -137,19 +138,23 @@ class ContractTests {
 		Set<String> routes = routes();
 		routes.addAll(NOT_BUILT);
 		routes.addAll(List.of("GET /missing", "GET /actuator/env", "GET /actuator/health/readiness",
-				"POST /actuator/health", "POST /.well-known/jwks.json", "GET /.well-known/jwks.json/"));
+				"POST /actuator/health", "POST /.well-known/jwks.json", "GET /.well-known/jwks.json/", "GET /login", "POST /login",
+				"GET /logout", "POST /logout"));
 		routes.removeAll(PUBLIC_ROUTES);
 		assertThat(routes).contains("ANY /error", "GET /actuator", "GET /actuator/health/**", "GET /probe/failure");
 
+		// Past our tolerance of 30 seconds, but within the 60 that Spring Security allows by default.
+		String expired = token(Instant.now().minus(Duration.ofMinutes(15)).minusSeconds(40));
 		for (String route : routes) {
 			String[] parts = route.split(" ");
 			Example example = new Example(parts[0].equals("ANY") ? "GET" : parts[0], concrete(parts[1]), "");
 
-			for (String token : Arrays.asList(null, "invented", token() + "x")) {
+			for (String token : Arrays.asList(null, "invented", token() + "x", expired)) {
 				HttpResponse<String> response = send(example, "*/*", token);
 
 				assertThat(response.statusCode()).as(route).isEqualTo(401);
 				assertThat(response.headers().allValues("WWW-Authenticate")).containsExactly("Bearer");
+				assertThat(response.headers().map()).doesNotContainKey("set-cookie");
 				assertThat(errors(validator.validateResponse("/api/v1/me", Request.Method.GET, simple(response))))
 					.isEmpty();
 			}
@@ -306,8 +311,11 @@ class ContractTests {
 	}
 
 	private String token() {
-		return signer
-			.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), "invented-1", Instant.now()));
+		return token(Instant.now());
+	}
+
+	private String token(Instant issuedAt) {
+		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), "invented-1", issuedAt));
 	}
 
 	private static String concrete(String path) {

@@ -19,6 +19,7 @@ import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.OctetSequenceKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -91,6 +92,16 @@ class SigningKeysTests {
 		assertThat(keys.verification().getKeys()).extracting(JWK::getKeyID).containsExactly("old", "new");
 		assertThat(keys.verification().toString(false)).doesNotContain("\"d\"", "x5u");
 		assertThat(keys.toString()).doesNotContain(active.getD().toString());
+	}
+
+	@Test
+	void duringARotationBothKeysArePublished() {
+		SigningKeys keys = SigningKeys.parse(json(key("new"), key("old").toPublicJWK()));
+
+		assertThat(new JwksController(keys).jwks().get("keys")).asInstanceOf(InstanceOfAssertFactories.list(Map.class))
+			.allSatisfy(key -> assertThat(key).containsOnlyKeys("kty", "crv", "x", "y", "kid", "use", "alg"))
+			.extracting(key -> key.get("kid"))
+			.containsExactly("new", "old");
 	}
 
 	@ParameterizedTest(name = "{0}")
