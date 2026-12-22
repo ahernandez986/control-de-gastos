@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 
 import io.github.ahernandez986.gastos.auth.application.AuthorizedEmails;
+import io.github.ahernandez986.gastos.auth.application.PrivacyNotice;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -78,6 +80,20 @@ class GoogleLoginSettingsTests {
 			.hasMessageNotContaining("private-text"));
 	}
 
+	@Test
+	void theLoginNeedsTheContactOfThePrivacyNotice() {
+		Map<String, Object> google = Map.of("AUTH_GOOGLE_CLIENT_ID", "id", "AUTH_GOOGLE_CLIENT_SECRET", "private-text",
+				"AUTH_GOOGLE_CALLBACK_URI", CALLBACK, "AUTH_APP_REDIRECT_URIS", APP);
+		with(google).run(context -> assertThat(context).getFailure()
+			.rootCause()
+			.hasMessageContaining("PRIVACY_CONTACT_EMAIL is missing"));
+
+		Map<String, Object> complete = new HashMap<>(google);
+		complete.put("PRIVACY_CONTACT_EMAIL", "contacto_inventado@example.com");
+		with(complete).run(context -> assertThat(context.getBean(PrivacyNotice.class).content())
+			.contains("contacto_inventado@example.com"));
+	}
+
 	/** Reads the real application.yml, without the settings of the tests. */
 	private static ApplicationContextRunner with(Map<String, Object> variables) {
 		return new ApplicationContextRunner().withInitializer(context -> {
@@ -91,7 +107,7 @@ class GoogleLoginSettingsTests {
 			catch (IOException ex) {
 				throw new IllegalStateException(ex);
 			}
-		}).withUserConfiguration(GoogleLoginConfiguration.class);
+		}).withUserConfiguration(GoogleLoginConfiguration.class, PrivacyNoticeConfiguration.class);
 	}
 
 	@Test
