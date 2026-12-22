@@ -38,7 +38,7 @@ class ContractRulesTests {
 
 	/** URLs reach logs and the browser history, so none of these is a token. */
 	private static final Set<String> URL_PARAMETERS = Set.of("redirect_uri", "state", "code_challenge",
-			"code_challenge_method", "request_id", "code", "error", "id");
+			"code_challenge_method", "privacy_notice_version", "request_id", "code", "error", "id");
 
 	private static final String PROBLEM = "application/problem+json";
 
@@ -124,12 +124,26 @@ class ContractRulesTests {
 		SimpleRequest.Builder request = SimpleRequest.Builder.get("/api/v1/auth/google/start")
 			.withQueryParam("redirect_uri", "exp://192.0.2.1:8081")
 			.withQueryParam("state", RANDOM)
-			.withQueryParam("code_challenge", RANDOM);
+			.withQueryParam("code_challenge", RANDOM)
+			.withQueryParam("privacy_notice_version", "invented-1");
 		if (!method.isEmpty()) {
 			request.withQueryParam("code_challenge_method", method);
 		}
 
 		assertThat(errors(validator.validateRequest(request.build())).isEmpty()).isEqualTo(valid);
+	}
+
+	@Test
+	void theLoginNeedsThePrivacyNoticeVersion() {
+		SimpleRequest request = SimpleRequest.Builder.get("/api/v1/auth/google/start")
+			.withQueryParam("redirect_uri", "exp://192.0.2.1:8081")
+			.withQueryParam("state", RANDOM)
+			.withQueryParam("code_challenge", RANDOM)
+			.withQueryParam("code_challenge_method", "S256")
+			.build();
+
+		assertThat(errors(validator.validateRequest(request))).singleElement()
+			.satisfies(error -> assertThat(error.getMessage()).contains("privacy_notice_version"));
 	}
 
 	@ParameterizedTest
