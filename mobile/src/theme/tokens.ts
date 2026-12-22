@@ -24,7 +24,7 @@ export const colors = {
   warningSoft: '#FBF0DC',
 } as const;
 
-export const spacing = { small: 8, medium: 16, large: 20, extraLarge: 28 } as const;
+export const spacing = { small: 8, compact: 12, medium: 16, large: 20, extraLarge: 28 } as const;
 
 export const radius = { badge: 8, control: 10, button: 12, banner: 14, card: 16 } as const;
 
@@ -46,11 +46,13 @@ export const typography = {
   amount: text(40, 48, '700', -0.7),
   hero: text(34, 42, '700', -0.7),
   title: text(26, 34, '700', -0.3),
+  subtitle: text(20, 28, '700', -0.2),
   lead: text(17, 26, '400'),
   button: text(16, 22, '600'),
   heading: text(15, 21, '700'),
   bodyStrong: text(15, 21, '600'),
   body: text(15, 21, '400'),
+  description: text(14, 20, '400'),
   label: text(14, 20, '600'),
   small: text(13, 19, '400'),
   caption: text(12, 17, '400'),

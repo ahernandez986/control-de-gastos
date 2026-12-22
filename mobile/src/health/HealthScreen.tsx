@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     padding: spacing.large,
   },
   icon: typography.title,
-  heading: { ...typography.heading, textAlign: 'center' },
+  heading: { ...typography.subtitle, textAlign: 'center' },
   detail: { ...typography.body, color: colors.textMuted, textAlign: 'center' },
   button: {
     alignItems: 'center',
