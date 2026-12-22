@@ -23,7 +23,7 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 | Por usuario o sesión | Renovación, y las rutas que ya conocen al usuario | No |
 
 - **Se revisan en ese orden.** El formato, la IP y el límite global van antes de consultar la base. Una petición rechazada por IP no gasta el límite global; si lo hiciera, una sola IP podría dejar fuera a todos.
-- En la renovación, el límite por sesión va después de buscar el token, porque es opaco y antes no se sabe de qué sesión es. Va antes de rotarlo.
+- En la renovación, el límite por sesión va después de buscar el token, porque es opaco y antes no se sabe de qué sesión es. El reúso se detecta primero: un token ya rotado revoca la sesión aunque el límite esté agotado, y el límite solo se aplica a los tokens vigentes.
 - **El límite por IP es una ayuda, no la defensa principal.** Las que no se pueden evadir cambiando un encabezado son la global y la de usuario o sesión, más el tope de 50 demos activos.
 - Nunca se toma el primer valor de `X-Forwarded-For`, porque lo puede escribir el cliente. La tarea 2.10 mide en Render qué agrega su proxy y configura solo esa parte.
 - Al superar un límite, la API responde 429 con Problem Details y `Retry-After`.
