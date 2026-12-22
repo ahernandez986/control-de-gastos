@@ -63,6 +63,7 @@ class ArchitectureTests {
 			"listenerwithsuperclass, LISTENERS_RECEIVE_PUBLIC_EVENTS", //
 			"programmaticlistener, LISTENERS_ARE_DECLARED_WITH_ANNOTATIONS", //
 			"scheduledtask, NOTHING_IS_SCHEDULED", //
+			"scheduledannotation, NOTHING_IS_SCHEDULED CORE_DOES_NOT_USE_TECHNOLOGY", //
 			"unknownlayer, CLASSES_LIVE_IN_A_KNOWN_LAYER", //
 			"moduleinternals, MODULE_BOUNDARIES", //
 			"modulecycle, MODULE_BOUNDARIES" })
