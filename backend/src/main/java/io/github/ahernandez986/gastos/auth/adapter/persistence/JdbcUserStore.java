@@ -24,12 +24,17 @@ class JdbcUserStore implements UserStore {
 
 	@Override
 	public UUID findOrCreate(GoogleAccount account, Instant now) {
-		return find(account.sub()).orElseGet(() -> create(account, now));
+		return updateEmail(account).orElseGet(() -> create(account, now));
 	}
 
-	private Optional<UUID> find(String sub) {
-		return jdbc.sql("SELECT user_id FROM user_identities WHERE provider = 'GOOGLE' AND sub = :sub")
-			.param("sub", sub)
+	private Optional<UUID> updateEmail(GoogleAccount account) {
+		return jdbc.sql("""
+				UPDATE user_identities SET email = :email
+				WHERE provider = 'GOOGLE' AND sub = :sub
+				RETURNING user_id
+				""")
+			.param("email", account.email())
+			.param("sub", account.sub())
 			.query(UUID.class)
 			.optional();
 	}
@@ -57,7 +62,7 @@ class JdbcUserStore implements UserStore {
 		}
 		// Another first login of the same person finished in between.
 		jdbc.sql("DELETE FROM users WHERE id = :id").param("id", userId).update();
-		return find(account.sub()).orElseThrow();
+		return updateEmail(account).orElseThrow();
 	}
 
 }

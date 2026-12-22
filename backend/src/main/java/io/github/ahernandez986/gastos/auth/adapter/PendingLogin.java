@@ -15,10 +15,10 @@ record PendingLogin(String redirectUri, String state, String codeChallenge,
 		return redirectUri + "?error=" + error.value() + "&state=" + state;
 	}
 
-	/** The LoginError values of the contract. Task 2.8 adds the one for accounts that are not authorized. */
+	/** The LoginError values of the contract. */
 	enum LoginError {
 
-		CANCELLED("cancelled"), FAILED("failed");
+		UNAUTHORIZED_ACCOUNT("unauthorized_account"), CANCELLED("cancelled"), FAILED("failed");
 
 		private final String value;
 

@@ -45,6 +45,11 @@ public class FakeGoogle implements AutoCloseable {
 
 	public static final String OTHER_APP = "exp://192.0.2.11:8081/--/auth";
 
+	/** Gmail does not allow underscores, so these addresses cannot belong to anyone. */
+	public static final String EMAIL = "persona_inventada@gmail.com";
+
+	public static final String OTHER_EMAIL = "otra_persona@gmail.com";
+
 	private static final String CLIENT_ID = "invented-client";
 
 	private static final String CLIENT_SECRET = "invented-client-value";
@@ -69,6 +74,7 @@ public class FakeGoogle implements AutoCloseable {
 				variables.add("AUTH_GOOGLE_CLIENT_SECRET", () -> CLIENT_SECRET);
 				variables.add("AUTH_GOOGLE_CALLBACK_URI", () -> CALLBACK);
 				variables.add("AUTH_APP_REDIRECT_URIS", () -> APP + ", " + OTHER_APP);
+				variables.add("AUTH_ALLOWED_EMAILS", () -> "Persona_Inventada@Gmail.com , " + OTHER_EMAIL);
 			};
 		}
 

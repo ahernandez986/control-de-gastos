@@ -26,6 +26,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.UserStore;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpSessionEvent;
 import jakarta.servlet.http.HttpSessionListener;
 import org.junit.jupiter.api.AfterEach;
@@ -34,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -60,7 +62,7 @@ class GoogleLoginTests {
 
 	private static final String SUB = "100000000000000000001";
 
-	private static final String EMAIL = "persona.inventada@example.com";
+	private static final String EMAIL = FakeGoogle.EMAIL;
 
 	private static final Set<String> OPEN_HTTP_SESSIONS = ConcurrentHashMap.newKeySet();
 
@@ -100,6 +102,9 @@ class GoogleLoginTests {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	MeterRegistry metrics;
 
 	@Autowired
 	ApplicationContext context;
@@ -280,11 +285,62 @@ class GoogleLoginTests {
 	@Test
 	void theSubIdentifiesTheUserAndTheEmailDoesNot() throws Exception {
 		new LoginFlow(port, google).code(person(SUB, EMAIL));
-		new LoginFlow(port, google).code(person(SUB, "otro.correo@example.com"));
+		new LoginFlow(port, google).code(person(SUB, FakeGoogle.OTHER_EMAIL));
 		assertThat(count("users")).isEqualTo(1);
 
 		new LoginFlow(port, google).code(person("100000000000000000002", EMAIL));
 		assertThat(count("users")).isEqualTo(2);
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "ajena_inventada@gmail.com", "persona_inventada@example.com",
+			"persona_inventada@gmail.com.example.com", "x+persona_inventada@gmail.com" })
+	void anUnlistedEmailLeavesNoTrace(String email, CapturedOutput output) throws Exception {
+		assertUnauthorized(person(SUB, email), output, email);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "false")
+	void anUnverifiedEmailIsNotAuthorized(Boolean verified, CapturedOutput output) throws Exception {
+		assertUnauthorized(person(SUB, EMAIL).andThen(claims -> claims.claim("email_verified", verified)), output,
+				EMAIL);
+	}
+
+	/** The person is known, but the email of the account is no longer in the list. */
+	@Test
+	void aKnownUserWithAnUnlistedEmailCannotEnter(CapturedOutput output) throws Exception {
+		new LoginFlow(port, google).code(person(SUB, EMAIL));
+		String unlisted = "ajena_inventada@gmail.com";
+		LoginFlow flow = new LoginFlow(port, google).start();
+
+		assertThat(returned(flow.callback(flow.approved(person(SUB, unlisted))))).containsEntry("error",
+				"unauthorized_account");
+
+		assertThat(count("login_codes")).isEqualTo(1);
+		assertThat(storedEmail(SUB)).isEqualTo(EMAIL);
+		assertThat(output).doesNotContain(unlisted, SUB);
+	}
+
+	@Test
+	void anAuthorizedEmailIgnoresTheCaseAndUsesTheDatabase() throws Exception {
+		long connections = databaseConnectionsTaken();
+
+		assertThat(new LoginFlow(port, google).code(person(SUB, "PERSONA_inventada@GMAIL.com"))).hasSize(43);
+
+		assertThat(databaseConnectionsTaken()).isGreaterThan(connections);
+	}
+
+	@Test
+	void eachLoginUpdatesTheStoredEmailOfThatUserOnly() throws Exception {
+		String anotherSub = "100000000000000000002";
+		new LoginFlow(port, google).code(person(SUB, EMAIL));
+		new LoginFlow(port, google).code(person(anotherSub, EMAIL));
+
+		new LoginFlow(port, google).code(person(SUB, FakeGoogle.OTHER_EMAIL));
+
+		assertThat(storedEmail(SUB)).isEqualTo(FakeGoogle.OTHER_EMAIL);
+		assertThat(storedEmail(anotherSub)).isEqualTo(EMAIL);
 	}
 
 	@Test
@@ -441,6 +497,35 @@ class GoogleLoginTests {
 			.orElseThrow();
 		assertThat(ReflectionTestUtils.getField(filter, "authorizedClientRepository").getClass().getSimpleName())
 			.isEqualTo("NoAuthorizedClients");
+	}
+
+	private void assertUnauthorized(Consumer<JWTClaimsSet.Builder> person, CapturedOutput output, String email)
+			throws Exception {
+		LoginFlow flow = new LoginFlow(port, google).start();
+		Map<String, String> approved = flow.approved(person);
+		double rejected = metrics.get("auth.login.unauthorized").counter().count();
+		long connections = databaseConnectionsTaken();
+
+		HttpResponse<String> response = flow.callback(approved);
+
+		// It does not wake up the database either.
+		assertThat(databaseConnectionsTaken()).isEqualTo(connections);
+		assertThat(returned(response)).containsExactlyInAnyOrderEntriesOf(
+				Map.of("error", "unauthorized_account", "state", flow.state));
+		assertThat(metrics.get("auth.login.unauthorized").counter().count()).isEqualTo(rejected + 1);
+		for (String table : List.of("users", "user_identities", "login_codes", "security_events")) {
+			assertThat(count(table)).as(table).isZero();
+		}
+		assertThat(output).contains("the account is not authorized")
+			.doesNotContain(email, SUB, "Persona Inventada", google.lastIdToken);
+	}
+
+	private long databaseConnectionsTaken() {
+		return metrics.get("hikaricp.connections.acquire").timer().count();
+	}
+
+	private String storedEmail(String sub) {
+		return jdbc.queryForObject("SELECT email FROM user_identities WHERE sub = ?", String.class, sub);
 	}
 
 	private void assertRejected(HttpResponse<String> response) {
