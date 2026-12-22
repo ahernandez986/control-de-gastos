@@ -57,6 +57,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 21 dic 2026 | Fase 2: la tarea 2.1 va en dos PR, porque Render solo despliega `main`. El primero agrega una página temporal de regreso; el segundo la borra y registra el resultado, que el ADR 0006 cita en la tarea 2.3 |
 | 21 dic 2026 | Fase 2: el demo se purga sin un cron de GitHub Actions, y el backend también usa PKCE en su petición a Google |
 | 21 dic 2026 | Fase 2: aprobar la excepción temporal a RA-01 de la tarea 2.1 (flujo implícito sin PKCE y regreso a cualquier IP privada de Expo Go), que se retira en su segundo PR |
+| 21 dic 2026 | Fase 2: los mockups que faltaban se proponen en Claude Code y no fuera de él, como dice la sección 12 de la especificación. Es una excepción para la tarea 2.2 |
+| 21 dic 2026 | Fase 2: el rojo se permite en alertas y en acciones destructivas; "Registrar devolución" pasa al color principal |
+| 21 dic 2026 | Fase 2: el botón de Google usa su logo oficial a color, y los campos llevan un borde más oscuro que en los mockups |
 
 ## Revisiones y hallazgos
 
@@ -96,6 +99,7 @@ Se registran para aprender de ellos, no para ocultarlos.
 - **El primer despliegue con roles separados falló**, por el permiso de conexión de Neon y por la caché AOT. Render mantuvo la versión anterior, así que no hubo caída.
 - **Una llave privada quedó como variable** en lugar de secreto al configurar el environment. Se detectó al revisarlo sin leer su valor, y la llave se cambió.
 - **El directorio temporal de la sesión se borró** mientras corrían mutaciones, y dos quedaron aplicadas en los archivos. Se deshicieron a mano y se verificó; desde entonces cada cambio se guarda en un commit antes de mutarlo.
+- **Los mockups se publicaron antes de revisarlos.** El issue de la 2.2 pedía buscar datos reales antes del commit, pero los 8 PNG entraron en el PR #57, en un commit de documentación que no los menciona. Al revisarlos en la 2.2 no había correos ni metadatos, y el dueño confirmó que los datos son inventados. Solo se cambió su nombre de pila por uno inventado; el original sigue en el historial. Desde entonces se revisa la lista de archivos de cada commit, y no solo su mensaje.
 - **Excepción a la protección:** el PR #3 se fusionó sin CI, porque era el que agregaba los workflows y GitHub aún no los ejecutaba. Es la única fusión sin checks.
 
 ## Métricas de la Fase 1
