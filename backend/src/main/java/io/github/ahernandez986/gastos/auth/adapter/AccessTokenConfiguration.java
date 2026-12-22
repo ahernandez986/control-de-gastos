@@ -4,6 +4,7 @@ import java.time.Clock;
 
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import io.github.ahernandez986.gastos.auth.application.AccessTokenSigner;
+import io.github.ahernandez986.gastos.auth.application.RecentRevocations;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -42,16 +43,21 @@ class AccessTokenConfiguration {
 	}
 
 	@Bean
-	JwtDecoder accessTokenDecoder(SigningKeys keys, Clock clock) {
-		return decoder(keys, clock);
+	RecentRevocations recentRevocations(Clock clock) {
+		return new RecentRevocations(clock);
+	}
+
+	@Bean
+	JwtDecoder accessTokenDecoder(SigningKeys keys, Clock clock, RecentRevocations revocations) {
+		return decoder(keys, clock, revocations);
 	}
 
 	/** The kid only chooses between the configured keys; a key inside the token is ignored. */
-	static JwtDecoder decoder(SigningKeys keys, Clock clock) {
+	static JwtDecoder decoder(SigningKeys keys, Clock clock, RecentRevocations revocations) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(new ImmutableJWKSet<>(keys.verification()))
 			.jwsAlgorithm(SignatureAlgorithm.ES256)
 			.build();
-		decoder.setJwtValidator(new AccessTokenValidator(clock));
+		decoder.setJwtValidator(new AccessTokenValidator(clock, revocations));
 		return decoder;
 	}
 

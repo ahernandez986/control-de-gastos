@@ -30,6 +30,7 @@ import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.util.Base64URL;
 import com.nimbusds.jose.util.JSONObjectUtils;
+import io.github.ahernandez986.gastos.auth.application.RecentRevocations;
 import io.github.ahernandez986.gastos.auth.domain.AccessTokenClaims;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -208,6 +209,30 @@ class AccessTokenTests {
 		assertThat(accepts(SigningKeys.temporary(), earlier, 0)).isFalse();
 	}
 
+	/** Revoked in the same second in which the token was issued, the worst case for the list. */
+	@Test
+	void aRevokedSessionOrUserIsRejectedAlsoDuringTheTolerance() {
+		FakeGoogle.MovableClock clock = new FakeGoogle.MovableClock();
+		String token = new JwtAccessTokenSigner(keys)
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+		for (UUID revoked : List.of(SESSION, USER, UUID.randomUUID())) {
+			RecentRevocations revocations = new RecentRevocations(clock);
+			clock.stopAt(NOW);
+			revocations.add(revoked);
+			var decoder = AccessTokenConfiguration.decoder(keys, clock, revocations);
+
+			for (long seconds : List.of(0L, 899L, 929L)) {
+				clock.stopAt(NOW.plusSeconds(seconds));
+				if (revoked.equals(SESSION) || revoked.equals(USER)) {
+					assertThatExceptionOfType(BadJwtException.class).isThrownBy(() -> decoder.decode(token));
+				}
+				else {
+					assertThat(decoder.decode(token)).isNotNull();
+				}
+			}
+		}
+	}
+
 	private static Map<String, Object> claims(boolean demo) {
 		return new java.util.HashMap<>(Map.of("iss", "control-de-gastos", "aud", "control-de-gastos-api", "sub",
 				USER.toString(), "sid", SESSION.toString(), "demo", demo, "iat", NOW.getEpochSecond(), "nbf",
@@ -254,8 +279,8 @@ class AccessTokenTests {
 	}
 
 	private static Jwt decode(SigningKeys keys, String token, long seconds) {
-		return AccessTokenConfiguration.decoder(keys, Clock.fixed(NOW.plusSeconds(seconds), ZoneOffset.UTC))
-			.decode(token);
+		Clock clock = Clock.fixed(NOW.plusSeconds(seconds), ZoneOffset.UTC);
+		return AccessTokenConfiguration.decoder(keys, clock, new RecentRevocations(clock)).decode(token);
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import io.github.ahernandez986.gastos.auth.application.RecentRevocations;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -13,7 +14,8 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
  * Requires every claim, because the validators of Spring Security accept a token without some of
- * them, and the key selector accepts one without a kid. The signature is already verified here.
+ * them, and the key selector accepts one without a kid. The signature is already verified here. It
+ * also rejects the tokens of sessions and users revoked a short time ago.
  */
 class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 
@@ -24,8 +26,11 @@ class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 
 	private final Clock clock;
 
-	AccessTokenValidator(Clock clock) {
+	private final RecentRevocations revocations;
+
+	AccessTokenValidator(Clock clock, RecentRevocations revocations) {
 		this.clock = clock;
+		this.revocations = revocations;
 	}
 
 	@Override
@@ -36,7 +41,9 @@ class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 				&& isUuid(jwt.getSubject()) && isUuid(jwt.getClaimAsString("sid"))
 				&& jwt.getClaims().get("demo") instanceof Boolean demo
 				// The demo ends exactly on time.
-				&& isCurrent(jwt, demo ? Duration.ZERO : CLOCK_TOLERANCE);
+				&& isCurrent(jwt, demo ? Duration.ZERO : CLOCK_TOLERANCE)
+				&& !revocations.include(UUID.fromString(jwt.getClaimAsString("sid")))
+				&& !revocations.include(UUID.fromString(jwt.getSubject()));
 		return valid ? OAuth2TokenValidatorResult.success() : INVALID;
 	}
 
