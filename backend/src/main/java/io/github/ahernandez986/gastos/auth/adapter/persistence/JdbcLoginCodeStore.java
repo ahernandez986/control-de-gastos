@@ -19,19 +19,20 @@ class JdbcLoginCodeStore implements LoginCodeStore {
 	}
 
 	@Override
-	public void save(NewLoginCode code) {
+	public void save(UUID userId, byte[] codeHash, String codeChallenge, String redirectUri,
+			String privacyNoticeVersion, Instant expiresAt) {
 		jdbc.sql("""
 				INSERT INTO login_codes
 				(id, user_id, purpose, code_hash, code_challenge, redirect_uri, privacy_notice_version, expires_at)
 				VALUES (:id, :userId, 'LOGIN', :hash, :challenge, :redirectUri, :version, :expiresAt)
 				""")
 			.param("id", UUID.randomUUID())
-			.param("userId", code.userId())
-			.param("hash", code.codeHash())
-			.param("challenge", code.codeChallenge())
-			.param("redirectUri", code.redirectUri())
-			.param("version", code.privacyNoticeVersion())
-			.param("expiresAt", code.expiresAt().atOffset(ZoneOffset.UTC))
+			.param("userId", userId)
+			.param("hash", codeHash)
+			.param("challenge", codeChallenge)
+			.param("redirectUri", redirectUri)
+			.param("version", privacyNoticeVersion)
+			.param("expiresAt", expiresAt.atOffset(ZoneOffset.UTC))
 			.update();
 	}
 

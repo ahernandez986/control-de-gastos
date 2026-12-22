@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
-import io.github.ahernandez986.gastos.auth.application.LoginCodeStore.NewLoginCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,8 +39,8 @@ public class FinishLogin {
 		Instant now = clock.instant();
 		UUID userId = users.findOrCreate(account, now);
 		String code = secrets.random();
-		codes.save(new NewLoginCode(userId, secrets.hash(code), codeChallenge, redirectUri, privacyNoticeVersion,
-				now.plus(CODE_LIFETIME)));
+		codes.save(userId, secrets.hash(code), codeChallenge, redirectUri, privacyNoticeVersion,
+				now.plus(CODE_LIFETIME));
 		return code;
 	}
 

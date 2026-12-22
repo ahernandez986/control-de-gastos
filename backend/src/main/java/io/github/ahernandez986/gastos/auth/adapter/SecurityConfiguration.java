@@ -63,7 +63,8 @@ class SecurityConfiguration {
 	/** What every route shares, also the callback of Google. */
 	static HttpSecurity stateless(HttpSecurity http) throws Exception {
 		return http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-			// The token travels in a header that browsers never send on their own, not in a cookie.
+			// Tokens travel in a header that browsers never send on their own. The only cookie is the one of
+			// the login with Google, read only by its callback, which the state protects.
 			.csrf(AbstractHttpConfigurer::disable)
 			.logout(AbstractHttpConfigurer::disable)
 			.requestCache(AbstractHttpConfigurer::disable);
