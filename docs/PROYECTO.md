@@ -196,6 +196,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
 
 - **[Propuesto]** Lista en una variable de entorno, nunca en el repo.
+- **[Decidido]** Por ahora solo se autorizan correos `@gmail.com`. Con otros, Google advierte que el dueño del correo pudo cambiar.
 - **[Propuesto]** Revisarla en cada inicio de sesión y renovación, usando el correo verificado por Google. Después de autorizar, la identidad sigue siendo el `sub`.
 - A quien no esté autorizado: mensaje claro, acceso al demo y no guardar sus datos.
 
