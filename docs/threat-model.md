@@ -30,7 +30,7 @@ flowchart LR
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s, que un verificador incorrecto también gasta ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Implementado (2.7) |
-| S | Entra una cuenta de Google no autorizada | Lista de correos en una variable de entorno, que solo acepta correos con `email_verified=true`. Después del primer login, la identidad es el `sub`, nunca el correo | Fase 2 |
+| S | Entra una cuenta de Google no autorizada | Lista exacta de correos en una variable de entorno, solo `@gmail.com` y con `email_verified=true`; vacía, no entra nadie. Se revisa antes de abrir la base. La identidad es el `sub`, nunca el correo | Login: implementado (2.8). Renovación: Fase 2 (2.9) |
 | S | Alguien usa un ID token ajeno, o hace que el navegador de otra persona termine su login | El `state`, el `nonce` y el PKCE ante Google son propios de cada login y viven en una sesión HTTP que termina al volver. Un regreso que no se reconoce responde 400 sin redirigir | Implementado (2.7) |
 | T | Una petición falsifica `Host` o `X-Forwarded-*` para que Google regrese a otra dirección | La dirección sale solo de la configuración | Implementado (2.7) |
 | I | Los tokens de Google quedan en memoria | Spring guarda por defecto el cliente autorizado, con el token de acceso; se reemplaza por uno que no guarda nada. El ID token solo se lee durante el regreso | Implementado (2.7) |
