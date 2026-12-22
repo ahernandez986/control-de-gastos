@@ -84,6 +84,15 @@ paths:
           schema:
             type: string
             enum: [S256]
+        - name: privacy_notice_version
+          in: query
+          required: true
+          description: >-
+            Version of the privacy notice that the app showed. It is recorded as accepted only if it
+            is still the current one when the login finishes. Otherwise the login continues, and the
+            API answers 403 until the user accepts the current version.
+          schema:
+            $ref: '#/components/schemas/PrivacyNoticeVersion'
       responses:
         '302':
           $ref: '#/components/responses/GoogleRedirect'
@@ -791,7 +800,7 @@ components:
           description: Always present for the demo, and only for it.
         privacyNotice:
           type: object
-          description: Accepted version. Absent only for the demo.
+          description: Last accepted version. Absent for the demo and for a user who has not accepted any.
           required: [version, acceptedAt]
           properties:
             version:

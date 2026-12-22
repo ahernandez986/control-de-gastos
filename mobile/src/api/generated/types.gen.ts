@@ -143,7 +143,7 @@ export type Me = {
      */
     demoEndsAt?: string;
     /**
-     * Accepted version. Absent only for the demo.
+     * Last accepted version. Absent for the demo and for a user who has not accepted any.
      */
     privacyNotice?: {
         version: PrivacyNoticeVersion;
@@ -268,6 +268,10 @@ export type StartGoogleLoginData = {
          */
         code_challenge: string;
         code_challenge_method: 'S256';
+        /**
+         * Version of the privacy notice that the app showed. It is recorded as accepted only if it is still the current one when the login finishes. Otherwise the login continues, and the API answers 403 until the user accepts the current version.
+         */
+        privacy_notice_version: PrivacyNoticeVersion;
     };
     url: '/api/v1/auth/google/start';
 };
