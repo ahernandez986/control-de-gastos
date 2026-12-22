@@ -322,3 +322,16 @@ El inicio de login, el canje, la renovación y las rutas con token de acceso lim
 **Revisiones.** Ni `qa` ni `security` encontraron fallas altas. `qa` pidió probar el tope de los contadores y el orden en la renovación. `security` corrigió cifras de los documentos: bastan 6 IP para agotar un límite global, no "muchas". También señaló dos riesgos anteriores a esta tarea, confirmados con una prueba y documentados en el [modelo de amenazas](threat-model.md): `/actuator/health` consultaba la base sin token, y un cuerpo enviado muy despacio ocupa un hilo. Por decisión del dueño, lo primero se corrigió en un PR aparte: esa ruta ya no avisa si la base falla.
 
 **Reglas rotas a propósito.** Quince, en copias del código; todas hacen fallar alguna prueba.
+
+**Comprobación en producción.** El 22 de diciembre de 2026 el login se encendió en Render, con un cliente de Google distinto del local. El dueño creó el cliente y guardó su secreto, que no pasó por la conversación. La sesión principal comprobó:
+
+| Prueba | Resultado |
+|---|---|
+| Cuerpo de más de 4 KB, con y sin longitud declarada | 413 |
+| `CF-Connecting-IP` falso | 403, lo rechaza Cloudflare |
+| 13 inicios de login; los 12 últimos, con otra IP falsa cada uno en `X-Forwarded-For` y `True-Client-IP` | 10 redirigen a Google y 3 reciben 429 |
+| 12 canjes con códigos inventados | 10 reciben 400 y 2 reciben 429 |
+| 33 renovaciones con tokens inventados | 30 reciben 401 y 3 reciben 429 |
+| Login real del dueño | Un usuario, una identidad y un código de login. Ninguna sesión, porque la app canjea el código desde la 2.15 |
+
+El límite global y el de sesión no se probaron en producción; los cubre `LimitTests`. El plan gratuito de Render no registra cada petición, así que el login real se confirmó contando filas en Neon, sin leer datos personales.
