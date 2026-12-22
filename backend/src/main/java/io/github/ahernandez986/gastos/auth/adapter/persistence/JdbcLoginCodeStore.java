@@ -1,0 +1,53 @@
+package io.github.ahernandez986.gastos.auth.adapter.persistence;
+
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.UUID;
+
+import io.github.ahernandez986.gastos.auth.application.LoginCodeStore;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+@Repository
+class JdbcLoginCodeStore implements LoginCodeStore {
+
+	private final JdbcClient jdbc;
+
+	JdbcLoginCodeStore(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	@Override
+	public void save(NewLoginCode code) {
+		jdbc.sql("""
+				INSERT INTO login_codes
+				(id, user_id, purpose, code_hash, code_challenge, redirect_uri, privacy_notice_version, expires_at)
+				VALUES (:id, :userId, 'LOGIN', :hash, :challenge, :redirectUri, :version, :expiresAt)
+				""")
+			.param("id", UUID.randomUUID())
+			.param("userId", code.userId())
+			.param("hash", code.codeHash())
+			.param("challenge", code.codeChallenge())
+			.param("redirectUri", code.redirectUri())
+			.param("version", code.privacyNoticeVersion())
+			.param("expiresAt", code.expiresAt().atOffset(ZoneOffset.UTC))
+			.update();
+	}
+
+	/** One statement, so of two simultaneous exchanges the second one waits and finds the code used. */
+	@Override
+	public Optional<UsedLoginCode> use(byte[] codeHash, Instant now) {
+		return jdbc.sql("""
+				UPDATE login_codes SET used_at = :now
+				WHERE code_hash = :hash AND purpose = 'LOGIN' AND used_at IS NULL AND expires_at > :now
+				RETURNING user_id, code_challenge
+				""")
+			.param("now", now.atOffset(ZoneOffset.UTC))
+			.param("hash", codeHash)
+			.query((row, index) -> new UsedLoginCode(row.getObject("user_id", UUID.class),
+					row.getString("code_challenge")))
+			.optional();
+	}
+
+}
