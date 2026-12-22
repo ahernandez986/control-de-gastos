@@ -119,7 +119,7 @@ flowchart LR
 ### RA-02: un token revocado puede servir tras un reinicio
 
 - **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir la lista en memoria.
-- **Riesgo:** la lista de revocación vive en memoria. Si el backend se reinicia justo después de cerrar una sesión o borrar una cuenta, su token de acceso puede servir **hasta 15 minutos y 30 segundos** desde que se emitió: 15 minutos de vigencia y 30 segundos de tolerancia de reloj. En un despliegue pasa lo mismo, porque la versión nueva no conoce lo que revocó la anterior. Quitar un correo de la lista autorizada tiene la misma ventana, porque se comprueba al renovar.
+- **Riesgo:** la lista de revocación vive en memoria. Si el backend se reinicia justo después de cerrar una sesión o borrar una cuenta, su token de acceso puede servir **hasta 15 minutos y 30 segundos** desde que se emitió: 15 minutos de vigencia y 30 segundos de tolerancia de reloj. En un despliegue pasa lo mismo, porque la versión nueva no conoce lo que revocó la anterior. Quitar un correo de la lista autorizada tiene la misma ventana, porque se comprueba al renovar. Un código de login emitido justo antes del cambio la alarga hasta 60 segundos, porque el canje no revisa la lista.
 - **Controles:**
   - La renovación consulta la base, así que esa sesión nunca obtiene otro token.
   - Borrar la cuenta y crear un token de captura exigen además un permiso de reautenticación, que se guarda en la base.
