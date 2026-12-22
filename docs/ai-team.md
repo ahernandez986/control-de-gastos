@@ -63,7 +63,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 21 dic 2026 | Fase 2: los ADR 0004 a 0011 se fusionan como Propuesto y se aceptan o reemplazan al cerrar la fase, porque se escriben antes que su código |
 | 21 dic 2026 | Fase 2: la lista de revocación dura 16 minutos y no 15, para cubrir los 30 segundos de tolerancia de reloj |
 | 21 dic 2026 | Fase 2: la especificación da por decidida la reautenticación con sesión efímera, sin depender de `auth_time` |
-| 21 dic 2026 | Fase 2: la purga borra a las 24 horas a quien no terminó el login: sin aviso aceptado, sesiones ni códigos vigentes |
+| 21 dic 2026 | Fase 2: la purga borra desde las 24 horas a quien nunca aceptó el aviso y no tiene sesiones ni códigos vigentes; casi siempre, alguien que no terminó el login |
 
 ## Revisiones y hallazgos
 
