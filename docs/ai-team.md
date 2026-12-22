@@ -77,6 +77,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: medir el proxy de Render con un servicio temporal aparte, no con una ruta en producción |
 | 22 dic 2026 | Fase 2: documentar que los límites no evitan que se agoten las horas de Neon ([RA-03](threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) |
 | 22 dic 2026 | Fase 2: `/actuator/health` deja de consultar la base, para no gastar las horas de Neon; a cambio, no avisa si la base falla |
+| 22 dic 2026 | Fase 2: la purga corre en un solo hilo en segundo plano, y no dentro de la petición que la dispara |
+| 22 dic 2026 | Fase 2: la purga bloquea también la identidad del usuario, y solo borra a quien ya no tiene ningún código ni sesión ([ADR 0009](adr/0009-purga-sin-sondeo.md)) |
+| 22 dic 2026 | Fase 2: la especificación da por decidido que los eventos no llevan datos sensibles y se conservan 90 días |
 
 ## Revisiones y hallazgos
 
@@ -335,3 +338,15 @@ El inicio de login, el canje, la renovación y las rutas con token de acceso lim
 | Login real del dueño | Un usuario, una identidad y un código de login. Ninguna sesión, porque la app canjea el código desde la 2.15 |
 
 El límite global y el de sesión no se probaron en producción; los cubre `LimitTests`. El plan gratuito de Render no registra cada petición, así que el login real se confirmó contando filas en Neon, sin leer datos personales.
+
+### Eventos de seguridad y purga (tarea 2.11)
+
+La API muestra al usuario sus eventos de los últimos 90 días, y una purga borra lo vencido sin tareas programadas. No cambiaron el contrato, el esquema ni las dependencias. El dueño aprobó el enfoque y las tres decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Hallazgo al planear:** el bloqueo que describía el ADR 0009 terminaba en un interbloqueo con un login simultáneo. Se comprobó en una base desechable antes de escribir código.
+
+**Lo que hallaron las pruebas.** ArchUnit reserva el sufijo `Event` para los eventos entre módulos, y rechazó dos registros con ese nombre.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas altas. Ambos señalaron lo mismo como medio: hasta la 2.12 nadie puede aceptar el aviso, así que quien se quede sin sesiones pierde su usuario y sus eventos desde las 24 horas. El plan aprobado ya lo decía; faltaba en el modelo de amenazas y quedaba corto en el ADR 0009. `qa` pidió dos pruebas más, que se agregaron. También notó que una conexión cortada sin aviso podría detener la purga hasta el siguiente arranque; no se corrigió, porque un límite de espera afectaría a toda la aplicación.
+
+**Reglas rotas a propósito.** Diecinueve, en copias del código. Dos no hicieron fallar nada y se corrigieron sus pruebas. Otra sigue sin prueba: la segunda comprobación antes de borrar a un usuario, porque el instante que protege no se puede provocar de forma confiable.

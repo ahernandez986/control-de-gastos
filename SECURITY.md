@@ -61,7 +61,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V7.2.4, V7.4.1, V10.4.5 | New session on login, logout ends it, refresh tokens rotate, and reuse closes the session | `SessionTests`, `GoogleLoginTests` |
 | ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh and session routes limit their attempts, and public routes reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `AttemptLimitsTests`, `ClientAddressTests` |
 | ASVS V8.2.2, API1 | A user reads only their own sessions and security events, and closes only their own sessions | `SessionTests`, `PurgeTests` |
-| ASVS V14.2.4 | Retention: expired codes, sessions, unfinished users and security events are deleted, and the events hold no email, token or address | `PurgeTests` |
+| ASVS V14.2.4 | Retention: expired codes, sessions, unfinished users and security events are deleted, and the server adds no email, token or address to the events. The device name is text that the app sends | `PurgeTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 
 ### Planned
