@@ -3,10 +3,18 @@ package io.github.ahernandez986.gastos.auth.adapter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
+import java.io.IOException;
+import java.util.Map;
+
+import io.github.ahernandez986.gastos.auth.application.AuthorizedEmails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.io.FileSystemResource;
 
 class GoogleLoginSettingsTests {
 
@@ -52,6 +60,38 @@ class GoogleLoginSettingsTests {
 		assertThat(google.getTokenUri()).isEqualTo("https://oauth2.googleapis.com/token");
 		assertThat(google.getJwkSetUri()).isEqualTo("https://www.googleapis.com/oauth2/v3/certs");
 		assertThat(google.getUserInfoEndpoint().getUri()).isNull();
+	}
+
+	@Test
+	void withoutAListOfEmailsTheApplicationStartsAndNobodyEnters() {
+		with(Map.of()).run(context -> {
+			assertThat(context).hasNotFailed();
+			assertThat(context.getBean(AuthorizedEmails.class).include("persona_inventada@gmail.com")).isFalse();
+		});
+	}
+
+	@Test
+	void aWrongListOfEmailsStopsTheStartWithoutRepeatingIt() {
+		with(Map.of("AUTH_ALLOWED_EMAILS", "private-text")).run(context -> assertThat(context).getFailure()
+			.rootCause()
+			.hasMessageContaining("AUTH_ALLOWED_EMAILS")
+			.hasMessageNotContaining("private-text"));
+	}
+
+	/** Reads the real application.yml, without the settings of the tests. */
+	private static ApplicationContextRunner with(Map<String, Object> variables) {
+		return new ApplicationContextRunner().withInitializer(context -> {
+			var sources = context.getEnvironment().getPropertySources();
+			sources.addFirst(new MapPropertySource("variables", variables));
+			try {
+				new YamlPropertySourceLoader()
+					.load("main", new FileSystemResource("src/main/resources/application.yml"))
+					.forEach(sources::addLast);
+			}
+			catch (IOException ex) {
+				throw new IllegalStateException(ex);
+			}
+		}).withUserConfiguration(GoogleLoginConfiguration.class);
 	}
 
 	@Test

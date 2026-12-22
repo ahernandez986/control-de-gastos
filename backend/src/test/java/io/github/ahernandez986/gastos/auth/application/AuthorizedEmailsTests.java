@@ -42,7 +42,7 @@ class AuthorizedEmailsTests {
 			"private-text@gmail.com,", ",private-text@gmail.com", "private-text@gmail.com;" + EMAIL,
 			"private-text+x@gmail.com", "\"private-text@gmail.com\"", "\u212Aprivate-text@gmail.com",
 			EMAIL + ",private-text" })
-	void aWrongListDoesNotStartAndIsNotRepeated(String list) {
+	void aWrongListIsRejectedWithoutRepeatingIt(String list) {
 		assertThatIllegalStateException().isThrownBy(() -> AuthorizedEmails.parse(list))
 			.withMessageContaining("AUTH_ALLOWED_EMAILS")
 			.withMessageNotContaining("private-text");
