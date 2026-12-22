@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.6.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.5.0...v0.6.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** create the auth schema ([b18579c](https://github.com/ahernandez986/control-de-gastos/commit/b18579ca6653eeceb8084b1d6069bbc22144953d))
+
+
+### Documentation
+
+* justify the auth indexes and update the data model ([07c4b2e](https://github.com/ahernandez986/control-de-gastos/commit/07c4b2ef25cc63eb50c5b78622510389669318ec))
+* make the purge safe for a login in progress ([daa7109](https://github.com/ahernandez986/control-de-gastos/commit/daa7109e57cc04fa78379d05b80edd012fbf711c))
+* purge users who never complete the login ([6025110](https://github.com/ahernandez986/control-de-gastos/commit/6025110ee4e5acd8b476a2f72374f6eb8a5bafd8))
+* record the reviews of task 2.5 ([722799b](https://github.com/ahernandez986/control-de-gastos/commit/722799b88d9b6e89678947fb0e8722486732141e))
+
+
+### Tests
+
+* **auth:** cover required columns and the remaining rules ([5fded95](https://github.com/ahernandez986/control-de-gastos/commit/5fded95039bbbe8ac8ea7e8baeaa55cafa9f5952))
+
 ## [0.5.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.4.0...v0.5.0) (2026-12-22)
 
 
