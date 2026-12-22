@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.2.2](https://github.com/ahernandez986/control-de-gastos/compare/v0.2.1...v0.2.2) (2026-12-22)
+
+
+### Bug fixes
+
+* accept only private Expo Go addresses on the reauthentication page ([60f52a9](https://github.com/ahernandez986/control-de-gastos/commit/60f52a94ea8f4c05e27bbd155d4b40aea0c9a6d4))
+* rebuild the reauthentication return address from numbers ([f0326a4](https://github.com/ahernandez986/control-de-gastos/commit/f0326a4f6776015009b697cc6420ff9421290e5b))
+
+
+### Documentation
+
+* make the reauthentication record match what was observed ([41596c7](https://github.com/ahernandez986/control-de-gastos/commit/41596c701d4a73c663b3b97daaa5cee6ac9454dd))
+* propose a temporary RA-01 exception for the reauthentication test ([e12aba0](https://github.com/ahernandez986/control-de-gastos/commit/e12aba030f769388f388e3b5b9e93e97b20692d8))
+* record that the ephemeral session forces a new Google login ([5065125](https://github.com/ahernandez986/control-de-gastos/commit/5065125a11415156299163814c72a7e514f75c49)), closes [#39](https://github.com/ahernandez986/control-de-gastos/issues/39)
+* record the approval of the temporary RA-01 exception ([a65bbc5](https://github.com/ahernandez986/control-de-gastos/commit/a65bbc5d5592fd063589544470d89b0af8ef3e40))
+* record the phase 2 owner decisions ([ccdd7ff](https://github.com/ahernandez986/control-de-gastos/commit/ccdd7ff2bcd5524f16706bda82b662636d8c0b8b))
+* withdraw the temporary RA-01 exception ([52bfe0a](https://github.com/ahernandez986/control-de-gastos/commit/52bfe0afa75e12c2581895a2ccf6f48e80fac21b))
+
 ## [0.2.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.2.0...v0.2.1) (2026-12-21)
 
 
