@@ -178,7 +178,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 **Reautenticación**
 - Borrar la cuenta o crear un token de Atajos exige un login con Google reciente.
-- **[Por validar]** Google no documenta `prompt=login` ni `max_age`. Pedir `auth_time` con el parámetro `claims`, activarlo en la consola y aceptar si fue hace menos de 5 minutos. Probar al iniciar la Fase 2 si se puede forzar un inicio de sesión nuevo; si no, decidir una alternativa con el dueño.
+- **[Decidido]** La app abre el login en una sesión efímera de iOS, que obliga a entrar de nuevo con Google. El backend acepta un ID token emitido para su propio `nonce`, con el mismo `sub` y un `iat` de menos de 5 minutos. No depende de `auth_time`, que Google no entregó en la prueba de la tarea 2.1. Ver el [ADR 0006](adr/0006-reautenticacion.md).
 
 **Tokens con prefijo**
 - **[Propuesto]** Formatos `cdg_ing_…` para Atajos y `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
