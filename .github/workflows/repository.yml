@@ -29,6 +29,12 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
       - name: Scan history
         run: '"$RUNNER_TEMP/gitleaks" git --no-banner --redact .'
+      - name: Check the rule for signing keys
+        run: scripts/check-gitleaks-rules.sh
+        env:
+          GITLEAKS: ${{ runner.temp }}/gitleaks
+      - name: Test the signing key script
+        run: node --test scripts/new-signing-key.test.mjs
 
   versions:
     name: Release config
