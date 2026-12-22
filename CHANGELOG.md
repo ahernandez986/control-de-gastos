@@ -1,5 +1,41 @@
 # Changelog
 
+## [0.8.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.7.0...v0.8.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** sign in with Google and a PKCE login code ([2c1cda4](https://github.com/ahernandez986/control-de-gastos/commit/2c1cda44fc5cd95d329c56066cfeb105472906b6))
+* **auth:** store login codes, users and sessions ([f1ee04a](https://github.com/ahernandez986/control-de-gastos/commit/f1ee04a18a2c6ec0b677b5605c1e85e0ea883134))
+
+
+### Bug fixes
+
+* **auth:** keep the database asleep while the login is off ([12b96b1](https://github.com/ahernandez986/control-de-gastos/commit/12b96b16f3f6d551f71e3cf847ac1c6da9fe1eb6))
+
+
+### Documentation
+
+* explain the Google client and the addresses of the app ([762b1e3](https://github.com/ahernandez986/control-de-gastos/commit/762b1e3f3b4d295cce063dcd294751833b09e16d))
+* list the public login routes in the threat model ([e443697](https://github.com/ahernandez986/control-de-gastos/commit/e4436976aebaa90617922863ed0e9a5a549cebf7))
+* record the reviews of task 2.7 ([073da1c](https://github.com/ahernandez986/control-de-gastos/commit/073da1c567792d11dff4ab353950571e540eb0ee))
+
+
+### Refactoring
+
+* **auth:** pass the login code without a record that holds an array ([28711a1](https://github.com/ahernandez986/control-de-gastos/commit/28711a1dc03a73219d752cbd40440731e20aec17))
+
+
+### Tests
+
+* **auth:** cover the whole login with an invented Google ([2478f93](https://github.com/ahernandez986/control-de-gastos/commit/2478f9336af171356a13410259dd684538704a2c))
+
+
+### Build and dependencies
+
+* keep the login off in the smoke test ([5c50e51](https://github.com/ahernandez986/control-de-gastos/commit/5c50e5153bb87002ca25c2663c49982284ba094e))
+* pass the Google client to Docker Compose ([e61a0db](https://github.com/ahernandez986/control-de-gastos/commit/e61a0db5dd0d15506977cdd658f0e4401b0a27d2))
+
 ## [0.7.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.6.0...v0.7.0) (2026-12-22)
 
 
