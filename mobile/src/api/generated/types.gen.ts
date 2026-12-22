@@ -269,7 +269,7 @@ export type StartGoogleLoginData = {
         code_challenge: string;
         code_challenge_method: 'S256';
         /**
-         * Version of the privacy notice that the app showed. It is recorded as accepted only if it is still the current one when the login finishes. Otherwise the login continues, and the API answers 403 until the user accepts the current version.
+         * Version of the privacy notice that the app showed. The exchange of the login code, not the callback, records it as accepted, and only if it is still the current one. Otherwise the login continues, and the API answers 403 until the user accepts the current version. A version already accepted keeps its date.
          */
         privacy_notice_version: PrivacyNoticeVersion;
     };

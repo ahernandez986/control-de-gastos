@@ -133,6 +133,21 @@ class ContractRulesTests {
 		assertThat(errors(validator.validateRequest(request.build())).isEmpty()).isEqualTo(valid);
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "", "one\ntwo", "one two", "123456789012345678901" })
+	void invalidPrivacyNoticeVersionsAreRejected(String version) {
+		assertThat(errors(validator.validateRequest(SimpleRequest.Builder.post("/api/v1/me/privacy-acceptance")
+			.withContentType("application/json")
+			.withHeader("Authorization", "Bearer invented")
+			.withBody("{\"version\": \"" + version.replace("\n", "\\n") + "\"}")
+			.build()))).isNotEmpty();
+		assertThat(errors(validator.validateRequest(SimpleRequest.Builder.post("/api/v1/me/privacy-acceptance")
+			.withContentType("application/json")
+			.withHeader("Authorization", "Bearer invented")
+			.withBody("{\"version\": \"invented-1\"}")
+			.build()))).isEmpty();
+	}
+
 	@Test
 	void theLoginNeedsThePrivacyNoticeVersion() {
 		SimpleRequest request = SimpleRequest.Builder.get("/api/v1/auth/google/start")
