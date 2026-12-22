@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.3.0...v0.3.1) (2026-12-22)
+
+
+### Documentation
+
+* add the phase 2 threats and accepted risks ([5f105e7](https://github.com/ahernandez986/control-de-gastos/commit/5f105e7b298ed59872e094a410380df74b953d26))
+* close the gaps that the reviews found in the phase 2 decisions ([df8b669](https://github.com/ahernandez986/control-de-gastos/commit/df8b6692c4230686f7eb999360c719c8645ad278))
+* cover an exposed database and reuse over the limit ([8f0f091](https://github.com/ahernandez986/control-de-gastos/commit/8f0f0914bac8a08fbfd28806880da69a77d380db))
+* propose the phase 2 architecture decisions ([592f5be](https://github.com/ahernandez986/control-de-gastos/commit/592f5be466a0539f5efd93b6f08ca814c987c1a8))
+* record the owner decisions of task 2.3 ([9f023c5](https://github.com/ahernandez986/control-de-gastos/commit/9f023c549c21abe4403b662914683907daac5721))
+* record the reviews of task 2.3 ([f7260ce](https://github.com/ahernandez986/control-de-gastos/commit/f7260cea209db81e5ef49af760d8038fb40ff057))
+* settle reauthentication in the specification ([d464fe5](https://github.com/ahernandez986/control-de-gastos/commit/d464fe50f1ccccf830f39907ced0847fd3409082))
+
 ## [0.3.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.2.2...v0.3.0) (2026-12-22)
 
 
