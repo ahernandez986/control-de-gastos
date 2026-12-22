@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.11.0...v0.11.1) (2026-12-22)
+
+
+### Documentation
+
+* record the login check in production ([21f7f32](https://github.com/ahernandez986/control-de-gastos/commit/21f7f327176e749dae237f335e145d5c251b151c))
+
 ## [0.11.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.10.0...v0.11.0) (2026-12-22)
 
 
