@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -30,10 +29,12 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /** Plays the part of Google, and is as strict as the real one with the client, the address and PKCE. */
 public class FakeGoogle implements AutoCloseable {
@@ -60,10 +61,20 @@ public class FakeGoogle implements AutoCloseable {
 			return new FakeGoogle();
 		}
 
+		/** The names that Render uses, so that application.yml is tested too. */
+		@Bean
+		DynamicPropertyRegistrar googleVariables() {
+			return variables -> {
+				variables.add("AUTH_GOOGLE_CLIENT_ID", () -> CLIENT_ID);
+				variables.add("AUTH_GOOGLE_CLIENT_SECRET", () -> CLIENT_SECRET);
+				variables.add("AUTH_GOOGLE_CALLBACK_URI", () -> CALLBACK);
+				variables.add("AUTH_APP_REDIRECT_URIS", () -> APP + ", " + OTHER_APP);
+			};
+		}
+
 		@Bean
 		@Primary
-		GoogleLogin loginWithFakeGoogle(FakeGoogle google) {
-			GoogleLogin real = GoogleLogin.parse(CLIENT_ID, CLIENT_SECRET, CALLBACK, APP + ", " + OTHER_APP);
+		GoogleLogin loginWithFakeGoogle(FakeGoogle google, @Qualifier("googleLogin") GoogleLogin real) {
 			return new GoogleLogin(ClientRegistration.withClientRegistration(real.client())
 				.tokenUri(google.address("/token"))
 				.jwkSetUri(google.address("/certs"))
@@ -80,15 +91,20 @@ public class FakeGoogle implements AutoCloseable {
 
 	public static class MovableClock extends Clock {
 
-		private volatile Duration ahead = Duration.ZERO;
+		private volatile Instant stoppedAt;
 
-		public void moveTo(Duration ahead) {
-			this.ahead = ahead;
+		public void stopAt(Instant instant) {
+			this.stoppedAt = instant;
+		}
+
+		public void resume() {
+			this.stoppedAt = null;
 		}
 
 		@Override
 		public Instant instant() {
-			return Instant.now().plus(ahead);
+			Instant stopped = stoppedAt;
+			return stopped == null ? Instant.now() : stopped;
 		}
 
 		@Override

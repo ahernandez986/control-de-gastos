@@ -44,6 +44,17 @@ class GoogleLoginSettingsTests {
 	}
 
 	@Test
+	void theAddressesOfGoogleAreTheOnesItPublishes() {
+		var google = GoogleLogin.parse("id", "secret", CALLBACK, APP).client().getProviderDetails();
+
+		assertThat(google.getIssuerUri()).isEqualTo("https://accounts.google.com");
+		assertThat(google.getAuthorizationUri()).isEqualTo("https://accounts.google.com/o/oauth2/v2/auth");
+		assertThat(google.getTokenUri()).isEqualTo("https://oauth2.googleapis.com/token");
+		assertThat(google.getJwkSetUri()).isEqualTo("https://www.googleapis.com/oauth2/v3/certs");
+		assertThat(google.getUserInfoEndpoint().getUri()).isNull();
+	}
+
+	@Test
 	void theSecretIsNotPrinted() {
 		GoogleLogin login = GoogleLogin.parse("id", "private-text", CALLBACK, APP + " , exp://192.0.2.11:8081");
 

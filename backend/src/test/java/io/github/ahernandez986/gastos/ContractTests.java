@@ -327,6 +327,12 @@ class ContractTests {
 		assertThat(errors(validator.validateResponse("/actuator/health", Request.Method.GET, response))).isNotEmpty();
 	}
 
+	/** For the errors that need an invalid request, which the contract would reject. */
+	static void assertResponseMatches(String path, HttpResponse<String> response) {
+		assertThat(errors(validator().validateResponse(path, Request.Method.valueOf(response.request().method()),
+				simple(response)))).isEmpty();
+	}
+
 	private static OpenApiInteractionValidator validator() {
 		try {
 			return OpenApiInteractionValidator.createForInlineApiSpecification(Files.readString(CONTRACT)).build();

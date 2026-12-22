@@ -23,9 +23,12 @@ class LoginExchangeController {
 
 	private static final Pattern CODE_VERIFIER = Pattern.compile("[A-Za-z0-9._~-]{43,128}");
 
+	private final GoogleLogin google;
+
 	private final ExchangeLoginCode exchangeLoginCode;
 
-	LoginExchangeController(ExchangeLoginCode exchangeLoginCode) {
+	LoginExchangeController(GoogleLogin google, ExchangeLoginCode exchangeLoginCode) {
+		this.google = google;
 		this.exchangeLoginCode = exchangeLoginCode;
 	}
 
@@ -56,7 +59,8 @@ class LoginExchangeController {
 	/** Every failure gets the same answer, which does not say what was wrong. */
 	@PostMapping(PATH)
 	ResponseEntity<Tokens> exchange(@RequestBody LoginExchange body) {
-		if (!matches(CODE, body.code()) || !matches(CODE_VERIFIER, body.codeVerifier())) {
+		// With the login turned off no code can be valid, and asking would keep the database awake.
+		if (!google.enabled() || !matches(CODE, body.code()) || !matches(CODE_VERIFIER, body.codeVerifier())) {
 			throw invalid();
 		}
 		DeviceName device;
