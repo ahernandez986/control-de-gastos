@@ -1,21 +1,57 @@
-/** Provisional values until the mockups arrive in docs/design. */
+import type { TextStyle } from 'react-native';
+
+/** Measured in the mockups of docs/design, whose README explains when to use each value. */
 export const colors = {
-  background: '#F5F7FA',
+  background: '#F7F6F3',
   surface: '#FFFFFF',
-  text: '#17212B',
-  textMuted: '#52606D',
-  primary: '#1D4ED8',
-  primaryPressed: '#1E40AF',
+  text: '#1D2524',
+  textMuted: '#5B6664',
+  primary: '#2E6B63',
+  /** Pressed state of `primary`, and text over `primarySoft`. */
+  primaryStrong: '#1F4F49',
+  primarySoft: '#E6EFEC',
   onPrimary: '#FFFFFF',
-  success: '#166534',
+  neutralSoft: '#EDEFEC',
+  /** Edges of cards and secondary buttons, which are also recognizable without them. */
+  border: '#E7E9E6',
+  buttonBorder: '#D9DEDC',
+  /** Darker than in the mockups, because an empty field is only recognizable by its edge. */
+  inputBorder: '#7A8784',
+  /** For alerts and destructive actions only, always with text or an icon. */
+  danger: '#A63A32',
   /** For alerts only, always with text or an icon. */
-  danger: '#B42318',
+  warning: '#6E4709',
+  warningSoft: '#FBF0DC',
 } as const;
 
-export const spacing = { small: 8, medium: 16, large: 24 } as const;
+export const spacing = { small: 8, medium: 16, large: 20, extraLarge: 28 } as const;
 
-export const fontSize = { body: 16, heading: 20, title: 28 } as const;
+export const radius = { badge: 8, control: 10, button: 12, banner: 14, card: 16 } as const;
 
-export const radius = 12;
+/** Apple asks for 44 points. Smaller controls in the mockups extend their area with `hitSlop`. */
+export const minTouchTarget = 44;
 
-export const minTouchTarget = 48;
+export const buttonHeight = 54;
+
+export const fontFamily = 'Manrope';
+
+const text = (
+  fontSize: number,
+  lineHeight: number,
+  fontWeight: '400' | '600' | '700',
+  letterSpacing = 0,
+) => ({ fontFamily, fontSize, lineHeight, fontWeight, letterSpacing }) satisfies TextStyle;
+
+export const typography = {
+  amount: text(40, 48, '700', -0.7),
+  hero: text(34, 42, '700', -0.7),
+  title: text(26, 34, '700', -0.3),
+  lead: text(17, 26, '400'),
+  button: text(16, 22, '600'),
+  heading: text(15, 21, '700'),
+  bodyStrong: text(15, 21, '600'),
+  body: text(15, 21, '400'),
+  label: text(14, 20, '600'),
+  small: text(13, 19, '400'),
+  caption: text(12, 17, '400'),
+} as const;

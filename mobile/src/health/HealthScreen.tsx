@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, fontSize, minTouchTarget, radius, spacing } from '../theme/tokens';
+import { buttonHeight, colors, radius, spacing, typography } from '../theme/tokens';
 import { useHealth, type HealthState } from './useHealth';
 
 interface Message {
@@ -36,7 +36,7 @@ const MESSAGES: Record<HealthState, Message> = {
     icon: '✓',
     title: 'Servidor disponible',
     detail: 'La app está conectada.',
-    color: colors.success,
+    color: colors.primary,
     action: 'Comprobar de nuevo',
   },
   unavailable: {
@@ -107,26 +107,29 @@ export function HealthScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { flexGrow: 1, justifyContent: 'center', padding: spacing.large, gap: spacing.large },
-  title: { color: colors.text, fontSize: fontSize.title, fontWeight: '700', textAlign: 'center' },
+  title: { ...typography.title, color: colors.text, textAlign: 'center' },
   card: {
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: radius,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    borderWidth: 1,
     gap: spacing.medium,
     padding: spacing.large,
   },
-  icon: { fontSize: fontSize.title, fontWeight: '700' },
-  heading: { fontSize: fontSize.heading, fontWeight: '600', textAlign: 'center' },
-  detail: { color: colors.textMuted, fontSize: fontSize.body, textAlign: 'center' },
+  icon: typography.title,
+  heading: { ...typography.heading, textAlign: 'center' },
+  detail: { ...typography.body, color: colors.textMuted, textAlign: 'center' },
   button: {
     alignItems: 'center',
+    alignSelf: 'stretch',
     backgroundColor: colors.primary,
-    borderRadius: radius,
+    borderRadius: radius.button,
     justifyContent: 'center',
-    minHeight: minTouchTarget,
+    minHeight: buttonHeight,
     paddingHorizontal: spacing.large,
     paddingVertical: spacing.small,
   },
-  pressed: { backgroundColor: colors.primaryPressed },
-  buttonText: { color: colors.onPrimary, fontSize: fontSize.body, fontWeight: '600', textAlign: 'center' },
+  pressed: { backgroundColor: colors.primaryStrong },
+  buttonText: { ...typography.button, color: colors.onPrimary, textAlign: 'center' },
 });
