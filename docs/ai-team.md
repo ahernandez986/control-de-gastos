@@ -217,4 +217,4 @@ El contrato se escribió antes que el código: 18 operaciones que las tareas 2.5
 
 **Revisiones.** `qa` y `security` no encontraron bloqueantes. Los dos notaron que las rutas con sesión no declaraban el 429 del ADR 0007, y que la prueba de operaciones pendientes chocará con Spring Security en la 2.6. Lo primero se corrigió, con una regla que lo exige; lo segundo quedó explicado en la prueba, que deberá enviar un token válido en lugar de aceptar un 401. La 2.7 debe comprobar aparte las rutas que atiende un filtro.
 
-**Pendiente de decidir antes de la 2.12:** el login no envía qué versión del aviso de privacidad vio la persona. Si cambia mientras la bienvenida está abierta, se registraría una que no leyó.
+**Versión del aviso de privacidad.** `qa` notó que el login no decía qué versión vio la persona, así que podía registrarse una que no leyó. El dueño aprobó el 21 de diciembre de 2026 que la app la envíe al iniciar el login. Solo se registra si sigue siendo la actual al terminar; si cambió, el login continúa y la app muestra la pantalla de aceptación que ya existe para los avisos nuevos.
