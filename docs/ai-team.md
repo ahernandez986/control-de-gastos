@@ -67,6 +67,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: un verificador PKCE incorrecto gasta el código de login; quien no tiene nombre en Google queda como "Usuario"; Google siempre pide elegir cuenta |
 | 22 dic 2026 | Fase 2: `auth` usa `JdbcClient` y no entidades JPA, para que el canje atómico sea un SQL visible |
 | 22 dic 2026 | Fase 2: con la configuración de Google incompleta el backend no arranca; sin ninguna variable, arranca con el login apagado |
+| 22 dic 2026 | Fase 2: solo se autorizan correos `@gmail.com` por ahora. Con otros, Google advierte que el dueño del correo pudo cambiar |
+| 22 dic 2026 | Fase 2: una lista de correos mal escrita impide arrancar; vacía o ausente, arranca y no deja entrar a nadie |
+| 22 dic 2026 | Fase 2: la 2.8 entrega solo el backend; el mensaje de cuenta no autorizada llega con la 2.15 y el demo con la 2.13 |
 
 ## Revisiones y hallazgos
 

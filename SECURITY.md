@@ -57,6 +57,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V4.1.1 | Every response declares a content type that matches the contract | `ContractTests` |
 | API9 | Every route matches the OpenAPI contract, and the contract has no route the API lacks | `ContractTests` |
 | ASVS V9.1.1, V9.1.2, V9.2.1, V9.2.3 | Access tokens need a known key, ES256, and a valid issuer, audience and dates | `AccessTokenTests`, `ContractTests` |
+| ASVS V8.2.1 | Only authorized and verified emails can sign in, and a rejected one leaves no data in the database or the logs | `GoogleLoginTests`, `AuthorizedEmailsTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 
 ### Planned
