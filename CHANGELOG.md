@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.10.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.9.0...v0.10.0) (2026-12-22)
+
+
+### Features
+
+* **auth:** reject the tokens of revoked sessions at once ([241f633](https://github.com/ahernandez986/control-de-gastos/commit/241f633eed3d4bd2b9f7c67f57d08b00d5786e24))
+* **auth:** rotate refresh tokens and close sessions ([347f788](https://github.com/ahernandez986/control-de-gastos/commit/347f78833068f683836dc93cdc82b2a6c3c1c58d))
+
+
+### Bug fixes
+
+* **auth:** reject a session when the answer to its commit is lost ([37894e4](https://github.com/ahernandez986/control-de-gastos/commit/37894e4b91b0e9e2909daaf14401f5f09d7d9d50))
+
+
+### Documentation
+
+* record how sessions are revoked after a restart ([8a82f71](https://github.com/ahernandez986/control-de-gastos/commit/8a82f7127463fbadc0f31e69bf69b7978346071c))
+* record the reviews of task 2.9 ([46ef9fb](https://github.com/ahernandez986/control-de-gastos/commit/46ef9fb436c44780b1a3f8bf38ab6875709a5ef4))
+
+
+### Tests
+
+* **auth:** make simultaneous requests coincide ([ebed64e](https://github.com/ahernandez986/control-de-gastos/commit/ebed64ece5f1977bfe8cf3ef02ca6197e448b026))
+
 ## [0.9.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.8.0...v0.9.0) (2026-12-22)
 
 
