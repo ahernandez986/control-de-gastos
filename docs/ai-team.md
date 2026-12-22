@@ -227,3 +227,7 @@ Una migración crea ocho tablas. La base impone por sí misma las reglas que má
 - **`refresh_tokens` sin índice por vencimiento**, porque se borran con su sesión. Lo explica el [ADR 0012](adr/0012-indices-de-auth.md), con las mediciones.
 - **Sin clases Java todavía.** Llegan con las tareas que las usan; la regla de ArchUnit que separa el dominio de JPA ya existe.
 - **Cuatro tablas nuevas en la sección 9 de la especificación.**
+
+**Revisiones.** Ni `qa` ni `security` encontraron bloqueantes. `qa` halló reglas sin prueba: un propósito de código desconocido, las columnas obligatorias y tres índices; ya la tienen. `security` señaló dos casos para tareas posteriores: una persona que no termina el canje queda guardada sin aviso aceptado, y un permiso no usado puede sobrevivir a la revocación de su sesión.
+
+**Hallazgos descartados, con su razón.** Exigir el nombre en la base: Google no garantiza enviarlo, así que el login fallaría; la tarea 2.7 define el valor alterno que pide el contrato. Limitar el largo de `redirect_uri`, `state` y la versión del aviso: la API ya los valida, y repetirlo obligaría a migrar si cambia el contrato.

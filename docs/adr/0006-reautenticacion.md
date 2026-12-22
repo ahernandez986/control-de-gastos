@@ -21,7 +21,7 @@ La tarea 2.1 lo probó en un iPhone con Expo Go ([resultado](../ai-team.md#reaut
 **Opción A: sesión efímera y login completo con Google.**
 
 1. La app, con su sesión vigente, pide empezar la reautenticación y envía un reto PKCE nuevo.
-2. El backend guarda una solicitud ligada al usuario, a la sesión y a ese reto, con su propio `nonce`.
+2. El backend guarda una solicitud ligada al usuario, a la sesión y a ese reto. Su `nonce` propio se crea cuando el navegador abre la solicitud, y la base guarda solo su hash.
 3. La app abre el login con `openAuthSessionAsync` y `preferEphemeralSession`, que no comparte cookies con Safari.
 4. El backend acepta el ID token solo si el `nonce` es el de esa solicitud, el `sub` de Google es el del usuario de la sesión y el `iat` es de hace menos de 5 minutos.
 5. El backend regresa a la dirección exacta de la app con un código de un solo uso, de 60 segundos. Ese código **no es el permiso** y el login por sí solo no activa nada.
