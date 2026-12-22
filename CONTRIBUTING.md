@@ -137,7 +137,7 @@ The migration password is still in the environment of the running app, because F
 
 ### Google login
 
-The login needs its four variables. Without any of them it is turned off: the application starts, and the start of the login answers 503. With only some of them the application does not start and says what is missing.
+The login needs its four variables. Without any of them it is turned off: the application starts, the start of the login answers 503, and the exchange rejects every code without asking the database. With only some of them the application does not start and says what is missing.
 
 **The client.** In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a *Web application* client for each environment, so that a leaked local secret never works in production. The only scopes are `openid`, `email` and `profile`. The authorized redirect URI is the value of `AUTH_GOOGLE_CALLBACK_URI`, compared exactly. For a local run it is `http://localhost:8080/api/v1/auth/google/callback`; Google accepts plain HTTP only for localhost, and never an IP address of the local network. Google shows the secret only when it is created: store it directly in `.env` or in Render.
 
