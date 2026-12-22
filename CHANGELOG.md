@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.11.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.10.0...v0.11.0) (2026-12-22)
+
+
+### Features
+
+* **api:** declare the answer to large bodies ([4e74550](https://github.com/ahernandez986/control-de-gastos/commit/4e74550781c69524384f9a1c345013c288fb31a8))
+* **auth:** limit attempts and the size of public requests ([9132464](https://github.com/ahernandez986/control-de-gastos/commit/9132464530044a4da39af98bb97f2eaddb81086e))
+
+
+### Bug fixes
+
+* **api:** stop the public health check from waking the database ([d07c3db](https://github.com/ahernandez986/control-de-gastos/commit/d07c3db6134b0fd34ce62bad09ffc1602d647f70))
+
+
+### Documentation
+
+* record that the health check does not use the database ([73e5bb2](https://github.com/ahernandez986/control-de-gastos/commit/73e5bb2524ced9b5adec2462ee1fb9887e1b3305))
+* record the attempt limits and the proxy of Render ([34fd612](https://github.com/ahernandez986/control-de-gastos/commit/34fd61212ed0004d3837ca13453c2de11373b569))
+* record the cause of an intermittent test ([0a9d902](https://github.com/ahernandez986/control-de-gastos/commit/0a9d90200d1f872ef1b312a2b7e8b954716b9b32))
+* record the reviews of task 2.10 ([b1e669b](https://github.com/ahernandez986/control-de-gastos/commit/b1e669bebd6ae43c93a613b761215b044222e4ff))
+
+
+### Tests
+
+* **auth:** cover the size of the counters and the order of a refresh ([058c6c8](https://github.com/ahernandez986/control-de-gastos/commit/058c6c8fcefc5a97f7f4b526e38d643f8a0a51de))
+* **auth:** give each simultaneous login its own ID token ([e9025ac](https://github.com/ahernandez986/control-de-gastos/commit/e9025ace6be296f827ba004fa4ca7b4c07c985d8))
+
 ## [0.10.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.9.0...v0.10.0) (2026-12-22)
 
 
