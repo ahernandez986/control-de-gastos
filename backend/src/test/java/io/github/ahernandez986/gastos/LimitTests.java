@@ -133,13 +133,16 @@ class LimitTests {
 
 	@Test
 	void theFormatIsCheckedBeforeCounting() throws Exception {
-		for (int i = 0; i < 15; i++) {
+		// More than the largest limit by address, which is the one of refresh.
+		for (int i = 0; i < 31; i++) {
 			assertThat(from(CLIENT).get(LoginFlow.START, Map.of("state", "x")).statusCode()).isEqualTo(400);
 			assertThat(from(CLIENT).exchange("{}").statusCode()).isEqualTo(400);
 			assertThat(refresh(from(CLIENT), "invented").statusCode()).isEqualTo(400);
 		}
 
 		assertThat(start(from(CLIENT)).statusCode()).isEqualTo(302);
+		assertThat(from(CLIENT).exchange(FakeGoogle.random(), FakeGoogle.random()).statusCode()).isEqualTo(400);
+		assertThat(refresh(from(CLIENT), unknownToken()).statusCode()).isEqualTo(401);
 	}
 
 	@Test

@@ -185,13 +185,15 @@ class GoogleLoginTests {
 		});
 	}
 
-	/** This context is not on Render, where the proxy replaces the header. */
+	/** This context is not on Render, so every one of these headers comes from the client. */
 	@Test
 	void outsideRenderAFalseAddressDoesNotAvoidTheLimit() throws Exception {
 		limitsTime.stop();
 		List<Integer> statuses = new ArrayList<>();
 		for (int i = 1; i <= 11; i++) {
-			LoginFlow flow = new LoginFlow(port, google).with("CF-Connecting-IP", "203.0.113." + i);
+			LoginFlow flow = new LoginFlow(port, google).with("CF-Connecting-IP", "203.0.113." + i)
+				.with("X-Forwarded-For", "203.0.113." + i)
+				.with("Forwarded", "for=203.0.113." + i);
 			statuses.add(flow.get(LoginFlow.START, flow.startParameters()).statusCode());
 		}
 
