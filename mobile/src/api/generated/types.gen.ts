@@ -355,6 +355,10 @@ export type ExchangeLoginCodeErrors = {
      */
     400: Problem;
     /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
      * Too many attempts
      */
     429: Problem;
@@ -392,6 +396,10 @@ export type RefreshSessionErrors = {
      */
     401: Problem;
     /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
      * Too many attempts
      */
     429: Problem;
@@ -424,6 +432,10 @@ export type StartDemoErrors = {
      * Invalid request
      */
     400: Problem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
     /**
      * Too many attempts
      */

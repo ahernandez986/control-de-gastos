@@ -167,6 +167,8 @@ paths:
           $ref: '#/components/responses/Tokens'
         '400':
           $ref: '#/components/responses/InvalidCode'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         default:
@@ -189,6 +191,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         default:
@@ -209,6 +213,8 @@ paths:
           $ref: '#/components/responses/Tokens'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -565,6 +571,12 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/PrivacyNoticeProblem'
+    ContentTooLarge:
+      description: Body of more than 4 KB
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     TooManyRequests:
       description: Too many attempts
       headers:
