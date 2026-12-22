@@ -174,7 +174,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 **Sesiones y actividad, en una pantalla "Seguridad"**
 - Lista de sesiones activas: dispositivo, fecha de inicio y último uso. Cerrar una o todas.
 - Eventos: inicio de sesión, cierre, sesión revocada, reúso de token detectado, correo retirado de la lista, token de Atajos creado o revocado, reautenticación y cuenta borrada.
-- **[Propuesto]** Sin datos sensibles en los eventos. Conservarlos 90 días.
+- **[Decidido]** Sin datos sensibles en los eventos. Conservarlos 90 días.
 
 **Reautenticación**
 - Borrar la cuenta o crear un token de Atajos exige un login con Google reciente.
