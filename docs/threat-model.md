@@ -29,8 +29,11 @@ flowchart LR
 
 | | Amenaza | Control | Estado |
 |---|---|---|---|
-| S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Fase 2 |
+| S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s, que un verificador incorrecto también gasta ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Implementado (2.7) |
 | S | Entra una cuenta de Google no autorizada | Lista de correos en una variable de entorno, que solo acepta correos con `email_verified=true`. Después del primer login, la identidad es el `sub`, nunca el correo | Fase 2 |
+| S | Alguien usa un ID token ajeno, o hace que el navegador de otra persona termine su login | El `state`, el `nonce` y el PKCE ante Google son propios de cada login y viven en una sesión HTTP que termina al volver. Un regreso que no se reconoce responde 400 sin redirigir | Implementado (2.7) |
+| T | Una petición falsifica `Host` o `X-Forwarded-*` para que Google regrese a otra dirección | La dirección sale solo de la configuración | Implementado (2.7) |
+| I | Los tokens de Google quedan en memoria | El cliente autorizado y el registro de sesiones OIDC de Spring, que los guardarían, se reemplazan por versiones que no guardan nada | Implementado (2.7) |
 | T | Alguien fabrica o altera un JWT | ES256 con llaves en JWKS y `kid`, lista cerrada de algoritmos, validación de `iss`, `aud`, `exp` y `nbf` | Fase 2 |
 | T | Alguien confunde al validador: `alg` en `none`, HS256 firmado con la llave pública o un `kid` inventado | Solo ES256. El `kid` elige entre las llaves configuradas; nunca se descarga una ni se usa la que venga en el token ([ADR 0005](adr/0005-llaves-es256-y-rotacion.md)) | Fase 2 |
 | S | Se filtra la llave privada y alguien firma tokens de cualquier usuario | Solo en una variable secreta de Render, nunca en el repositorio, en logs ni en el JWKS. Rotación de emergencia sin conservar la llave anterior; las sesiones legítimas renuevan. Si también se expuso la base, se cambian todos los secretos y se borran todas las sesiones ([ADR 0005](adr/0005-llaves-es256-y-rotacion.md)) | Fase 2 |
@@ -111,7 +114,7 @@ flowchart LR
   - Ningún token en la URL de regreso.
 - **Riesgo restante:** PKCE protege un código interceptado, pero no impide que un proyecto malicioso inicie su propio login e imite a la app.
 - **Se elimina cuando:** exista compilación nativa. Entonces se retira `exp://` y se acepta solo el esquema propio.
-- **Verificación:** pruebas de la Fase 2 para URL no listada, verificador ausente o incorrecto, código vencido y código reutilizado.
+- **Verificación:** `GoogleLoginTests` cubre la URL no listada, el verificador ausente o incorrecto, el método `plain`, el código vencido y el reutilizado, también a la vez.
 
 ### RA-02: un token revocado puede servir tras un reinicio
 

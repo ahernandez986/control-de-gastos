@@ -127,10 +127,25 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 | `DB_USERNAME`, `DB_PASSWORD` | The application role, with data access only |
 | `SPRING_FLYWAY_USER`, `SPRING_FLYWAY_PASSWORD` | The role that owns the database and runs the migrations |
 | `AUTH_SIGNING_KEYS` | The keys that sign and verify access tokens; see [Signing keys](#signing-keys) |
+| `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | The Google client; see [Google login](#google-login). **Do not set them until task 2.10 is merged**: before that there is no list of authorized emails and no limit of attempts |
+| `AUTH_GOOGLE_CALLBACK_URI` | HTTPS address of the service plus `/api/v1/auth/google/callback` |
+| `AUTH_APP_REDIRECT_URIS` | Addresses of the app that can receive a login code |
 
 Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history. The migration role must not belong to `neon_superuser` either.
 
 The migration password is still in the environment of the running app, because Flyway runs at startup. The separation protects against bugs and SQL injection through the application connection, not against someone who can run code in the process: they would get the migration role, which owns only this database.
+
+### Google login
+
+The login needs its four variables. Without any of them it is turned off: the application starts, and the start of the login answers 503. With only some of them the application does not start and says what is missing.
+
+**The client.** In [Google Auth Platform](https://console.cloud.google.com/auth/clients), create a *Web application* client for each environment, so that a leaked local secret never works in production. The only scopes are `openid`, `email` and `profile`. The authorized redirect URI is the value of `AUTH_GOOGLE_CALLBACK_URI`, compared exactly. For a local run it is `http://localhost:8080/api/v1/auth/google/callback`; Google accepts plain HTTP only for localhost, and never an IP address of the local network. Google shows the secret only when it is created: store it directly in `.env` or in Render.
+
+The *Testing* status of the Google project does not decide who can sign in: with these scopes [Google does not require being a test user](https://support.google.com/cloud/answer/15549945). That is the job of the list of authorized emails, from task 2.8.
+
+**Addresses of the app.** `AUTH_APP_REDIRECT_URIS` lists them separated by commas, without query or fragment, and they are compared character by character. In Expo Go the address is `exp://<address of the computer>:8081/--/<path>`, as `Linking.createURL('<path>')` returns it. It contains the IP address of the computer, so it changes with the network: check it when the login answers 400, and restart the backend after changing it. Real addresses go only in `.env` or in Render, never in a commit; examples use `192.0.2.10`.
+
+The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on localhost, but a phone needs HTTPS.
 
 ### Signing keys
 
