@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
 /** The user and the current session always come from the access token, never from the request. */
@@ -72,16 +73,22 @@ class SessionController {
 		userSessions.closeOthers(userId(token), sessionId(token));
 	}
 
-	@ExceptionHandler
-	ErrorResponseException closed(SessionClosedException ex) {
-		return SecurityConfiguration.unauthorized();
+	/** For every controller that checks the current session. */
+	@RestControllerAdvice
+	static class ClosedSessions {
+
+		@ExceptionHandler
+		ErrorResponseException closed(SessionClosedException ex) {
+			return SecurityConfiguration.unauthorized();
+		}
+
 	}
 
-	private static UUID userId(Jwt token) {
+	static UUID userId(Jwt token) {
 		return UUID.fromString(token.getSubject());
 	}
 
-	private static UUID sessionId(Jwt token) {
+	static UUID sessionId(Jwt token) {
 		return UUID.fromString(token.getClaimAsString("sid"));
 	}
 

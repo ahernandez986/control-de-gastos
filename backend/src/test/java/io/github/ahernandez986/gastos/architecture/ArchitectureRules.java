@@ -147,6 +147,19 @@ enum ArchitectureRules {
 		}
 	},
 
+	/** Polling would keep the serverless database awake (docs/adr/0009-purga-sin-sondeo.md). */
+	NOTHING_IS_SCHEDULED {
+		@Override
+		ArchRule in(String root) {
+			return noClasses().that()
+				.resideInAPackage(root + "..")
+				.should()
+				.dependOnClassesThat()
+				.haveNameMatching("java\\.util\\.(Timer|concurrent\\.Scheduled.*)|org\\.quartz\\..*"
+						+ "|org\\.springframework\\.scheduling\\.(TaskScheduler|(annotation|concurrent)\\..*Schedul.*)");
+		}
+	},
+
 	/** Opening a module or a package would hide violations from Spring Modulith. */
 	MODULES_STAY_CLOSED {
 		@Override

@@ -40,7 +40,7 @@ class SecurityConfiguration {
 	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH };
 
 	@Bean
-	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits) throws Exception {
+	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits, BackgroundPurge purge) throws Exception {
 		// ProblemErrorController writes the body. The reason of the rejection is not explained.
 		AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
 			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER);
@@ -65,6 +65,7 @@ class SecurityConfiguration {
 			.addFilterBefore(new BodySizeFilter(matcher(HttpMethod.POST, PUBLIC_POST_ROUTES)),
 					BearerTokenAuthenticationFilter.class)
 			.addFilterAfter(new SessionLimitFilter(limits), AuthorizationFilter.class)
+			.addFilterAfter(new PurgeFilter(purge), SessionLimitFilter.class)
 			.build();
 	}
 

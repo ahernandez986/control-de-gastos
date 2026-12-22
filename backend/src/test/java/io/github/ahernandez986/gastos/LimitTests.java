@@ -19,6 +19,7 @@ import java.util.function.Consumer;
 import com.nimbusds.jwt.JWTClaimsSet;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /** The limits of attempts and of size over HTTP, with the address that the proxy of Render writes. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "RENDER=true")
@@ -50,6 +52,10 @@ class LimitTests {
 	private static final String PROXY_HEADER = "CF-Connecting-IP";
 
 	private final AtomicInteger clients = new AtomicInteger();
+
+	/** It would delete closed sessions and use the database while these tests look at both. */
+	@MockitoBean
+	PurgeExpiredData purge;
 
 	@LocalServerPort
 	int port;
