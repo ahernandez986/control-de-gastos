@@ -22,6 +22,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 |---|---|---|
 | `Bienvenida` | La "G" del botón de Google va con sus colores oficiales sobre fondo blanco | Lo exigen las [reglas de marca de Google](https://developers.google.com/identity/branding-guidelines). Se aplica en la tarea 2.15 |
 | `Bienvenida` | El texto dice "Al continuar con Google aceptas el Aviso de privacidad", antes del botón | El demo no requiere aceptación |
+| `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo vale para quien ya había aceptado una versión. A quien nunca aceptó ninguna se le borra desde las 24 horas. La tarea 2.16 ajusta la frase | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |
 | `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |

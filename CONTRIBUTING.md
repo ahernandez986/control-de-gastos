@@ -184,7 +184,7 @@ A rejected attempt leaves only a log line, without the email, and adds one to th
 
 1. Edit the document, with a new version and date in its third line, and copy it over the one in the backend.
 2. Add the version and its SHA-256 to `PrivacyNoticeTextTests`. Never change the hash of a version already published. Update the version in `LoginFlow` too.
-3. When it is deployed, everyone must accept the new version before using the app again. Without it, the API only allows reading the notice and the profile, accepting it, signing out, refreshing, and deleting the account.
+3. When it is deployed, everyone must accept the new version before using the app again. Without it, the API only allows reading the notice and the profile, accepting it, signing out, refreshing, and deleting the account. While Render replaces the previous version, that one may still record the old notice; the person is simply asked to accept again.
 
 A new route needs the current notice by default. The exceptions are in `SecurityConfiguration`, and a test compares them with the 403 responses of the contract.
 

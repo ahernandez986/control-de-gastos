@@ -364,3 +364,7 @@ El backend sirve el aviso, registra qué versión aceptó cada usuario y, sin la
 **Pendiente antes de invitar a otras personas:** revisar el aviso contra la [ley vigente](https://www.diputados.gob.mx/LeyesBiblio/pdf/LFPDPPP.pdf). Al menos faltan la identidad y el domicilio del responsable (artículo 15), y hay que confirmar que continuar con Google cuenta como consentimiento expreso para datos financieros (artículo 7).
 
 **Reglas rotas a propósito.** Diecisiete, en copias del código. Todas hicieron fallar alguna prueba.
+
+**Revisiones.** Ninguna encontró fallas altas. `product` halló cuatro problemas en el texto del aviso: no decía cuánto duran el perfil y las compras, daba a entender que las notificaciones se eligen una por una, omitía datos de las tarjetas y contradecía la regla de las 24 horas. `qa` pidió probar el canje durante una purga y no responder como aceptado si el usuario ya no existe. `security` señaló que un token robado puede aceptar el aviso por la víctima, y tres líneas desactualizadas del modelo de amenazas. Se corrigió todo antes de publicar la versión 1.
+
+**Hallazgo descartado, con su razón.** `qa` notó que la API podría aceptar la versión como número y no como texto. Significa lo mismo y no abre ningún acceso.
