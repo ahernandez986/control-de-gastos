@@ -30,7 +30,7 @@ flowchart LR
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | S | Otro proyecto en Expo Go recibe el código de regreso | PKCE obligatorio, lista exacta de direcciones y código de un solo uso de 60 s, que un verificador incorrecto también gasta ([RA-01](#ra-01-regreso-del-login-por-exp-en-producción)) | Implementado (2.7) |
-| S | Entra una cuenta de Google no autorizada | Lista exacta de correos en una variable de entorno, solo `@gmail.com` y con `email_verified=true`; vacía, no entra nadie. Se revisa antes de abrir la base. La identidad es el `sub`, nunca el correo | Login: implementado (2.8). Renovación: Fase 2 (2.9) |
+| S | Entra una cuenta de Google no autorizada | Lista exacta de correos en una variable de entorno, solo `@gmail.com` y con `email_verified=true`; vacía, no entra nadie. Se revisa antes de abrir la base. La identidad es el `sub`, nunca el correo | Login: implementado (2.8). Renovación: implementado (2.9) |
 | S | Alguien usa un ID token ajeno, o hace que el navegador de otra persona termine su login | El `state`, el `nonce` y el PKCE ante Google son propios de cada login y viven en una sesión HTTP que termina al volver. Un regreso que no se reconoce responde 400 sin redirigir | Implementado (2.7) |
 | T | Una petición falsifica `Host` o `X-Forwarded-*` para que Google regrese a otra dirección | La dirección sale solo de la configuración | Implementado (2.7) |
 | I | Los tokens de Google quedan en memoria | Spring guarda por defecto el cliente autorizado, con el token de acceso; se reemplaza por uno que no guarda nada. El ID token solo se lee durante el regreso | Implementado (2.7) |
@@ -48,8 +48,8 @@ flowchart LR
 | D | Alguien falsifica `X-Forwarded-For` para evadir el límite por IP o bloquear a otro | Nunca se usa el primer valor, que escribe el cliente. Los límites globales y por sesión no dependen de la IP ([RA-03](#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)) | Fase 2 |
 | D | Dos renovaciones simultáneas del mismo teléfono parecen un reúso y cierran la sesión | La app hace una sola renovación a la vez. Si se pierde la respuesta, hay que entrar de nuevo; no hay periodo de gracia, porque también serviría a un ladrón ([ADR 0004](adr/0004-emision-propia-de-tokens.md)) | Fase 2 |
 | D | Alguien crea usuarios demo en masa, el único alta sin autenticar, para agotar las horas de Neon o la cuota de Gemini | Límite por IP, tope de usuarios demo activos y demo sin IA real | Fase 2 |
-| E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, aunque haya vencido, se revoca toda la sesión. Los rotados se conservan mientras viva la sesión ([ADR 0009](adr/0009-purga-sin-sondeo.md)). Riesgo restante: la sesión no tiene duración máxima, así que si la víctima nunca vuelve a abrir la app, el ladrón sigue renovando hasta que ella cierre esa sesión desde la pantalla Seguridad. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Fase 2 y 8 |
-| E | El token de una cuenta borrada o de una sesión cerrada sigue sirviendo hasta vencer | Lista en memoria de usuarios y sesiones revocados, revisada en cada petición durante 16 minutos ([ADR 0008](adr/0008-revocacion-en-memoria.md), [RA-02](#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)) | Fase 2 |
+| E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, aunque haya vencido, se revoca toda la sesión. Los rotados se conservan mientras viva la sesión ([ADR 0009](adr/0009-purga-sin-sondeo.md)). Riesgo restante: la sesión no tiene duración máxima, así que si la víctima nunca vuelve a abrir la app, el ladrón sigue renovando hasta que ella cierre esa sesión desde la pantalla Seguridad. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Rotación y reúso: implementado (2.9). Pantalla y DPoP: Fase 2 y 8 |
+| E | El token de una cuenta borrada o de una sesión cerrada sigue sirviendo hasta vencer | Lista en memoria de usuarios y sesiones revocados, revisada en cada petición durante 16 minutos ([ADR 0008](adr/0008-revocacion-en-memoria.md), [RA-02](#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)) | Sesiones: implementado (2.9). Cuentas borradas: Fase 2 (2.14) |
 
 ### Captura de notificaciones (Fase 5)
 
@@ -122,11 +122,12 @@ flowchart LR
 - **Riesgo:** la lista de revocación vive en memoria. Si el backend se reinicia justo después de cerrar una sesión o borrar una cuenta, su token de acceso puede servir **hasta 15 minutos y 30 segundos** desde que se emitió: 15 minutos de vigencia y 30 segundos de tolerancia de reloj. En un despliegue pasa lo mismo, porque la versión nueva no conoce lo que revocó la anterior. Quitar un correo de la lista autorizada tiene la misma ventana, porque se comprueba al renovar. Un código de login emitido justo antes del cambio la alarga hasta 60 segundos, porque el canje no revisa la lista.
 - **Controles:**
   - La renovación consulta la base, así que esa sesión nunca obtiene otro token.
+  - Ver y cerrar sesiones también consulta la base. Un token robado de una sesión cerrada no puede cerrar las legítimas, y al intentarlo vuelve a la lista.
   - Borrar la cuenta y crear un token de captura exigen además un permiso de reautenticación, que se guarda en la base.
   - En la Fase 2, las filas de una cuenta borrada ya no existen: ese token no encuentra datos. Desde la Fase 3 puede haber datos de otros módulos pendientes de borrar, y ese token podría leerlos o crear filas huérfanas; esa fase debe resolverlo ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)).
 - **Riesgo restante:** quien tenga el token robado de una sesión cerrada puede leer y editar los datos de ese usuario durante esa ventana.
 - **Se elimina cuando:** la revocación se comparta entre reinicios, por ejemplo al consultar la base ([ADR 0008](adr/0008-revocacion-en-memoria.md)).
-- **Verificación:** pruebas de la tarea 2.9: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia.
+- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás.
 
 ### RA-03: límites por IP que dependen del proxy de Render
 

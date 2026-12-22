@@ -58,6 +58,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | API9 | Every route matches the OpenAPI contract, and the contract has no route the API lacks | `ContractTests` |
 | ASVS V9.1.1, V9.1.2, V9.2.1, V9.2.3 | Access tokens need a known key, ES256, and a valid issuer, audience and dates | `AccessTokenTests`, `ContractTests` |
 | ASVS V8.2.1 | Only authorized and verified emails can sign in, and a rejected one leaves no data in the database or the logs | `GoogleLoginTests`, `AuthorizedEmailsTests` |
+| ASVS V7.2.4, V7.4.1, V10.4.8, V10.4.9 | New session on login, logout ends it, refresh tokens rotate, expire and can be revoked, and reuse closes the session | `SessionTests`, `GoogleLoginTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 
 ### Planned
@@ -67,7 +68,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V8.2.2, API1 | A user cannot read or change another user's data | 2 and 3 |
 | ASVS V8.2.1, API5 | The capture token can only register notifications | 5 |
 | ASVS V10.4.1, V10.4.2, V10.4.3, V10.4.6 | Exact return addresses, single-use 60-second code, PKCE | 2 |
-| ASVS V7.2.4, V7.4.1, V10.4.8, V10.4.9 | New session on login, logout ends it, refresh tokens expire and can be revoked | 2 |
 | ASVS V6.8.4, V10.3.4 | Recent Google login for sensitive actions | 2 |
 | ASVS V6.1.1, V2.4.1, API4 | Rate limits on login and capture | 2 and 5 |
 | ASVS V14.2.1 | No token or personal data in URLs | 2 |

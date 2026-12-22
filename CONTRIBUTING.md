@@ -159,7 +159,9 @@ The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on loc
 
 **To remove someone**, edit the list in Render, choose **Save and deploy**, and check that the deployment is live: if the new list is invalid, Render keeps the previous version running with the previous list. If the person changed the email of their Google account, remove the address that was in the list.
 
-The access does not end at once. The list is checked at each login and, from task 2.9, at each refresh. An access token already issued works for up to 15 minutes and 30 seconds, and a login code issued just before the change can still be exchanged for 60 seconds.
+The access does not end at once. The list is checked at each login and at each refresh, which closes the session. An access token already issued works for up to 15 minutes and 30 seconds, and a login code issued just before the change can still be exchanged for 60 seconds.
+
+Turning the login off, by removing the Google variables, also stops every refresh. The app receives 401 and people sign in again when it is back on.
 
 A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public.
 
