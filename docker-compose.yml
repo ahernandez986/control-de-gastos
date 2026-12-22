@@ -25,6 +25,11 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       # Only for local runs and the smoke test: the signing key changes on every start.
       AUTH_TEMPORARY_KEY_ALLOWED: "true"
+      # Login with Google: off unless .env has the client. See CONTRIBUTING.md.
+      AUTH_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_ID:-}
+      AUTH_GOOGLE_CLIENT_SECRET: ${AUTH_GOOGLE_CLIENT_SECRET:-}
+      AUTH_GOOGLE_CALLBACK_URI: ${AUTH_GOOGLE_CLIENT_ID:+${AUTH_GOOGLE_CALLBACK_URI:-http://localhost:8080/api/v1/auth/google/callback}}
+      AUTH_APP_REDIRECT_URIS: ${AUTH_GOOGLE_CLIENT_ID:+${AUTH_APP_REDIRECT_URIS:-}}
       # Extra JVM options; the smoke test uses it to require the AOT cache.
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:-}
     ports:
