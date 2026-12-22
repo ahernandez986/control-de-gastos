@@ -93,6 +93,16 @@ class AttemptLimitsTests {
 		assertThat(accepted(() -> refresh(session), 100)).isEqualTo(8);
 	}
 
+	/** Every address leaves a counter, even over the global limit. */
+	@Test
+	void manyAddressesDoNotUseUpTheMemory() {
+		int[] address = { 0 };
+		accepted(() -> count(PublicRoute.REFRESH, ++address[0]), AttemptLimits.MAX_COUNTERS + 2_000);
+
+		assertThat(limits.addresses(PublicRoute.REFRESH)).isPositive().isLessThanOrEqualTo(AttemptLimits.MAX_COUNTERS);
+		assertThat(accepted(() -> count(PublicRoute.REFRESH, ++address[0]), 10)).isZero();
+	}
+
 	@Test
 	void simultaneousAttemptsDoNotPassTheLimit() throws Exception {
 		UUID session = UUID.randomUUID();

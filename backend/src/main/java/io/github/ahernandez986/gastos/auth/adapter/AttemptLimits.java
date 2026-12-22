@@ -84,6 +84,11 @@ class AttemptLimits implements RefreshLimit {
 		requests.count(sessionId);
 	}
 
+	/** Addresses remembered for a route. */
+	long addresses(PublicRoute route) {
+		return byAddress.get(route).size();
+	}
+
 	private Bucket bucket(int attempts, Duration period) {
 		return Bucket.builder()
 			.addLimit(limit -> limit.capacity(attempts).refillGreedy(attempts, period))
@@ -120,6 +125,11 @@ class AttemptLimits implements RefreshLimit {
 
 		void count(K key) {
 			consume(buckets.get(key, absent -> bucket(attempts, period)));
+		}
+
+		long size() {
+			buckets.cleanUp();
+			return buckets.estimatedSize();
 		}
 
 	}
