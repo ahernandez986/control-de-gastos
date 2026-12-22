@@ -19,6 +19,7 @@ La base es la fuente de verdad de las sesiones y los tokens de renovación. Adem
 - **Cada entrada dura 16 minutos.** Un token vive 15 minutos y se acepta con 30 segundos de tolerancia ([ADR 0005](0005-llaves-es256-y-rotacion.md)). Con una lista de 15 minutos exactos, un token recién emitido volvería a servir durante esos 30 segundos.
 - Solo guarda UUID. No tiene un tamaño máximo que expulse entradas, porque expulsar una revocación la anularía. Su tamaño lo limita la cantidad de revocaciones en 16 minutos.
 - La renovación siempre consulta la base, así que una sesión revocada nunca obtiene tokens nuevos.
+- **Las rutas de sesiones también comprueban en la base que la sesión actual siga abierta.** Tras un reinicio, un token robado de una sesión cerrada podría cerrar las legítimas. Esas rutas ya consultan la base, así que cuesta poco. Si la sesión está cerrada, responden 401 y la agregan otra vez a la lista. Cerrar la sesión propia no lo necesita: solo la afecta a ella.
 
 ## Alternativas
 

@@ -70,6 +70,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: solo se autorizan correos `@gmail.com` por ahora. Con otros, Google advierte que el dueño del correo pudo cambiar |
 | 22 dic 2026 | Fase 2: una lista de correos mal escrita impide arrancar; vacía o ausente, arranca y no deja entrar a nadie |
 | 22 dic 2026 | Fase 2: la 2.8 entrega solo el backend; el mensaje de cuenta no autorizada llega con la 2.15 y el demo con la 2.13 |
+| 22 dic 2026 | Fase 2: ver y cerrar sesiones comprueba en la base que la sesión actual siga abierta |
+| 22 dic 2026 | Fase 2: con el login apagado tampoco se renueva; responde 401 sin consultar la base |
+| 22 dic 2026 | Fase 2: cada cierre de sesión deja un solo evento, según su causa |
 
 ## Revisiones y hallazgos
 
