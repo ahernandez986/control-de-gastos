@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.5.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* **api:** send the privacy notice version when the login starts ([1b87900](https://github.com/ahernandez986/control-de-gastos/commit/1b8790095fbc98820dcbc4b96dc55ee8399a7737))
+
+
+### Bug fixes
+
+* **api:** accept the privacy notice only at the code exchange ([13fe81c](https://github.com/ahernandez986/control-de-gastos/commit/13fe81c8e0c1890396d22a2b254ac6776b17100f))
+
+
+### Documentation
+
+* cover a forged acceptance of the privacy notice ([bfe4130](https://github.com/ahernandez986/control-de-gastos/commit/bfe41301cbab083da9b70b5c09cae575566e7a32))
+* record the decision on the privacy notice version ([10d4216](https://github.com/ahernandez986/control-de-gastos/commit/10d4216a6a5016267d6a86a5e5cb445c45128188))
+
 ## [0.4.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.3.1...v0.4.0) (2026-12-22)
 
 
