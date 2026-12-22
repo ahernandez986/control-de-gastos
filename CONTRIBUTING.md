@@ -54,6 +54,10 @@ CodeQL analyses Java, TypeScript, the workflows and the Python scripts on every 
 2. Regenerate the TypeScript client with `scripts/check-api-client.sh` (Node 24). The first run fails because the client changed; commit the new files in `mobile/src/api/generated` and never edit them by hand.
 3. Implement the change in the backend and add a request for each new operation to `ContractTests`, with only the required fields. Never copy an exception message into a `ProblemDetail` or a `ResponseStatusException`; tests cannot detect it.
 
+A contract can be merged before its code. Such operations go in the `NOT_BUILT` list of `ContractTests`, and the task that builds one removes it from there; the tests fail if a listed operation already answers, or if a missing one is not listed.
+
+`ContractRulesTests` checks the file itself. Every operation needs an access token except a closed list, no token goes in a URL, every 401 declares `WWW-Authenticate`, and every 429 and 503 declares `Retry-After`. A new public operation or URL parameter must be added to its lists, so that a review sees it. Do not extend a schema with `allOf`: the validator rejects the fields of the other part.
+
 CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
 
 ## Mobile app

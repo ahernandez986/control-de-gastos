@@ -56,6 +56,18 @@ class ContractTests {
 	private static final Map<String, Example> EXAMPLES = Map.of("GET /actuator/health",
 			new Example("GET", "/actuator/health", ""));
 
+	/**
+	 * Operations of the contract that no task has built yet. Remove each one in the task that builds
+	 * it; the tests fail if it stays. Empty at the end of phase 2.
+	 */
+	private static final Set<String> NOT_BUILT = Set.of("GET /.well-known/jwks.json",
+			"GET /api/v1/auth/google/start", "GET /api/v1/auth/google/callback", "POST /api/v1/auth/exchange",
+			"POST /api/v1/auth/refresh", "POST /api/v1/auth/demo", "POST /api/v1/auth/logout",
+			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
+			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance",
+			"GET /api/v1/sessions", "DELETE /api/v1/sessions/{id}", "POST /api/v1/sessions/revoke-others",
+			"GET /api/v1/security-events");
+
 	/** Routes that clients do not use. */
 	private static final Set<String> INTERNAL_ROUTES = Set.of("ANY /error", "GET /actuator",
 			"GET /actuator/health/**");
@@ -83,16 +95,29 @@ class ContractTests {
 		Set<String> missing = operations();
 		missing.removeAll(routes());
 
-		assertThat(missing).isEmpty();
+		assertThat(missing).as("operations without a route").isEqualTo(NOT_BUILT);
 		// The probe routes prove that an undocumented route is detected.
 		undocumented.removeAll(INTERNAL_ROUTES);
 		assertThat(undocumented).containsExactlyInAnyOrderElementsOf(PROBE_ROUTES);
 		assertThat(context.getBeansOfType(RouterFunction.class)).as("routes this test cannot list").isEmpty();
 	}
 
+	/** Filters, such as the Google callback, answer without a route that the previous test can list. */
+	@Test
+	void operationsNotBuiltDoNotAnswer() throws Exception {
+		for (String operation : NOT_BUILT) {
+			String[] parts = operation.split(" ");
+			String path = parts[1].replace("{id}", "00000000-0000-0000-0000-000000000000");
+
+			assertThat(send(new Example(parts[0], path, ""), "*/*").statusCode()).as(operation).isIn(404, 405);
+		}
+	}
+
 	@Test
 	void everyOperationAnswersAsTheContractSays() throws Exception {
-		assertThat(EXAMPLES.keySet()).isEqualTo(operations());
+		Set<String> built = operations();
+		built.removeAll(NOT_BUILT);
+		assertThat(EXAMPLES.keySet()).isEqualTo(built);
 
 		for (var entry : EXAMPLES.entrySet()) {
 			Example example = entry.getValue();
