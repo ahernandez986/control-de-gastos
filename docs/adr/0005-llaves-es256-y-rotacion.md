@@ -15,7 +15,7 @@ La especificación pide firmar con ES256, publicar la llave pública en `/.well-
 - **una llave activa**, con su parte privada, que firma;
 - **cero o más llaves de solo verificación**, sin parte privada, que aceptan tokens ya emitidos.
 
-No se usa un Secret File de Render, porque también se copia al contexto de compilación de Docker. En producción, el backend no arranca si falta la llave o el conjunto es inválido. En local y en CI genera una temporal.
+No se usa un Secret File de Render, porque también se copia al contexto de compilación de Docker. En producción, el backend no arranca si falta la llave o el conjunto es inválido. En local y en CI genera una temporal, y solo si `AUTH_TEMPORARY_KEY_ALLOWED` lo permite; está apagada por defecto.
 
 **Cómo se valida.** El `kid` solo elige entre las llaves configuradas. Nunca se descarga una llave ni se acepta una incluida en el token.
 

@@ -232,3 +232,19 @@ Una migración crea ocho tablas. La base impone por sí misma las reglas que má
 **Revisiones.** Ni `qa` ni `security` encontraron bloqueantes. `qa` halló reglas sin prueba: un propósito de código desconocido, las columnas obligatorias y tres índices; ya la tienen. `security` señaló dos casos para tareas posteriores: una persona que no termina el canje queda guardada sin aviso aceptado, y un permiso no usado puede sobrevivir a la revocación de su sesión.
 
 **Hallazgos descartados, con su razón.** Exigir el nombre en la base: Google no garantiza enviarlo, así que el login fallaría; la tarea 2.7 define el valor alterno que pide el contrato. Limitar el largo de `redirect_uri`, `state` y la versión del aviso: la API ya los valida, y repetirlo obligaría a migrar si cambia el contrato.
+
+### Tokens ES256 y rutas protegidas (tarea 2.6)
+
+El backend firma y valida sus tokens, publica las llaves públicas y exige un token en toda ruta, salvo una lista cerrada. Ninguna ruta entrega tokens todavía. El dueño aprobó el 21 de diciembre de 2026:
+
+- **Pasar a la 2.9 la prueba de que la renovación sigue funcionando tras rotar la llave**, porque la renovación aún no existe.
+- **`iss` y `aud` con nombres fijos**, sin la dirección de Render. Cada entorno se distingue por su propia llave.
+- **Una regla propia en gitleaks.** La configuración por defecto no detectaba una llave privada en formato JWK.
+
+**Hallazgo al leer Spring Security 7.2.1:** su selector acepta un token sin `kid` si la firma corresponde a cualquiera de las llaves. El validador propio lo rechaza.
+
+**Revisiones.** `security` no encontró fallas en el código, pero sí dos en la rotación de emergencia: la llave nueva podía entrar en un entorno aún comprometido, y cambiar las contraseñas de Neon no cierra las conexiones abiertas. Se corrigieron la guía y el ADR 0005. `qa` solo pudo leer, porque se le negó ejecutar Maven; halló dos pruebas faltantes de severidad media y cinco puntos menores, todos corregidos.
+
+**Reglas rotas a propósito.** La sesión principal quitó siete reglas, una por una. Seis hacen fallar alguna prueba; una de ellas, el validador, solo después de corregir la prueba, porque el de Spring también rechazaba el token elegido. La séptima, `STATELESS`, no cambia ninguna respuesta y queda como defensa adicional.
+
+**Arranque.** Con 0.1 CPU y 512 MB en local, en dos rondas: de 57.5 y 56.0 s a 64.5 y 57.8 s, unos 4 s más en promedio. La memoria pasa de 130 a 138 MB.
