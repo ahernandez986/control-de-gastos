@@ -33,6 +33,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.github.ahernandez986.gastos.auth.adapter.PurgeWorker;
+import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
 import io.github.ahernandez986.gastos.auth.application.SecurityEvents;
 import io.github.ahernandez986.gastos.auth.domain.SecurityEventType;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -56,6 +58,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.type.classreading.MetadataReader;
 import org.springframework.core.type.classreading.MetadataReaderFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -78,6 +81,10 @@ class SessionTests {
 
 	@MockitoSpyBean
 	SecurityEvents events;
+
+	/** It would delete closed sessions and use the database while these tests look at both. */
+	@MockitoBean
+	PurgeExpiredData purge;
 
 	@LocalServerPort
 	int port;
@@ -473,7 +480,7 @@ class SessionTests {
 	@Test
 	void afterARestartAClosedSessionCannotManageTheOthers() throws Exception {
 		Phone legitimate = signIn();
-		List<Phone> closed = List.of(signIn(), signIn(), signIn(), signIn());
+		List<Phone> closed = List.of(signIn(), signIn(), signIn(), signIn(), signIn());
 		for (Phone phone : closed) {
 			assertThat(call("POST", LOGOUT, phone).statusCode()).isEqualTo(204);
 		}
@@ -481,6 +488,7 @@ class SessionTests {
 
 		try (Restarted restarted = restart(publishedKeysAnd("invented-next"), FakeGoogle.EMAIL)) {
 			List<String[]> routes = List.of(new String[] { "GET", SESSIONS },
+					new String[] { "GET", "/api/v1/security-events" },
 					new String[] { "DELETE", SESSIONS + "/" + legitimate.session() },
 					new String[] { "POST", CLOSE_OTHERS });
 			// One closed session per route, because a rejection adds it to the list.
@@ -499,6 +507,20 @@ class SessionTests {
 		}
 		assertThat(reason(legitimate)).isNull();
 		assertThat(eventTypes()).hasSize(before);
+	}
+
+	/** The first application does not purge here, so it can only be the start of the second one. */
+	@Test
+	void theStartPurgesWhatExpired() throws Exception {
+		Phone open = signIn();
+		Phone closed = signIn();
+		assertThat(call("POST", LOGOUT, closed).statusCode()).isEqualTo(204);
+
+		try (Restarted restarted = restart(publishedKeysAnd("invented-next"), FakeGoogle.EMAIL)) {
+			assertThat(jdbc.queryForList("SELECT id FROM sessions", UUID.class)).containsExactly(open.session());
+			assertThat(eventTypes()).containsExactly("SIGNED_IN", "SIGNED_IN", "SIGNED_OUT");
+			assertThat(restarted.refresh(open).statusCode()).isEqualTo(200);
+		}
 	}
 
 	@Test
@@ -648,8 +670,8 @@ class SessionTests {
 
 	}
 
-	private Restarted restart(JWKSet signingKeys, String allowedEmails) {
-		return new Restarted(new SpringApplicationBuilder(ControlDeGastosApplication.class)
+	private Restarted restart(JWKSet signingKeys, String allowedEmails) throws Exception {
+		Restarted restarted = new Restarted(new SpringApplicationBuilder(ControlDeGastosApplication.class)
 			.initializers(context -> context.getBeanFactory()
 				.registerSingleton("withoutTestConfiguration", new WithoutTestConfiguration()))
 			.run("--server.port=0", "--spring.datasource.url=" + postgres.getJdbcUrl(),
@@ -659,6 +681,8 @@ class SessionTests {
 					"--AUTH_GOOGLE_CLIENT_SECRET=invented-client-value",
 					"--AUTH_GOOGLE_CALLBACK_URI=" + FakeGoogle.CALLBACK, "--AUTH_APP_REDIRECT_URIS=" + FakeGoogle.APP,
 					"--AUTH_ALLOWED_EMAILS=" + allowedEmails));
+		PurgeWorker.await(restarted.context());
+		return restarted;
 	}
 
 	/** The real application lives in the package of the tests, and would find their configuration. */

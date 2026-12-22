@@ -25,6 +25,7 @@ import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
 import io.github.ahernandez986.gastos.auth.application.UserStore;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.http.HttpSessionEvent;
@@ -51,6 +52,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.FilterChainProxy;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -90,6 +92,10 @@ class GoogleLoginTests {
 
 	@MockitoSpyBean
 	UserStore users;
+
+	/** It would delete closed sessions and use the database while these tests look at both. */
+	@MockitoBean
+	PurgeExpiredData purge;
 
 	@LocalServerPort
 	int port;

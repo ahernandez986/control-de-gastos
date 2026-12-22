@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +20,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -34,6 +36,10 @@ class BackendIntegrationTests {
 		}
 
 	}
+
+	/** It would delete closed sessions and use the database while these tests look at both. */
+	@MockitoBean
+	PurgeExpiredData purge;
 
 	@LocalServerPort
 	int port;

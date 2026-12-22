@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -68,7 +69,7 @@ class ContractTests {
 	 * fails the tests until it has one. The parts of a login work once, so each request is new.
 	 */
 	private Map<String, Callable<Example>> examples() {
-		return Map.of("GET /actuator/health",
+		Map<String, Callable<Example>> examples = new HashMap<>(Map.of("GET /actuator/health",
 			() -> new Example("GET", "/actuator/health", ""), "GET /.well-known/jwks.json",
 			() -> new Example("GET", "/.well-known/jwks.json", ""), "GET " + LoginFlow.START, () -> {
 				LoginFlow flow = new LoginFlow(port, google);
@@ -88,7 +89,9 @@ class ContractTests {
 			"DELETE /api/v1/sessions/{id}",
 			() -> new Example("DELETE", "/api/v1/sessions/" + phone().session(), phone()),
 			"POST /api/v1/sessions/revoke-others",
-			() -> new Example("POST", "/api/v1/sessions/revoke-others", phone()));
+			() -> new Example("POST", "/api/v1/sessions/revoke-others", phone())));
+		examples.put("GET /api/v1/security-events", () -> new Example("GET", "/api/v1/security-events", phone()));
+		return examples;
 	}
 
 	private LoginFlow.Phone phone() throws Exception {
@@ -110,8 +113,7 @@ class ContractTests {
 	 */
 	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/demo",
 			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
-			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance",
-			"GET /api/v1/security-events");
+			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance");
 
 	/** Routes that clients do not use. */
 	private static final Set<String> INTERNAL_ROUTES = Set.of("ANY /error", "GET /actuator",
