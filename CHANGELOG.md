@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.4.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.3.1...v0.4.0) (2026-12-22)
+
+
+### Features
+
+* **api:** define the auth contract ([12dff56](https://github.com/ahernandez986/control-de-gastos/commit/12dff56dc98fa5fe83d575f500835a268bd9f1ce))
+
+
+### Bug fixes
+
+* **api:** declare the attempt limit on every route with a session ([13cdb1b](https://github.com/ahernandez986/control-de-gastos/commit/13cdb1b89bdfd38ea31f0e133af4cecf84f4d3fd))
+
+
+### Documentation
+
+* apply the approved texts on events, demo and phase 0 ([7320b2a](https://github.com/ahernandez986/control-de-gastos/commit/7320b2affc543e9a044a9cce9bb99edd2de47233))
+* record the decisions and reviews of task 2.4 ([130d68b](https://github.com/ahernandez986/control-de-gastos/commit/130d68b8d8ac0db97a2ca72ec23dc3cac2dfee2b))
+
+
+### Tests
+
+* **api:** check the contract rules and the operations not built yet ([85e0874](https://github.com/ahernandez986/control-de-gastos/commit/85e08742698fa3df2abed10d44aef52473f7b799))
+
 ## [0.3.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.3.0...v0.3.1) (2026-12-22)
 
 
