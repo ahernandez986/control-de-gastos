@@ -302,3 +302,5 @@ El backend renueva sesiones con tokens que rotan, detecta el reúso y permite ve
 **Lo que hallaron las pruebas.** La primera versión registraba la lista fuera de la configuración de los tokens, que dejó de arrancar por sí sola; lo detectó `SigningKeysTests`.
 
 **Reglas rotas a propósito.** Veintiuna, en copias del código; todas hacen fallar alguna prueba.
+
+**Una prueba intermitente frenó un despliegue.** `simultaneousFirstLoginsCreateOneUser`, de la 2.7, falló una vez en `main` y Render no desplegó la versión 0.9.0. Repetida en local, falló 13 de 500 veces. El error estaba en el Google inventado de las pruebas: con dos logins a la vez, podía entregar a uno el ID token del otro. El backend lo rechazaba por el `nonce`, como debe. Corregido, pasó 300 de 300.
