@@ -60,20 +60,6 @@ class BackendIntegrationTests {
 			.isEqualTo("Control de Gastos");
 	}
 
-	// Temporary page of task 2.1 (issue #39); this test leaves with it in the second PR of the task.
-	@Test
-	void reauthSpikePageIsServedWithItsRestrictions() throws Exception {
-		HttpResponse<String> page = get("/spike/reauth.html");
-		HttpResponse<String> script = get("/spike/reauth.js");
-
-		assertThat(page.statusCode()).isEqualTo(200);
-		assertThat(page.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/html"));
-		assertThat(page.body()).contains("default-src 'none'; script-src 'self'", "content=\"no-referrer\"");
-		assertThat(script.statusCode()).isEqualTo(200);
-		assertThat(script.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).contains("javascript"));
-		assertThat(script.body()).contains("replaceState", "isPrivate", "/--/reauth").doesNotContain("console.");
-	}
-
 	private HttpResponse<String> get(String path) throws Exception {
 		try (HttpClient client = HttpClient.newHttpClient()) {
 			HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
