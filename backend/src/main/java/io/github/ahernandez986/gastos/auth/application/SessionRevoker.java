@@ -41,9 +41,12 @@ class SessionRevoker {
 			.ifPresent(device -> events.write(reason.event(), userId, sessionId, device, now));
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
+			/** If the answer to the commit is lost, the session may be closed, so its tokens are rejected. */
 			@Override
-			public void afterCommit() {
-				recentRevocations.add(sessionId);
+			public void afterCompletion(int status) {
+				if (status != STATUS_ROLLED_BACK) {
+					recentRevocations.add(sessionId);
+				}
 			}
 
 		});
