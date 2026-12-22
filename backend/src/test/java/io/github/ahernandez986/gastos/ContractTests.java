@@ -91,6 +91,10 @@ class ContractTests {
 			"POST /api/v1/sessions/revoke-others",
 			() -> new Example("POST", "/api/v1/sessions/revoke-others", phone())));
 		examples.put("GET /api/v1/security-events", () -> new Example("GET", "/api/v1/security-events", phone()));
+		examples.put("GET /api/v1/privacy-notice", () -> new Example("GET", "/api/v1/privacy-notice", ""));
+		examples.put("GET /api/v1/me", () -> new Example("GET", "/api/v1/me", phone()));
+		examples.put("POST /api/v1/me/privacy-acceptance", () -> new Example("POST", "/api/v1/me/privacy-acceptance",
+				"{\"version\":\"" + LoginFlow.NOTICE + "\"}", "", phone().accessToken()));
 		return examples;
 	}
 
@@ -113,7 +117,7 @@ class ContractTests {
 	 */
 	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/demo",
 			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
-			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance");
+			"DELETE /api/v1/me");
 
 	/** Routes that clients do not use. */
 	private static final Set<String> INTERNAL_ROUTES = Set.of("ANY /error", "GET /actuator",
@@ -124,7 +128,7 @@ class ContractTests {
 
 	/** The only routes that answer without an access token, and what they say to an empty request. */
 	private static final Map<String, Integer> PUBLIC_ROUTES = Map.of("GET /actuator/health", 200,
-			"GET /actuator/health/liveness", 200, "GET /.well-known/jwks.json", 200, "GET " + LoginFlow.START, 400,
+			"GET /actuator/health/liveness", 200, "GET /.well-known/jwks.json", 200, "GET /api/v1/privacy-notice", 200, "GET " + LoginFlow.START, 400,
 			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400, "POST " + LoginFlow.REFRESH, 400);
 
 	private record Example(String method, String path, String body, String cookie, String token) {
@@ -353,8 +357,12 @@ class ContractTests {
 
 	/** For the errors that need an invalid request, which the contract would reject. */
 	static void assertResponseMatches(String path, HttpResponse<String> response) {
-		assertThat(errors(validator().validateResponse(path, Request.Method.valueOf(response.request().method()),
-				simple(response)))).isEmpty();
+		assertResponseMatches(path, response.request().method(), response);
+	}
+
+	/** For an answer that several operations share. */
+	static void assertResponseMatches(String path, String method, HttpResponse<String> response) {
+		assertThat(errors(validator().validateResponse(path, Request.Method.valueOf(method), simple(response)))).isEmpty();
 	}
 
 	private static OpenApiInteractionValidator validator() {
@@ -397,7 +405,7 @@ class ContractTests {
 	}
 
 	private String token(Instant issuedAt) {
-		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), "invented-1", issuedAt));
+		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), LoginFlow.NOTICE, issuedAt));
 	}
 
 	private static String concrete(String path) {

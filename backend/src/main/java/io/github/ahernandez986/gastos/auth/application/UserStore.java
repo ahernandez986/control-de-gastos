@@ -1,14 +1,37 @@
 package io.github.ahernandez986.gastos.auth.application;
 
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UserStore {
+
+	/**
+	 * @param name null for a demo
+	 * @param email null for a demo
+	 * @param demoEndsAt null unless it is a demo
+	 * @param privacyNoticeVersion the accepted version, or null if the user accepted none
+	 */
+	record UserProfile(String name, String email, boolean demo, Instant demoEndsAt, String privacyNoticeVersion,
+			Instant privacyNoticeAcceptedAt) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "UserProfile";
+		}
+
+	}
 
 	/**
 	 * The user with this Google sub, created if it is the first login. The stored email becomes the one
 	 * of this login, because each refresh compares it with the list of authorized emails.
 	 */
 	UUID findOrCreate(GoogleAccount account, Instant now);
+
+	Optional<UserProfile> findProfile(UUID userId);
+
+	/** Records the version with its date, unless it is the one that the user had already accepted. */
+	void acceptPrivacyNotice(UUID userId, String version, Instant now);
 
 }

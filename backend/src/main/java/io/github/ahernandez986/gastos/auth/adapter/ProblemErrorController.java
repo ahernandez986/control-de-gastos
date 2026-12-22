@@ -1,5 +1,7 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
+import java.net.URI;
+
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.boot.webmvc.error.ErrorController;
@@ -17,14 +19,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class ProblemErrorController implements ErrorController {
 
+	/** Request attribute with the type of the problem, for the errors that the app tells apart. */
+	static final String TYPE = ProblemErrorController.class.getName() + ".type";
+
 	@RequestMapping("/error")
 	ResponseEntity<ProblemDetail> error(HttpServletRequest request) {
 		// Without the attribute, a client called this path directly.
 		int status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer code ? code
 				: HttpStatus.NOT_FOUND.value();
+		ProblemDetail problem = ProblemDetail.forStatus(status);
+		if (request.getAttribute(TYPE) instanceof URI type) {
+			problem.setType(type);
+		}
 		return ResponseEntity.status(status)
 			.contentType(MediaType.APPLICATION_PROBLEM_JSON)
-			.body(ProblemDetail.forStatus(status));
+			.body(problem);
 	}
 
 }

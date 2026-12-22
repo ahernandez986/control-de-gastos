@@ -119,7 +119,7 @@ export type ReauthenticationPermission = {
 export type PrivacyNotice = {
     version: PrivacyNoticeVersion;
     /**
-     * Text in Spanish, in Markdown.
+     * Text in Spanish, in Markdown. It includes its title, version and date.
      */
     content: string;
 };
@@ -743,6 +743,10 @@ export type AcceptPrivacyNoticeErrors = {
      * That version is no longer the current one
      */
     409: Problem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
     /**
      * Too many attempts
      */

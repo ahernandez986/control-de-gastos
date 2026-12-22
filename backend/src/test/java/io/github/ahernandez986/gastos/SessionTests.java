@@ -278,7 +278,7 @@ class SessionTests {
 	@Test
 	void theNewTokenCarriesTheAcceptedNotice() throws Exception {
 		Phone phone = signIn();
-		assertThat(phone.claims().getClaims()).doesNotContainKey("pv");
+		assertThat(phone.claims().getClaims()).containsEntry("pv", LoginFlow.NOTICE);
 		jdbc.update("UPDATE users SET privacy_notice_version = 'invented-2', privacy_notice_accepted_at = now()");
 
 		assertThat(Phone.of(refresh(phone)).claims().getClaims()).containsEntry("pv", "invented-2");
@@ -480,7 +480,7 @@ class SessionTests {
 	@Test
 	void afterARestartAClosedSessionCannotManageTheOthers() throws Exception {
 		Phone legitimate = signIn();
-		List<Phone> closed = List.of(signIn(), signIn(), signIn(), signIn(), signIn());
+		List<Phone> closed = List.of(signIn(), signIn(), signIn(), signIn(), signIn(), signIn());
 		for (Phone phone : closed) {
 			assertThat(call("POST", LOGOUT, phone).statusCode()).isEqualTo(204);
 		}
@@ -488,7 +488,7 @@ class SessionTests {
 
 		try (Restarted restarted = restart(publishedKeysAnd("invented-next"), FakeGoogle.EMAIL)) {
 			List<String[]> routes = List.of(new String[] { "GET", SESSIONS },
-					new String[] { "GET", "/api/v1/security-events" },
+					new String[] { "GET", "/api/v1/security-events" }, new String[] { "GET", "/api/v1/me" },
 					new String[] { "DELETE", SESSIONS + "/" + legitimate.session() },
 					new String[] { "POST", CLOSE_OTHERS });
 			// One closed session per route, because a rejection adds it to the list.
@@ -680,7 +680,7 @@ class SessionTests {
 					"--AUTH_SIGNING_KEYS=" + signingKeys.toString(false), "--AUTH_GOOGLE_CLIENT_ID=invented-client",
 					"--AUTH_GOOGLE_CLIENT_SECRET=invented-client-value",
 					"--AUTH_GOOGLE_CALLBACK_URI=" + FakeGoogle.CALLBACK, "--AUTH_APP_REDIRECT_URIS=" + FakeGoogle.APP,
-					"--AUTH_ALLOWED_EMAILS=" + allowedEmails));
+					"--AUTH_ALLOWED_EMAILS=" + allowedEmails, "--PRIVACY_CONTACT_EMAIL=" + FakeGoogle.CONTACT));
 		PurgeWorker.await(restarted.context());
 		return restarted;
 	}

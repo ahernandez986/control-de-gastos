@@ -124,6 +124,8 @@ export const exchangeReauthenticationCode = <ThrowOnError extends boolean = fals
 
 /**
  * Get the current privacy notice
+ *
+ * The same text for everyone. It does not check the database.
  */
 export const getPrivacyNotice = <ThrowOnError extends boolean = false>(options?: Options<GetPrivacyNoticeData, ThrowOnError>): RequestResult<GetPrivacyNoticeResponses, GetPrivacyNoticeErrors, ThrowOnError> => (options?.client ?? client).get<GetPrivacyNoticeResponses, GetPrivacyNoticeErrors, ThrowOnError>({ url: '/api/v1/privacy-notice', ...options });
 

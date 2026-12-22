@@ -42,12 +42,12 @@ class JdbcLoginCodeStore implements LoginCodeStore {
 		return jdbc.sql("""
 				UPDATE login_codes SET used_at = :now
 				WHERE code_hash = :hash AND purpose = 'LOGIN' AND used_at IS NULL AND expires_at > :now
-				RETURNING user_id, code_challenge
+				RETURNING user_id, code_challenge, privacy_notice_version
 				""")
 			.param("now", now.atOffset(ZoneOffset.UTC))
 			.param("hash", codeHash)
 			.query((row, index) -> new UsedLoginCode(row.getObject("user_id", UUID.class),
-					row.getString("code_challenge")))
+					row.getString("code_challenge"), row.getString("privacy_notice_version")))
 			.optional();
 	}
 

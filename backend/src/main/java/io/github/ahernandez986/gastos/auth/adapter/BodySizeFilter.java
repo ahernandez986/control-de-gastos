@@ -19,8 +19,9 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Rejects large bodies on the public routes, where anyone could fill the memory. It counts the bytes
- * that arrive, because Content-Length can be missing or false.
+ * Rejects large bodies on the routes that anyone can reach, where they could fill the memory, and on
+ * those that only need a small one. It counts the bytes that arrive, because Content-Length can be
+ * missing or false.
  */
 class BodySizeFilter extends OncePerRequestFilter {
 

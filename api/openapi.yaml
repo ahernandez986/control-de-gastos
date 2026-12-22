@@ -331,6 +331,7 @@ paths:
     get:
       operationId: getPrivacyNotice
       summary: Get the current privacy notice
+      description: The same text for everyone. It does not check the database.
       security: []
       responses:
         '200':
@@ -411,6 +412,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         default:
@@ -788,7 +791,7 @@ components:
           $ref: '#/components/schemas/PrivacyNoticeVersion'
         content:
           type: string
-          description: Text in Spanish, in Markdown.
+          description: Text in Spanish, in Markdown. It includes its title, version and date.
     PrivacyAcceptance:
       type: object
       required: [version]
