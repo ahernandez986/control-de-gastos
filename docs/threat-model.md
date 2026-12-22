@@ -152,7 +152,7 @@ flowchart LR
 ### RA-05: filas demo vencidas que tardan en borrarse
 
 - **Estado:** aceptado por el dueño el 21 de diciembre de 2026, al elegir la purga sin sondeo.
-- **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte.
+- **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte. Lo mismo pasa con quien nunca aceptó el aviso, que se borra desde las 24 horas: su fila sí tiene nombre, correo y `sub` de Google ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
 - **Controles:**
   - El demo deja de funcionar a las 24 horas exactas: el `exp` de sus tokens no pasa de esa hora y no tienen tolerancia de reloj ([ADR 0004](adr/0004-emision-propia-de-tokens.md)). Sus renovaciones también se rechazan, exista o no la fila.
   - Solo contiene datos inventados y no guarda correo, nombre ni IP.
