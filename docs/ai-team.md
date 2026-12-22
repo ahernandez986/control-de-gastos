@@ -218,3 +218,12 @@ El contrato se escribió antes que el código: 18 operaciones que las tareas 2.5
 **Revisiones.** `qa` y `security` no encontraron bloqueantes. Los dos notaron que las rutas con sesión no declaraban el 429 del ADR 0007, y que la prueba de operaciones pendientes chocará con Spring Security en la 2.6. Lo primero se corrigió, con una regla que lo exige; lo segundo quedó explicado en la prueba, que deberá enviar un token válido en lugar de aceptar un 401. La 2.7 debe comprobar aparte las rutas que atiende un filtro.
 
 **Versión del aviso de privacidad.** `qa` notó que el login no decía qué versión vio la persona, así que podía registrarse una que no leyó. El dueño aprobó el 21 de diciembre de 2026 que la app la envíe al iniciar el login. Se registra en el canje del código y solo si sigue siendo la actual; `security` señaló que hacerlo en el regreso de Google permitía fabricar una aceptación con un enlace; si cambió, el login continúa y la app muestra la pantalla de aceptación que ya existe para los avisos nuevos.
+
+### Esquema de autenticación (tarea 2.5)
+
+Una migración crea ocho tablas. La base impone por sí misma las reglas que más importan: un solo token de renovación activo por sesión, hashes de 32 bytes exactos y que una reautenticación no mezcle la sesión de otra persona. El dueño aprobó el 21 de diciembre de 2026:
+
+- **Columnas que el issue no mencionaba.** `login_codes` lleva usuario y sesión. `reauthentication_requests` lleva el hash de su identificador, la dirección de regreso, el `state` y la fecha de uso, porque el navegador llega solo con `request_id`. El nonce se guarda como hash.
+- **`refresh_tokens` sin índice por vencimiento**, porque se borran con su sesión. Lo explica el [ADR 0012](adr/0012-indices-de-auth.md), con las mediciones.
+- **Sin clases Java todavía.** Llegan con las tareas que las usan; la regla de ArchUnit que separa el dominio de JPA ya existe.
+- **Cuatro tablas nuevas en la sección 9 de la especificación.**

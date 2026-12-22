@@ -15,6 +15,7 @@ Cada ADR explica una decisión que cuesta revertir: el contexto, lo que se decid
 | [0009](0009-purga-sin-sondeo.md) | Purga de datos vencidos sin sondeo | Propuesto |
 | [0010](0010-navegacion-con-expo-router.md) | Navegación con Expo Router | Propuesto |
 | [0011](0011-borrado-de-cuenta-entre-modulos.md) | Borrado de cuenta entre módulos con un evento | Propuesto |
+| [0012](0012-indices-de-auth.md) | Índices de las tablas de `auth` | Propuesto |
 
 ## Cómo escribir uno
 
