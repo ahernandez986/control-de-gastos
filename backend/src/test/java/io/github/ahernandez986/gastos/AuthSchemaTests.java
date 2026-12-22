@@ -116,6 +116,7 @@ class AuthSchemaTests {
 		assertViolates("sessions_device_name_length", () -> insertSession(user, "x".repeat(61)));
 		assertViolates("security_events_device_name_length",
 				() -> insertEvent(user, null, "SIGNED_IN", "x".repeat(61)));
+		assertViolates("security_events_device_name_length", () -> insertEvent(user, null, "SIGNED_IN", ""));
 	}
 
 	@Test
@@ -210,6 +211,7 @@ class AuthSchemaTests {
 		assertViolates("login_codes_only_login_has_notice", () -> insertCode(user, null, "LOGIN", hash(), null));
 		assertViolates("login_codes_only_login_has_notice",
 				() -> insertCode(user, session, "REAUTH", hash(), "1.0"));
+		assertViolates("login_codes_purpose_known", () -> insertCode(user, null, "OTHER", hash(), null));
 	}
 
 	@Test
@@ -325,16 +327,25 @@ class AuthSchemaTests {
 		assertThat(count("users")).isEqualTo(1);
 	}
 
-	/** Exact lists, so that a review sees any new column in these tables. */
+	/** Exact lists, so that a review sees any new column. Those that accept null end in "?". */
 	@ParameterizedTest
-	@CsvSource({ "security_events, 'id,user_id,session_id,type,device_name,occurred_at'",
-			"reauthentication_requests, 'id,user_id,session_id,request_hash,code_challenge,redirect_uri,state,nonce_hash,expires_at,used_at'",
-			"reauthentication_permissions, 'id,user_id,session_id,permission_hash,expires_at,used_at'" })
-	void sensitiveTablesHaveOnlyTheseColumns(String table, String columns) {
+	@CsvSource({
+			"users, 'id name? privacy_notice_version? privacy_notice_accepted_at? is_demo expires_at? created_at'",
+			"user_identities, 'id user_id provider sub email'",
+			"sessions, 'id user_id device_name started_at last_used_at expires_at revoked_at? revocation_reason?'",
+			"refresh_tokens, 'id session_id token_hash state expires_at'",
+			"login_codes, 'id user_id session_id? purpose code_hash code_challenge redirect_uri privacy_notice_version? expires_at used_at?'",
+			"reauthentication_requests, 'id user_id session_id request_hash code_challenge redirect_uri state nonce_hash? expires_at used_at?'",
+			"reauthentication_permissions, 'id user_id session_id permission_hash expires_at used_at?'",
+			"security_events, 'id user_id? session_id? type device_name? occurred_at'" })
+	void tablesHaveOnlyTheseColumns(String table, String columns) {
 		assertThat(jdbc.queryForList(
-				"SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?",
+				"""
+						SELECT column_name || CASE is_nullable WHEN 'YES' THEN '?' ELSE '' END
+						FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ?
+						""",
 				String.class, table))
-			.containsExactlyInAnyOrder(columns.split(","));
+			.containsExactlyInAnyOrder(columns.split(" "));
 	}
 
 	@Test
@@ -354,12 +365,13 @@ class AuthSchemaTests {
 			.isEmpty();
 	}
 
-	/** ADR 0009: the purge searches by date. Refresh tokens are missing because they go with their session. */
+	/** ADR 0012. The purge searches by date, except refresh tokens, which go with their session. */
 	@ParameterizedTest
 	@CsvSource({ "users, expires_at", "sessions, expires_at", "sessions, revoked_at", "login_codes, expires_at",
 			"reauthentication_requests, expires_at", "reauthentication_permissions, expires_at",
-			"security_events, occurred_at", "refresh_tokens, session_id" })
-	void everyPurgeHasAnIndex(String table, String column) {
+			"security_events, occurred_at", "refresh_tokens, session_id", "sessions, user_id",
+			"user_identities, user_id", "security_events, 'user_id, occurred_at DESC'" })
+	void everyMeasuredIndexExists(String table, String column) {
 		assertThat(jdbc.queryForList("SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = ?",
 				String.class, table))
 			.anyMatch(index -> index.startsWith("CREATE INDEX") && index.contains("(" + column + ")"));
