@@ -1,12 +1,10 @@
 package io.github.ahernandez986.gastos.auth.application;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-import io.github.ahernandez986.gastos.auth.domain.AccessTokenClaims;
 import io.github.ahernandez986.gastos.auth.domain.DeviceName;
 import io.github.ahernandez986.gastos.auth.domain.SecurityEventType;
 import org.springframework.stereotype.Service;
@@ -16,29 +14,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ExchangeLoginCode {
 
-	static final Duration SESSION_LIFETIME = Duration.ofDays(30);
-
-	/** gitleaks knows this prefix, so a leaked token is detected. */
-	private static final String REFRESH_TOKEN_PREFIX = "cdg_rt_";
-
 	private final LoginCodeStore codes;
 
 	private final SessionStore sessions;
 
 	private final SecurityEvents events;
 
-	private final AccessTokenSigner signer;
+	private final SessionTokenIssuer tokens;
 
 	private final Secrets secrets;
 
 	private final Clock clock;
 
-	ExchangeLoginCode(LoginCodeStore codes, SessionStore sessions, SecurityEvents events, AccessTokenSigner signer,
+	ExchangeLoginCode(LoginCodeStore codes, SessionStore sessions, SecurityEvents events, SessionTokenIssuer tokens,
 			Secrets secrets, Clock clock) {
 		this.codes = codes;
 		this.sessions = sessions;
 		this.events = events;
-		this.signer = signer;
+		this.tokens = tokens;
 		this.secrets = secrets;
 		this.clock = clock;
 	}
@@ -56,13 +49,12 @@ public class ExchangeLoginCode {
 	}
 
 	private SessionTokens openSession(UUID userId, DeviceName device, Instant now) {
-		String refreshToken = REFRESH_TOKEN_PREFIX + secrets.random();
-		UUID sessionId = sessions.open(userId, device, secrets.hash(refreshToken), now, now.plus(SESSION_LIFETIME));
+		String refreshToken = tokens.newRefreshToken();
+		UUID sessionId = sessions.open(userId, device, secrets.hash(refreshToken), now,
+				now.plus(SessionTokenIssuer.SESSION_LIFETIME));
 		events.write(SecurityEventType.SIGNED_IN, userId, sessionId, device, now);
 		// Nobody has accepted a privacy notice until task 2.12 publishes it, so the token says none.
-		AccessTokenClaims claims = AccessTokenClaims.forUser(userId, sessionId, null, now);
-		return new SessionTokens(signer.sign(claims), Duration.between(claims.issuedAt(), claims.expiresAt()),
-				refreshToken);
+		return tokens.issue(userId, sessionId, null, refreshToken, now);
 	}
 
 }

@@ -81,7 +81,18 @@ class ContractTests {
 				LoginFlow flow = new LoginFlow(port, google);
 				return new Example("POST", LoginFlow.EXCHANGE,
 						LoginFlow.body(flow.code(PERSON), flow.verifier, "iPhone 15"));
-			});
+			}, "POST " + LoginFlow.REFRESH,
+			() -> new Example("POST", LoginFlow.REFRESH, LoginFlow.refreshBody(phone().refreshToken())),
+			"POST /api/v1/auth/logout", () -> new Example("POST", "/api/v1/auth/logout", phone()),
+			"GET /api/v1/sessions", () -> new Example("GET", "/api/v1/sessions", phone()),
+			"DELETE /api/v1/sessions/{id}",
+			() -> new Example("DELETE", "/api/v1/sessions/" + phone().session(), phone()),
+			"POST /api/v1/sessions/revoke-others",
+			() -> new Example("POST", "/api/v1/sessions/revoke-others", phone()));
+	}
+
+	private LoginFlow.Phone phone() throws Exception {
+		return new LoginFlow(port, google).signIn(PERSON, "iPhone 15");
 	}
 
 	private static final Consumer<JWTClaimsSet.Builder> PERSON = LoginFlow.person("100000000000000000001",
@@ -97,10 +108,9 @@ class ContractTests {
 	 * Operations of the contract that no task has built yet. Remove each one in the task that builds
 	 * it; the tests fail if it stays. Empty at the end of phase 2.
 	 */
-	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/refresh", "POST /api/v1/auth/demo", "POST /api/v1/auth/logout",
+	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/demo",
 			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
 			"GET /api/v1/privacy-notice", "GET /api/v1/me", "DELETE /api/v1/me", "POST /api/v1/me/privacy-acceptance",
-			"GET /api/v1/sessions", "DELETE /api/v1/sessions/{id}", "POST /api/v1/sessions/revoke-others",
 			"GET /api/v1/security-events");
 
 	/** Routes that clients do not use. */
@@ -113,12 +123,20 @@ class ContractTests {
 	/** The only routes that answer without an access token, and what they say to an empty request. */
 	private static final Map<String, Integer> PUBLIC_ROUTES = Map.of("GET /actuator/health", 200,
 			"GET /actuator/health/liveness", 200, "GET /.well-known/jwks.json", 200, "GET " + LoginFlow.START, 400,
-			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400);
+			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400, "POST " + LoginFlow.REFRESH, 400);
 
-	private record Example(String method, String path, String body, String cookie) {
+	private record Example(String method, String path, String body, String cookie, String token) {
 
 		Example(String method, String path, String body) {
-			this(method, path, body, "");
+			this(method, path, body, "", null);
+		}
+
+		Example(String method, String path, String body, String cookie) {
+			this(method, path, body, cookie, null);
+		}
+
+		Example(String method, String path, LoginFlow.Phone phone) {
+			this(method, path, "", "", phone.accessToken());
 		}
 
 	}
@@ -179,7 +197,7 @@ class ContractTests {
 				"POST /actuator/health", "POST /.well-known/jwks.json", "GET /.well-known/jwks.json/", "GET /login", "POST /login",
 				"GET /logout", "POST /logout"));
 		routes.addAll(List.of("POST " + LoginFlow.START, "POST " + LoginFlow.CALLBACK, "GET " + LoginFlow.CALLBACK + "/",
-				"GET " + LoginFlow.EXCHANGE, "GET /oauth2/authorization/google", "GET /login/oauth2/code/google"));
+				"GET " + LoginFlow.EXCHANGE, "GET " + LoginFlow.REFRESH, "GET /oauth2/authorization/google", "GET /login/oauth2/code/google"));
 		routes.removeAll(PUBLIC_ROUTES.keySet());
 		assertThat(routes).contains("ANY /error", "GET /actuator", "GET /actuator/health/**", "GET /probe/failure");
 
@@ -260,6 +278,10 @@ class ContractTests {
 					assertThat(response.statusCode()).as(entry.getKey()).isBetween(200, 299);
 				}
 				assertMatchesContract(response);
+				if (response.statusCode() == 204) {
+					// Without a body there is no format to ask for.
+					break;
+				}
 			}
 		}
 	}
@@ -381,7 +403,7 @@ class ContractTests {
 	}
 
 	private HttpResponse<String> send(Example example, String accept) throws Exception {
-		return send(example, accept, null);
+		return send(example, accept, example.token());
 	}
 
 	private HttpResponse<String> send(Example example, String accept, String token) throws Exception {

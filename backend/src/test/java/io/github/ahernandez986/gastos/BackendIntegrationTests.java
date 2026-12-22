@@ -9,6 +9,7 @@ import java.net.http.HttpResponse;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,6 +39,9 @@ class BackendIntegrationTests {
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	MeterRegistry metrics;
 
 	@Test
 	void healthIsUpAndHidesDetails() throws Exception {
@@ -76,6 +80,30 @@ class BackendIntegrationTests {
 		assertThat(flow.exchange(code, flow.verifier).statusCode()).isEqualTo(400);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM login_codes WHERE used_at IS NULL", Integer.class))
 			.isEqualTo(1);
+	}
+
+	@Test
+	void withTheLoginOffNobodyRefreshesNorWakesUpTheDatabase() throws Exception {
+		String token = "cdg_rt_" + FakeGoogle.random();
+		UUID user = UUID.randomUUID();
+		UUID session = UUID.randomUUID();
+		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, now())", user);
+		jdbc.update("""
+				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
+				VALUES (?, ?, 'iPhone 15', now(), now(), now() + interval '30 days')
+				""", session, user);
+		jdbc.update("""
+				INSERT INTO refresh_tokens (id, session_id, token_hash, state, expires_at)
+				VALUES (?, ?, ?, 'ACTIVE', now() + interval '30 days')
+				""", UUID.randomUUID(), session, FakeGoogle.sha256(token));
+		long connections = metrics.get("hikaricp.connections.acquire").timer().count();
+
+		HttpResponse<String> response = new LoginFlow(port, null).post(LoginFlow.REFRESH, LoginFlow.refreshBody(token),
+				null);
+
+		assertThat(response.statusCode()).isEqualTo(401);
+		ContractTests.assertResponseMatches(LoginFlow.REFRESH, response);
+		assertThat(metrics.get("hikaricp.connections.acquire").timer().count()).isEqualTo(connections);
 	}
 
 	@Test

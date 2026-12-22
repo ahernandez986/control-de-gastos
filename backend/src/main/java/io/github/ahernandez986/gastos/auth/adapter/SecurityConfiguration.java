@@ -22,23 +22,26 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.ErrorResponseException;
 
 /** Every route needs an access token, except a closed list. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = Type.SERVLET)
 class SecurityConfiguration {
 
+	private static final String BEARER = "Bearer";
+
 	/** Render checks the liveness route; if it asked for a token, no deployment would succeed. */
 	private static final String[] PUBLIC_GET_ROUTES = { "/actuator/health", "/actuator/health/liveness",
 			"/.well-known/jwks.json", GoogleLogin.START_PATH };
 
-	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH };
+	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH };
 
 	@Bean
 	SecurityFilterChain api(HttpSecurity http) throws Exception {
 		// ProblemErrorController writes the body. The reason of the rejection is not explained.
 		AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
-			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER);
 			response.sendError(HttpStatus.UNAUTHORIZED.value());
 		};
 		AccessDeniedHandler forbidden = (request, response, ex) -> response.sendError(HttpStatus.FORBIDDEN.value());
@@ -58,6 +61,13 @@ class SecurityConfiguration {
 				.accessDeniedHandler(forbidden))
 			.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
 			.build();
+	}
+
+	/** The same answer for a controller that rejects the token by itself. */
+	static ErrorResponseException unauthorized() {
+		ErrorResponseException unauthorized = new ErrorResponseException(HttpStatus.UNAUTHORIZED);
+		unauthorized.getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, BEARER);
+		return unauthorized;
 	}
 
 	/** What every route shares, also the callback of Google. */

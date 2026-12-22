@@ -1,0 +1,52 @@
+package io.github.ahernandez986.gastos.auth.application;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.UUID;
+
+import io.github.ahernandez986.gastos.auth.domain.RevocationReason;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/** The only way to revoke a session: in the database, with its event, and in the recent list. */
+@Component
+class SessionRevoker {
+
+	private final SessionStore sessions;
+
+	private final SecurityEvents events;
+
+	private final RecentRevocations recentRevocations;
+
+	private final Clock clock;
+
+	SessionRevoker(SessionStore sessions, SecurityEvents events, RecentRevocations recentRevocations, Clock clock) {
+		this.sessions = sessions;
+		this.events = events;
+		this.recentRevocations = recentRevocations;
+		this.clock = clock;
+	}
+
+	/**
+	 * A session that was already revoked leaves no other event, but its access tokens are rejected
+	 * again, because a restart empties the list.
+	 */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void revoke(UUID userId, UUID sessionId, RevocationReason reason) {
+		Instant now = clock.instant();
+		sessions.revoke(userId, sessionId, reason, now)
+			.ifPresent(device -> events.write(reason.event(), userId, sessionId, device, now));
+		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+
+			@Override
+			public void afterCommit() {
+				recentRevocations.add(sessionId);
+			}
+
+		});
+	}
+
+}
