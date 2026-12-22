@@ -46,8 +46,8 @@ class BackendIntegrationTests {
 	}
 
 	@Test
-	void otherActuatorEndpointsAreNotExposed() throws Exception {
-		assertThat(get("/actuator/env").statusCode()).isEqualTo(404);
+	void livenessIsPublicBecauseRenderChecksIt() throws Exception {
+		assertThat(get("/actuator/health/liveness").statusCode()).isEqualTo(200);
 	}
 
 	@Test

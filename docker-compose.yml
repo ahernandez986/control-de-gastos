@@ -23,6 +23,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/gastos
       DB_USERNAME: gastos
       DB_PASSWORD: ${DB_PASSWORD}
+      # Only for local runs and the smoke test: the signing key changes on every start.
+      AUTH_TEMPORARY_KEY_ALLOWED: "true"
       # Extra JVM options; the smoke test uses it to require the AOT cache.
       JAVA_TOOL_OPTIONS: ${JAVA_TOOL_OPTIONS:-}
     ports:

@@ -28,7 +28,7 @@ RUN set -eu; \
     su postgres -c "initdb -D /tmp/pg -U gastos --auth=trust" >/dev/null; \
     su postgres -c "pg_ctl -D /tmp/pg -o '-c listen_addresses=127.0.0.1' -w start" >/dev/null; \
     su postgres -c "createdb -U gastos gastos"; \
-    DB_URL=jdbc:postgresql://127.0.0.1:5432/gastos DB_USERNAME=gastos \
+    DB_URL=jdbc:postgresql://127.0.0.1:5432/gastos DB_USERNAME=gastos AUTH_TEMPORARY_KEY_ALLOWED=true \
       /opt/java/openjdk/bin/java -XX:AOTCacheOutput=app.aot -Xmx256m -XX:+ExitOnOutOfMemoryError -XX:+UseSerialGC -XX:TieredStopAtLevel=1 \
       -Dspring.context.exit=onRefresh -jar app.jar >/tmp/training.log 2>&1 \
       || { cat /tmp/training.log; exit 1; }; \
