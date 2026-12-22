@@ -204,3 +204,17 @@ Los segundos se cuentan desde que se abrió el navegador. En los cinco intentos 
 - **Limpieza en Google:** el cliente OAuth exclusivo de la prueba se borra al cerrar la tarea, con sus direcciones de regreso.
 
 **Incidente: Render dejó de desplegar `main`.** El último despliegue automático fue a las 14:10 del 21 de diciembre. Las versiones 0.2.0 y 0.2.1 y el PR #57 no se desplegaron, y Render no registró ningún evento: ni un build ni un commit ignorado. Los checks de esos commits pasaron. Con el MCP de Render, autorizado por el dueño, se lanzó un despliegue manual del último commit de `main`, que terminó en menos de 2 minutos. La causa sigue abierta; lo más probable es la conexión de Render con GitHub.
+
+### Contrato de autenticación (tarea 2.4)
+
+El contrato se escribió antes que el código: 18 operaciones que las tareas 2.5 a 2.14 construirán. El dueño aprobó el 21 de diciembre de 2026:
+
+- **Agregar `GET /api/v1/auth/reauth/start`.** El issue pedía devolver una dirección para reautenticar, pero ninguna ruta la recibía. Debe abrirse en el navegador, donde vive la cookie del login.
+- **Reautenticar con otra cuenta usa `unauthorized_account`.** La app sabe qué flujo inició, así que la lista de errores sigue teniendo tres valores.
+- **Con el login apagado, las rutas de inicio responden 503** con `Retry-After`.
+- **El dispositivo se identifica por su modelo**, no por el nombre del teléfono, que suele incluir el de la persona.
+- **`snake_case` en la URL y `camelCase` en JSON.**
+
+**Revisiones.** `qa` y `security` no encontraron bloqueantes. Los dos notaron que las rutas con sesión no declaraban el 429 del ADR 0007, y que la prueba de operaciones pendientes chocará con Spring Security en la 2.6. Lo primero se corrigió, con una regla que lo exige; lo segundo quedó explicado en la prueba, que deberá enviar un token válido en lugar de aceptar un 401. La 2.7 debe comprobar aparte las rutas que atiende un filtro.
+
+**Pendiente de decidir antes de la 2.12:** el login no envía qué versión del aviso de privacidad vio la persona. Si cambia mientras la bienvenida está abierta, se registraría una que no leyó.
