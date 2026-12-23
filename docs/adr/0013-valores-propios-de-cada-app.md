@@ -1,6 +1,6 @@
 # ADR 0013: valores propios de cada app en la configuración
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 23 de diciembre de 2026, al cerrar la plantilla del login
 - **Fecha:** 23 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 
