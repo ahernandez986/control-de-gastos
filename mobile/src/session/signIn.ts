@@ -17,7 +17,11 @@ export type SignInResult = { tokens: Tokens; requestedAt: number } | SignInFailu
 const LOGIN_CODE = /^[A-Za-z0-9_-]{43}$/;
 
 /** The code of a successful return, or why there is none. It trusts nothing that comes in the address. */
-export function readReturn(url: string, redirectUri: string, state: string): { code: string } | SignInFailure {
+export function readReturn(
+  url: string,
+  redirectUri: string,
+  state: string,
+): { code: string } | { reason: 'unauthorized' | 'cancelled' | 'failed' } {
   if (!url.startsWith(`${redirectUri}?`)) {
     return { reason: 'failed' };
   }

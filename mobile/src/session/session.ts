@@ -1,22 +1,52 @@
-import { callApi } from '../api/callApi';
+import { callApi, type ApiResult } from '../api/callApi';
 import { checkHealth } from '../api/checkHealth';
-import { getMe, logout, refreshSession, type Tokens } from '../api/generated';
+import {
+  acceptPrivacyNotice,
+  deleteMe,
+  getMe,
+  logout,
+  refreshSession,
+  type Me,
+  type Tokens,
+} from '../api/generated';
 import { createClient, type Client } from '../api/generated/client';
 import { tokenStore, type SessionTokens } from './tokenStore';
 
 export type SessionState =
   | { status: 'loading' }
-  /** `ended` if the server closed the session, not the person. */
-  | { status: 'signedOut'; ended: boolean }
-  | { status: 'signedIn' };
+  | { status: 'signedOut'; reason: SignedOutReason }
+  | {
+      status: 'signedIn';
+      demo: boolean;
+      /** Only in memory. Null until the server answers. */
+      profile: Me | null;
+      /** The last attempt to read the profile got no valid answer. */
+      profileFailed: boolean;
+      /** The person must accept the current privacy notice before going on. */
+      noticeOutdated: boolean;
+    };
+
+/**
+ * Null if the person signed out or never signed in. `ended` if the server closed the session, and
+ * `maybeDeleted` if it did so after a deletion of the account whose answer was lost.
+ */
+export type SignedOutReason = 'ended' | 'deleted' | 'maybeDeleted' | null;
+
+export type AcceptResult = 'accepted' | 'changed' | 'offline' | 'unavailable';
+
+export type DeleteResult = 'deleted' | 'permissionExpired' | 'offline' | 'unavailable';
 
 /** Renews a little early, so the token does not expire on its way to the server. */
 const EXPIRY_MARGIN_MS = 30_000;
 
-/** Longer than waking up the server and renewing the session. */
-const CHECK_TIMEOUT_MS = 150_000;
+/** For requests with a session: longer than waking up the server and renewing the tokens. */
+export const SESSION_TIMEOUT_MS = 150_000;
+
+const NOTICE_OUTDATED = '/problems/privacy-notice-outdated';
 
 const REFRESH_TOKEN = /^cdg_rt_[A-Za-z0-9_-]{43}$/;
+
+type SignedIn = Extract<SessionState, { status: 'signedIn' }>;
 
 interface Renewal {
   from: SessionTokens;
@@ -34,10 +64,14 @@ export class Session {
   private renewal: Renewal | null = null;
   /** Changes with each session, but not when its tokens are renewed. */
   private opening = 0;
+  /** Only the last check counts, so a slow answer cannot bring back an old profile. */
+  private checks = 0;
+  /** Nobody knows how the last request to delete the account ended. */
+  private deletionUnconfirmed = false;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly baseUrl: string) {
-    this.client = createClient({ baseUrl, fetch: (input) => this.send(input as Request) });
+    this.client = createClient({ baseUrl, fetch: (input) => this.sendAndRead(input as Request) });
   }
 
   readonly getState = (): SessionState => this.state;
@@ -57,34 +91,88 @@ export class Session {
     }
     if (this.state.status === 'loading') {
       this.tokens = tokens;
-      this.setState(tokens ? { status: 'signedIn' } : { status: 'signedOut', ended: false });
+      this.setState(tokens ? signedIn(tokens) : { status: 'signedOut', reason: null });
     }
   }
 
   /** Returns false if the response does not hold valid tokens. */
-  async start(response: Tokens, requestedAt: number): Promise<boolean> {
-    const tokens = this.toSessionTokens(response, requestedAt);
+  async start(response: Tokens, requestedAt: number, demo: boolean): Promise<boolean> {
+    const tokens = this.toSessionTokens(response, requestedAt, demo);
     if (!tokens) {
       return false;
     }
     this.opening += 1;
     this.tokens = tokens;
     await tokenStore.save(tokens);
-    this.setState({ status: 'signedIn' });
+    this.deletionUnconfirmed = false;
+    this.setState(signedIn(tokens));
     return true;
   }
 
-  /** Asks the server whether the session is still open. Without an answer, the session stays. */
+  /** Reads the profile, which also tells whether the session is still open. Without an answer, it stays. */
   async check(): Promise<void> {
-    if (this.tokens) {
-      await callApi((signal) => getMe({ client: this.client, signal }), CHECK_TIMEOUT_MS);
+    if (!this.tokens) {
+      return;
     }
+    const { opening } = this;
+    const number = ++this.checks;
+    this.update({ profileFailed: false });
+    const result = await this.call((signal) => getMe({ client: this.client, signal }));
+    if (this.isOpen(opening) && this.checks === number) {
+      this.update(
+        result.kind === 'ok' ? { profile: result.data, demo: result.data.demo } : { profileFailed: true },
+      );
+    }
+  }
+
+  setNoticeOutdated(noticeOutdated: boolean): void {
+    this.update({ noticeOutdated });
+  }
+
+  /** The old token keeps the old version, so accepting only ends with new tokens. It can be repeated. */
+  async acceptNotice(version: string): Promise<AcceptResult> {
+    const { opening } = this;
+    const result = await this.call((signal) =>
+      acceptPrivacyNotice({ client: this.client, body: { version }, signal }),
+    );
+    if (result.kind !== 'ok') {
+      return result.kind === 'error' && result.status === 409 ? 'changed' : failureOf(result);
+    }
+    // One that left before the acceptance may bring the old version.
+    await this.renewal?.result;
+    const renewed = this.tokens && this.isOpen(opening) ? await this.renew(this.tokens) : null;
+    if (!renewed || !this.isOpen(opening)) {
+      return 'offline';
+    }
+    this.update({ noticeOutdated: false });
+    void this.check();
+    return 'accepted';
+  }
+
+  /** If the answer is lost, trying again tells whether the account still exists. */
+  async deleteAccount(permission: string): Promise<DeleteResult> {
+    const { opening } = this;
+    const result = await this.call((signal) =>
+      deleteMe({ client: this.client, headers: { 'Reauthentication-Permission': permission }, signal }),
+    );
+    if (this.opening !== opening) {
+      return 'unavailable';
+    }
+    if (result.kind === 'ok') {
+      // Even if another request noticed first that the session no longer works.
+      await this.forget('deleted');
+      return 'deleted';
+    }
+    if (result.kind === 'no-answer' || result.status >= 500) {
+      this.deletionUnconfirmed = true;
+    }
+    return result.kind === 'error' && result.status === 403 ? 'permissionExpired' : failureOf(result);
   }
 
   /** Signs out on the phone first, so it also works without network. */
   async signOut(): Promise<void> {
     const { tokens, renewal } = this;
-    await this.forget(false);
+    await this.forget(null);
     if (tokens) {
       void this.closeOnServer(tokens, renewal);
     }
@@ -104,6 +192,20 @@ export class Session {
         signal,
       }),
     );
+  }
+
+  private call<T>(operation: (signal: AbortSignal) => Promise<{ data?: T; response?: Response }>) {
+    return callApi(operation, SESSION_TIMEOUT_MS);
+  }
+
+  /** Any request can find out that the privacy notice changed. */
+  private async sendAndRead(request: Request): Promise<Response> {
+    const { opening } = this;
+    const response = await this.send(request);
+    if (response.status === 403 && (await problemType(response)) === NOTICE_OUTDATED && this.isOpen(opening)) {
+      this.update({ noticeOutdated: true });
+    }
+    return response;
   }
 
   private async send(request: Request): Promise<Response> {
@@ -164,7 +266,7 @@ export class Session {
       this.tokens = tokens;
       await tokenStore.save(tokens);
     } else if (rejected) {
-      await this.forget(true);
+      await this.forget(this.deletionUnconfirmed ? 'maybeDeleted' : 'ended');
     }
     return tokens;
   }
@@ -185,15 +287,15 @@ export class Session {
       }),
     );
     return {
-      tokens: result.kind === 'ok' ? this.toSessionTokens(result.data, requestedAt) : null,
+      tokens: result.kind === 'ok' ? this.toSessionTokens(result.data, requestedAt, used.demo) : null,
       rejected: result.kind === 'error' && result.status === 401,
     };
   }
 
-  private toSessionTokens(tokens: Tokens, requestedAt: number): SessionTokens | null {
+  private toSessionTokens(tokens: Tokens, requestedAt: number, demo: boolean): SessionTokens | null {
     const { accessToken, refreshToken, expiresIn } = tokens;
     return accessToken && REFRESH_TOKEN.test(refreshToken ?? '') && expiresIn > 0
-      ? { accessToken, refreshToken, expiresAt: requestedAt + expiresIn * 1000, server: this.baseUrl }
+      ? { accessToken, refreshToken, expiresAt: requestedAt + expiresIn * 1000, server: this.baseUrl, demo }
       : null;
   }
 
@@ -201,17 +303,40 @@ export class Session {
     return Date.now() >= expiresAt - EXPIRY_MARGIN_MS;
   }
 
-  private async forget(ended: boolean): Promise<void> {
+  private async forget(reason: SignedOutReason): Promise<void> {
     this.tokens = null;
     await tokenStore.clear();
     if (!this.tokens) {
-      this.setState({ status: 'signedOut', ended });
+      this.setState({ status: 'signedOut', reason });
+    }
+  }
+
+  private update(change: Partial<Omit<SignedIn, 'status'>>): void {
+    if (this.state.status === 'signedIn') {
+      this.setState({ ...this.state, ...change });
     }
   }
 
   private setState(state: SessionState): void {
     this.state = state;
     this.listeners.forEach((listener) => listener());
+  }
+}
+
+function signedIn({ demo }: SessionTokens): SignedIn {
+  return { status: 'signedIn', demo, profile: null, profileFailed: false, noticeOutdated: false };
+}
+
+function failureOf(result: ApiResult<unknown>): 'offline' | 'unavailable' {
+  return result.kind === 'no-answer' ? 'offline' : 'unavailable';
+}
+
+/** Leaves the body for whoever reads the response afterwards. */
+async function problemType(response: Response): Promise<unknown> {
+  try {
+    return ((await response.clone().json()) as { type?: unknown }).type;
+  } catch {
+    return undefined;
   }
 }
 

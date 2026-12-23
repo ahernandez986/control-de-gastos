@@ -29,6 +29,13 @@ const FEATURES: { icon: LucideIcon; title: string; detail: string }[] = [
   { icon: Shield, title: 'Sin claves del banco', detail: 'Solo guardamos la terminación de tus tarjetas.' },
 ];
 
+const SIGNED_OUT_MESSAGES = {
+  ended: 'Tu sesión terminó. Para continuar, entra de nuevo.',
+  deleted: 'Tu cuenta se borró. Si entras de nuevo con Google, empezarás con una cuenta vacía.',
+  maybeDeleted:
+    'Tu sesión terminó y es probable que tu cuenta ya se haya borrado. Si entras de nuevo con Google y ya no existía, empezarás con una cuenta vacía.',
+};
+
 const DEMO = 'Probar demo sin cuenta';
 
 interface Props {
@@ -115,8 +122,8 @@ interface WelcomeProps {
 
 function Welcome({ message: attempt, onGoogle, onDemo, onOpenNotice }: WelcomeProps) {
   const state = useSessionState();
-  const ended = state.status === 'signedOut' && state.ended;
-  const message = attempt ?? (ended ? 'Tu sesión terminó. Para continuar, entra de nuevo.' : null);
+  const reason = state.status === 'signedOut' ? state.reason : null;
+  const message = attempt ?? (reason && SIGNED_OUT_MESSAGES[reason]);
   useAnnouncement(message);
 
   return (

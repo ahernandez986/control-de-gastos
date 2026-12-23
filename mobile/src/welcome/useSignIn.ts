@@ -61,7 +61,7 @@ export function useSignIn(baseUrl: string, session: Session) {
       const failure: SignInFailure | null =
         'reason' in result
           ? result
-          : (await session.start(result.tokens, result.requestedAt))
+          : (await session.start(result.tokens, result.requestedAt, method === 'demo'))
             ? null
             : { reason: 'unavailable' };
       busy.current = false;

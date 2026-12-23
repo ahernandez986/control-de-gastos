@@ -7,6 +7,8 @@ export interface SessionTokens {
   expiresAt: number;
   /** Address of the server that issued them. No other one may ever receive them. */
   server: string;
+  /** Not a secret: it lets the app show the demo banner without network. */
+  demo: boolean;
 }
 
 const KEY = 'session';
@@ -27,9 +29,9 @@ function inOrder<T>(work: () => Promise<T>): Promise<T> {
 
 function parse(value: string | null): SessionTokens | null {
   try {
-    const { accessToken, refreshToken, expiresAt, server } = JSON.parse(value ?? '{}') as Partial<SessionTokens>;
+    const { accessToken, refreshToken, expiresAt, server, demo } = JSON.parse(value ?? '{}') as Partial<SessionTokens>;
     return accessToken && refreshToken && server && typeof expiresAt === 'number'
-      ? { accessToken, refreshToken, expiresAt, server }
+      ? { accessToken, refreshToken, expiresAt, server, demo: demo === true }
       : null;
   } catch {
     return null;

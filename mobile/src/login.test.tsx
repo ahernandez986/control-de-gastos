@@ -23,12 +23,15 @@ jest.mock('./api/baseUrl');
 const NOTICE = 'GET /api/v1/privacy-notice';
 const EXCHANGE = 'POST /api/v1/auth/exchange';
 const DEMO = 'POST /api/v1/auth/demo';
+const ME = 'GET /api/v1/me';
 const HEALTH = 'GET /actuator/health';
 const CODE = 'c'.repeat(43);
 /** What the router uses instead of exp:// in tests. */
 const RETURN = 'yourscheme://auth';
 
 const notice = (version = '1') => json({ version, content: `# Aviso de privacidad\n\nVersión ${version}\n\n## Datos\n\n- **Correo:** el tuyo.` });
+const profile = (version = '1') => json({ demo: false, name: 'Mariana Ejemplo', email: 'mariana@example.com', privacyNotice: { version, acceptedAt: '2027-01-04T18:00:00Z' } });
+const demoProfile = json({ demo: true, demoEndsAt: '2027-01-05T18:00:00Z' });
 const signedInAnswer = json(tokens('access-1', REFRESH_1));
 
 const openBrowser = jest.mocked(WebBrowser.openAuthSessionAsync);
@@ -55,7 +58,7 @@ describe('sign in', () => {
 
   describe('login with Google', () => {
     it('sends PKCE, the state and the notice that it showed, and exchanges the code', async () => {
-      const { sent } = fakeServer({ [NOTICE]: [notice('1')], [EXCHANGE]: [signedInAnswer] });
+      const { sent, to } = fakeServer({ [NOTICE]: [notice('1')], [EXCHANGE]: [signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
       await open();
       expect(await screen.findByText('Al continuar con Google aceptas el')).toBeTruthy();
@@ -64,7 +67,7 @@ describe('sign in', () => {
 
       const [address, redirect] = openBrowser.mock.calls[0]!;
       const { origin, pathname, searchParams } = new URL(address);
-      const { codeVerifier } = sent.at(-1)!.body as { codeVerifier: string };
+      const { codeVerifier } = to(EXCHANGE)[0]!.body as { codeVerifier: string };
       const state = searchParams.get('state');
       expect(state).toMatch(/^[A-Za-z0-9_-]{43}$/);
       expect(codeVerifier).not.toBe(state);
@@ -77,13 +80,13 @@ describe('sign in', () => {
         privacy_notice_version: '1',
       });
       expect(redirect).toBe(RETURN);
-      expect(sent.map(({ route }) => route)).toEqual([HEALTH, NOTICE, HEALTH, NOTICE, EXCHANGE]);
-      expect(sent.at(-1)?.body).toEqual({ code: CODE, codeVerifier, deviceName: 'iPhone 15' });
+      expect(sent.slice(0, 5).map(({ route }) => route)).toEqual([HEALTH, NOTICE, HEALTH, NOTICE, EXCHANGE]);
+      expect(to(EXCHANGE)[0]?.body).toEqual({ code: CODE, codeVerifier, deviceName: 'iPhone 15' });
       expect(keychain.items.get('session')).toContain(REFRESH_1);
     });
 
     it('shows a notice that just changed before accepting it', async () => {
-      fakeServer({ [NOTICE]: [notice('1'), notice('2')], [EXCHANGE]: [signedInAnswer] });
+      fakeServer({ [NOTICE]: [notice('1'), notice('2')], [EXCHANGE]: [signedInAnswer], [ME]: [profile('2')] });
       googleReturns({ code: CODE });
       await open();
       await screen.findByText('Control de Gastos');
@@ -115,7 +118,7 @@ describe('sign in', () => {
 
     it('wakes up the server before opening the browser', async () => {
       const health = delayed();
-      const server = fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer] });
+      const server = fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
       await open();
       await screen.findByText('Control de Gastos');
@@ -148,7 +151,7 @@ describe('sign in', () => {
     });
 
     it('offers the demo to an account that is not authorized', async () => {
-      const { to } = fakeServer({ [NOTICE]: [notice()], [DEMO]: [signedInAnswer] });
+      const { to } = fakeServer({ [NOTICE]: [notice()], [DEMO]: [signedInAnswer], [ME]: [demoProfile] });
       googleReturns({ error: 'unauthorized_account' });
       await open();
       await press('Continuar con Google');
@@ -161,7 +164,7 @@ describe('sign in', () => {
     });
 
     it('explains an expired code and starts again with new values', async () => {
-      fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [problem(400), signedInAnswer] });
+      fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [problem(400), signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
       await open();
       await press('Continuar con Google');
@@ -187,7 +190,7 @@ describe('sign in', () => {
     });
 
     it('does not start two logins at once', async () => {
-      fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer] });
+      fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
       await open();
       const button = await screen.findByRole('button', { name: 'Continuar con Google' });
@@ -201,7 +204,7 @@ describe('sign in', () => {
     });
 
     it('explains that there is no network and recovers', async () => {
-      const server = fakeServer({ [HEALTH]: [noAnswer], [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer] });
+      const server = fakeServer({ [HEALTH]: [noAnswer], [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
       await open();
       await press('Continuar con Google');
@@ -240,7 +243,7 @@ describe('sign in', () => {
     });
 
     it('never opens the browser', async () => {
-      fakeServer({ [NOTICE]: [notice()], [DEMO]: [signedInAnswer] });
+      fakeServer({ [NOTICE]: [notice()], [DEMO]: [signedInAnswer], [ME]: [demoProfile] });
       await open();
       await press('Probar demo sin cuenta');
 
