@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
-import { buttonHeight, colors, radius, spacing, typography } from '../theme/tokens';
+import { buttonHeight, colors, iconBox, radius, spacing, typography } from '../theme/tokens';
 
 /**
  * Dark theme of https://developers.google.com/identity/branding-guidelines. The logo keeps its
@@ -58,10 +58,10 @@ const styles = StyleSheet.create({
   logo: {
     alignItems: 'center',
     backgroundColor: colors.surface,
-    borderRadius: 14,
-    height: 28,
+    borderRadius: iconBox.small / 2,
+    height: iconBox.small,
     justifyContent: 'center',
-    width: 28,
+    width: iconBox.small,
   },
   label: { ...typography.google, color: colors.googleText, flexShrink: 1, textAlign: 'center' },
 });

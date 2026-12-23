@@ -29,7 +29,7 @@ export const colors = {
   googleText: '#E3E3E3',
 } as const;
 
-export const spacing = { small: 8, compact: 12, medium: 16, large: 20, extraLarge: 28 } as const;
+export const spacing = { tiny: 4, small: 8, compact: 12, medium: 16, large: 20, extraLarge: 28 } as const;
 
 export const radius = { badge: 8, control: 10, button: 12, banner: 14, card: 16 } as const;
 
@@ -37,6 +37,9 @@ export const radius = { badge: 8, control: 10, button: 12, banner: 14, card: 16 
 export const minTouchTarget = 44;
 
 export const buttonHeight = 54;
+
+/** Sides of the square or circle behind an icon. */
+export const iconBox = { small: 28, medium: 36, back: 46, large: 56 } as const;
 
 export const fontFamily = 'Manrope';
 

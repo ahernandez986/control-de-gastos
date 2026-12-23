@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
 import { useAnnouncement } from './useAnnouncement';
 
 interface Props {
@@ -54,9 +54,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.primarySoft,
     borderRadius: radius.card,
-    height: 56,
+    height: iconBox.large,
     justifyContent: 'center',
-    width: 56,
+    width: iconBox.large,
   },
   dangerIcon: { backgroundColor: colors.neutralSoft },
   title: { ...typography.subtitle, color: colors.text, textAlign: 'center' },
