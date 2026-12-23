@@ -430,3 +430,9 @@ La app muestra el perfil, las sesiones y la actividad, borra la cuenta y pide ac
 **Comprobación visual.** Se compararon los mockups con capturas de una copia web temporal, que no está en el repositorio.
 
 **Vulnerabilidades.** `npm audit` marca `parse5` como alta. Solo la usa Jest y no llega a la app.
+
+**Reglas rotas a propósito.** Treinta y tres, en copias del código. Dos no hicieron fallar nada, ambas sobre cuándo sospechar que la cuenta se borró, y se corrigieron sus pruebas.
+
+**Revisiones.** Ninguna encontró fallas altas. `qa` halló que un aviso aceptado en otro dispositivo se volvía a pedir en este, porque su token conserva la versión anterior; ahora se renueva antes de preguntar. También vio que el aviso podía cambiar en pantalla sin decirlo. Las tres notaron que, tras un borrado sin respuesta, la bienvenida podía sugerir un borrado que no ocurrió, y que se podía salir con el gesto mientras se borraba. `designer` pidió distinguir un error de un éxito, adaptar las filas al texto grande y explicar una espera larga. Todo se corrigió.
+
+**Hallazgo descartado, con su razón.** El mockup muestra "Ayer" sin hora. Se conserva la hora, porque ayuda a reconocer un acceso ajeno.

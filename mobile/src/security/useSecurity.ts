@@ -10,6 +10,7 @@ import {
   type Session as DeviceSession,
 } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
+import type { Message } from '../ui/Banner';
 
 export interface SecurityData {
   sessions: DeviceSession[];
@@ -18,7 +19,10 @@ export interface SecurityData {
 
 type Failure = 'offline' | 'unavailable';
 
-const NOT_CLOSED = 'No pudimos cerrar la sesión. Revisa tu conexión e inténtalo de nuevo.';
+const NOT_CLOSED = {
+  'no-answer': 'El servidor no respondió, así que no sabemos si se cerró. Revisa la lista e inténtalo de nuevo.',
+  error: 'El servidor no pudo cerrarla. Inténtalo de nuevo en unos minutos.',
+};
 
 async function request({ client }: Session): Promise<SecurityData | Failure> {
   const [sessions, events] = await Promise.all([
@@ -34,8 +38,9 @@ async function request({ client }: Session): Promise<SecurityData | Failure> {
 export function useSecurity(session: Session) {
   const [data, setData] = useState<SecurityData | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [closing, setClosing] = useState(false);
+  const [message, setMessage] = useState<Message | null>(null);
+  /** The id of the session, or `others`. */
+  const [closing, setClosing] = useState<string | null>(null);
   const busy = useRef(false);
 
   const load = useCallback(
@@ -64,7 +69,7 @@ export function useSecurity(session: Session) {
         return;
       }
       busy.current = true;
-      setClosing(true);
+      setClosing(id ?? 'others');
       setMessage(null);
       const { client } = session;
       const result = await callApi<unknown>(
@@ -82,10 +87,12 @@ export function useSecurity(session: Session) {
               sessions: current.sessions.filter((other) => other.current || (id && other.id !== id)),
             },
         );
-        await load();
+        setMessage({ text: id ? 'La sesión se cerró.' : 'Las demás sesiones se cerraron.' });
+      } else {
+        setMessage({ text: NOT_CLOSED[result.kind === 'error' ? 'error' : 'no-answer'], failed: true });
       }
-      setMessage(!closed ? NOT_CLOSED : id ? 'La sesión se cerró.' : 'Las demás sesiones se cerraron.');
-      setClosing(false);
+      await load();
+      setClosing(null);
       busy.current = false;
     },
     [load, session],

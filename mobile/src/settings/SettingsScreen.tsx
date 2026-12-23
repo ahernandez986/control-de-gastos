@@ -48,7 +48,7 @@ export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
           <Profile demo={demo} failed={failed} profile={profile} />
           {!profile && failed && (
             <View style={styles.retry}>
-              <Button kind="secondary" label="Reintentar" onPress={() => void session?.check()} />
+              <Button compact kind="secondary" label="Reintentar" onPress={() => void session?.check()} />
             </View>
           )}
         </Card>

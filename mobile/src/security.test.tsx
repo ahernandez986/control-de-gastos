@@ -119,10 +119,27 @@ describe('security', () => {
     await press('Cerrar la sesión de iPad');
     await chooseInAlert('Cerrar');
     expect(screen.getByRole('button', { name: 'Cerrar las demás sesiones' })).toBeDisabled();
+    expect(screen.getByText('Cerrando…')).toBeTruthy();
     await act(async () => revoke.send(problem(503)));
 
-    expect(await screen.findByText(/No pudimos cerrar la sesión/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Cerrar la sesión de iPad' })).toBeEnabled();
+    expect(await screen.findByText(/El servidor no pudo cerrarla/)).toHaveStyle({ color: '#A63A32' });
+    expect(await screen.findByRole('button', { name: 'Cerrar la sesión de iPad' })).toBeEnabled();
+  });
+
+  it('checks the list again if it does not know whether the session was closed', async () => {
+    const { to } = fakeServer({
+      ...account,
+      [ROUTES.sessions]: [sessions(phone, ipad), sessions(phone)],
+      [ROUTES.events]: [events()],
+      [REVOKE_IPAD]: [noAnswer],
+    });
+    await open('/security');
+    await press('Cerrar la sesión de iPad');
+    await chooseInAlert('Cerrar');
+
+    expect(await screen.findByText(/no sabemos si se cerró/)).toBeTruthy();
+    expect(screen.queryByText('iPad')).toBeNull();
+    expect(to(ROUTES.sessions)).toHaveLength(2);
   });
 
   it('shows the type, the device and the date of each event, and reuse as an alert', async () => {

@@ -85,6 +85,7 @@ describe('notice update', () => {
       [ROUTES.notice]: [notice('1')],
       [ROUTES.sessions]: [outdated],
       [ROUTES.events]: [outdated],
+      [ROUTES.refresh]: [renewed],
     });
     await open('/settings');
     await screen.findByText('Mariana Ejemplo');
@@ -94,6 +95,36 @@ describe('notice update', () => {
 
     expect(await screen.findByText(/acepta la versión 2/)).toBeTruthy();
     expect(screen).toHavePathname('/notice-update');
+  });
+
+  it('only renews the session if the person accepted it in another device', async () => {
+    const { to } = fakeServer({
+      [ROUTES.me]: [profile('2')],
+      [ROUTES.notice]: [notice('2')],
+      [ROUTES.sessions]: [outdated, json({ sessions: [] })],
+      [ROUTES.events]: [outdated, json({ events: [] })],
+      [ROUTES.refresh]: [renewed],
+    });
+    await open('/security');
+
+    expect(await screen.findByText('Aún no hay actividad.')).toBeTruthy();
+    expect(to(ROUTES.refresh)).toHaveLength(1);
+    expect(screen.queryByText(TITLE)).toBeNull();
+  });
+
+  it('says that the notice changed while the screen was open', async () => {
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    const server = fakeServer({ [ROUTES.me]: [profile('1')], [ROUTES.notice]: [notice('2')] });
+    await open();
+    await screen.findByText(/acepta la versión 2/);
+    await act(async () => {});
+    expect(screen.queryByText(/El aviso cambió otra vez/)).toBeNull();
+    server.answer(ROUTES.notice, notice('3'));
+    const changes = listen.mock.calls.filter(([type]) => type === 'change').map(([, listener]) => listener);
+    await act(async () => changes.forEach((listener) => listener('active')));
+
+    expect(await screen.findByText(/El aviso cambió otra vez/)).toBeTruthy();
+    expect(screen.getByText(/acepta la versión 3/)).toBeTruthy();
   });
 
   it('ignores a 403 for another reason', async () => {

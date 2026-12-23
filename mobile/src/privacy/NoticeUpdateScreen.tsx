@@ -5,7 +5,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import type { Session } from '../session/session';
 import { useSessionState } from '../session/SessionProvider';
 import { colors, iconBox, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
-import { Banner } from '../ui/Banner';
+import { Banner, type Message } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
@@ -13,6 +13,8 @@ import { ConnectingView } from '../ui/ConnectingView';
 import { DangerTextButton } from '../ui/DangerTextButton';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useAnnouncement } from '../ui/useAnnouncement';
+import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { usePrivacyNotice } from './PrivacyNoticeProvider';
 
 const MESSAGES = {
@@ -33,10 +35,25 @@ export function NoticeUpdateScreen({ session, onOpenNotice, onDeleteAccount }: P
   const state = useSessionState();
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Message | null>(null);
+  /** The version that the person has in front. */
+  const [shown, setShown] = useState<string | null>(null);
+  const slow = useSlow(saving);
   const profile = state.status === 'signedIn' ? state.profile : null;
   /** Unknown until the profile arrives. */
   const acceptedBefore = profile && Boolean(profile.privacyNotice);
+
+  const title =
+    acceptedBefore === false ? 'Acepta el aviso de privacidad' : 'Actualizamos el aviso de privacidad';
+  useAnnouncement(ready && notice && !failure ? title : null);
+
+  if (ready && notice && notice.version !== shown) {
+    setShown(notice.version);
+    if (shown) {
+      // It changed on the screen, for example when the person came back to the app.
+      setMessage({ text: MESSAGES.changed });
+    }
+  }
 
   // The version in memory may be the one that the server just rejected.
   useEffect(() => {
@@ -51,7 +68,7 @@ export function NoticeUpdateScreen({ session, onOpenNotice, onDeleteAccount }: P
       await load();
     }
     if (result !== 'accepted') {
-      setMessage(MESSAGES[result]);
+      setMessage({ text: MESSAGES[result], failed: result !== 'changed' });
       setSaving(false);
     }
   };
@@ -89,10 +106,9 @@ export function NoticeUpdateScreen({ session, onOpenNotice, onDeleteAccount }: P
             <FileText color={colors.primary} size={26} strokeWidth={2} />
           </View>
           <Text accessibilityRole="header" style={styles.title}>
-            {acceptedBefore === false ? 'Acepta el aviso de privacidad' : 'Actualizamos el aviso de privacidad'}
+            {title}
           </Text>
           <Text style={styles.lead}>Para seguir usando la app, revisa y acepta la versión {notice.version}.</Text>
-          <Banner message={message} />
           <Card>
             <Text style={styles.cardText}>Explica qué datos guardamos, para qué los usamos y cómo borrarlos.</Text>
             <Pressable accessibilityRole="link" onPress={onOpenNotice} style={styles.link}>
@@ -101,6 +117,7 @@ export function NoticeUpdateScreen({ session, onOpenNotice, onDeleteAccount }: P
           </Card>
         </View>
         <View style={styles.actions}>
+          <Banner message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} />
           <Text style={styles.note}>Si no aceptas, cerraremos tu sesión. {consequence(acceptedBefore)}</Text>
           <Button
             disabled={saving}
