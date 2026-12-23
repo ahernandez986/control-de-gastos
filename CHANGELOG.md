@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.15.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.14.0...v0.15.0) (2026-12-23)
+
+
+### Features
+
+* **mobile:** add the security screen ([bd4ac94](https://github.com/ahernandez986/control-de-gastos/commit/bd4ac94245c86603c5a25bdae4ff305b4279cebe))
+* **mobile:** ask to accept a new privacy notice ([395818c](https://github.com/ahernandez986/control-de-gastos/commit/395818cb8f0ccd2dba50f0f1c2c2010701e8099a))
+* **mobile:** delete the account after confirming the identity ([0f4641f](https://github.com/ahernandez986/control-de-gastos/commit/0f4641fd065b9307289a0d68ebe8d47dce7e565d))
+* **mobile:** keep the profile and ask for the identity in the session ([df02d4f](https://github.com/ahernandez986/control-de-gastos/commit/df02d4f33ce941dca3caf84a1e969139b0be01cc))
+* **mobile:** show the account in settings and a banner in the demo ([5f371f3](https://github.com/ahernandez986/control-de-gastos/commit/5f371f32623356f437636d1d37b7532201b465b1))
+
+
+### Bug fixes
+
+* **mobile:** apply the reviews of the account screens ([071180b](https://github.com/ahernandez986/control-de-gastos/commit/071180b0294efccc9060d6071fdeb192472e2f7d))
+
+
+### Documentation
+
+* record the screens of task 2.16 ([f8e5b2e](https://github.com/ahernandez986/control-de-gastos/commit/f8e5b2e3941db4be6db9d72d58ce635eca4f4fde))
+
 ## [0.14.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.13.0...v0.14.0) (2026-12-23)
 
 
