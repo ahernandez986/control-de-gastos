@@ -11,7 +11,7 @@ App personal que registra las compras con tarjeta de crédito a partir de las no
 
 ## Estado
 
-**La Fase 1, la base del proyecto, está terminada.** El backend, la app, CI, las versiones y el despliegue funcionan, pero aún no hay funciones para el usuario: la app comprueba si el servidor está disponible. El login con Google llega en la Fase 2. Consulta las [fases](docs/PROYECTO.md#13-fases).
+**La Fase 1, la base del proyecto, está terminada.** El backend, la app, CI, las versiones y el despliegue funcionan, pero aún no se pueden registrar gastos. **La Fase 2, el login, está en curso:** la app entra con Google o con un demo y conserva la sesión. Consulta las [fases](docs/PROYECTO.md#13-fases).
 
 ## Arquitectura
 
@@ -66,6 +66,8 @@ BACKEND_BIND=0.0.0.0 docker compose up --build   # desde la raíz
 ```
 
 La base de datos sigue cerrada, y el siguiente arranque sin la variable vuelve a cerrar el backend. Por defecto la app busca el backend en el puerto 8080 de la computadora; para usar otra dirección, copia `mobile/.env.example` a `mobile/.env`.
+
+Con un backend local, el teléfono solo puede usar el demo. Google necesita un backend con HTTPS, configurado como explica [CONTRIBUTING.md](CONTRIBUTING.md#google-login).
 
 ## Pruebas
 

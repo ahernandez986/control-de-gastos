@@ -87,6 +87,10 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: un demo que cierra sesión ocupa su lugar hasta las 24 horas |
 | 22 dic 2026 | Fase 2: `reauth/start`, que es pública, acepta 10 intentos por IP y 60 en total cada 10 minutos, aparte del login. La solicitud dura 10 minutos |
 | 22 dic 2026 | Fase 2: a quien se le retira el correo todavía puede reautenticarse y borrar su cuenta mientras su token siga vigente |
+| 22 dic 2026 | Fase 2: el demo sigue sin aceptar el aviso, aunque guarda el modelo del dispositivo y las fechas de uso. La bienvenida lo explica y muestra el enlace al aviso |
+| 22 dic 2026 | Fase 2: la pantalla para leer el aviso y el botón de cerrar sesión se adelantan de la 2.16 a la 2.15 |
+| 22 dic 2026 | Fase 2: el botón de Google sigue sus reglas de marca, con la letra Google Sans solo ahí |
+| 22 dic 2026 | Fase 2: el token de acceso se guarda en SecureStore junto al de renovación, para no renovar en cada apertura |
 
 ## Revisiones y hallazgos
 
@@ -393,3 +397,15 @@ Borrar la cuenta exige un login reciente con el mismo Google, y elimina todo lo 
 **Reglas rotas a propósito.** Veintitrés, en copias del código. Todas hicieron fallar alguna prueba. Al prepararlas se vio que una prueba no demostraba la revocación en memoria, porque la ruta que usaba también consulta la base; ahora usa una que no la consulta.
 
 **Revisiones.** Ni `qa` ni `security` encontraron fallas en el código. `qa` notó que la prueba de una transacción que falla lo hacía demasiado pronto, así que no demostraba que el usuario no se revoca antes de confirmar; ahora falla justo antes de confirmar. También pidió probar el canje sin verificador y los 90 días del evento sin usuario. `security` corrigió un texto que prometía de más: quien roba un token e inicia la reautenticación tiene la sesión y el verificador, así que lo único que lo detiene es que el código regrese a la app legítima. El caso quedó descrito en RA-01, y la ruta pública nueva, en RA-03.
+
+### Navegación, sesión y bienvenida (tarea 2.15)
+
+La app entra con Google o con el demo, conserva la sesión y separa las pantallas con Expo Router. No cambiaron el backend, el contrato ni la base. El dueño aprobó el enfoque y las cuatro decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Hallazgos al instalar.** Expo eligió versiones publicadas ese mismo día; se volvió a las que tenían casi una semana. Una dependencia del router pedía otra versión de React y se fijó `react-dom` a la del SDK. El router también trae Reanimated y Gesture Handler en versiones distintas a las de Expo Go; se comprobó que el paquete para iOS no las incluye.
+
+**Comprobación visual.** Se compararon los mockups con capturas de una copia web temporal, que no está en el repositorio. Así se vio que la barra cortaba sus etiquetas. La copia no prueba SecureStore, VoiceOver ni el regreso a Expo Go: eso se prueba en el iPhone.
+
+**Reglas rotas a propósito.** Veintiocho, en copias del código. Todas hicieron fallar alguna prueba.
+
+**Limitación conocida.** Si el inicio del login responde un error, como demasiados intentos, el navegador muestra la respuesta del servidor sin formato. Al cerrarlo, la app regresa a la bienvenida.

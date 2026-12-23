@@ -20,8 +20,8 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 
 | Mockup | Qué cambia | Por qué |
 |---|---|---|
-| `Bienvenida` | La "G" del botón de Google va con sus colores oficiales sobre fondo blanco | Lo exigen las [reglas de marca de Google](https://developers.google.com/identity/branding-guidelines). Se aplica en la tarea 2.15 |
-| `Bienvenida` | El texto dice "Al continuar con Google aceptas el Aviso de privacidad", antes del botón | El demo no requiere aceptación |
+| `Bienvenida` | La "G" del botón de Google va con sus colores oficiales sobre fondo blanco | Lo exigen las [reglas de marca de Google](https://developers.google.com/identity/branding-guidelines). También fijan su letra, Google Sans, y sus colores: los tokens `google…` solo se usan en ese botón |
+| `Bienvenida` | El texto dice "Al continuar con Google aceptas el Aviso de privacidad", antes del botón | El demo no requiere aceptación. Debajo de su botón se explica qué guarda |
 | `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo vale para quien ya había aceptado una versión. A quien nunca aceptó ninguna se le borra desde las 24 horas. La tarea 2.16 ajusta la frase | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |
 | `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
@@ -47,7 +47,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 
 ## Tipografía
 
-La letra es Manrope, con pesos 400, 600 y 700. Se carga al abrir la app; si falla, se usa la letra del sistema con los mismos pesos.
+La letra es Manrope, con pesos 400, 600 y 700. La única excepción es el botón de Google. Se carga al abrir la app; si falla, se usa la letra del sistema con los mismos pesos.
 
 | Estilo | Uso |
 |---|---|
@@ -67,7 +67,7 @@ En columnas de montos, usar `fontVariant: ['tabular-nums']` para que las cifras 
 - Margen lateral `large` (20 pt), o `extraLarge` (28 pt) en `Bienvenida` y `Aviso actualizado`, que no tienen barra ni botón de regreso. Entre tarjetas, `medium` (16 pt); entre botones apilados, `compact` (12 pt).
 - Radio según el elemento: `card`, `banner`, `button`, `control` (campos y botones dentro de una tarjeta) y `badge`.
 - Un solo botón principal por grupo de acciones. El destructivo nunca va primero sin una pantalla que explique qué se borra.
-- Iconos de línea, con trazo de 2 pt, en el estilo de [Lucide](https://lucide.dev) (licencia ISC). La biblioteca se elige en la tarea 2.15; `react-native-svg` funciona en Expo Go, y Expo ya no recomienda `@expo/vector-icons`.
+- Iconos de línea, con trazo de 2 pt, en el estilo de [Lucide](https://lucide.dev) (licencia ISC). Vienen de `lucide-react-native`, importados de uno en uno (`lucide-react-native/icons/bell`) para no cargar toda la biblioteca. Expo ya no recomienda `@expo/vector-icons`.
 
 ## Estados
 
@@ -75,7 +75,7 @@ En columnas de montos, usar `fontVariant: ['tabular-nums']` para que las cifras 
 - **Vacío:** qué aparecerá ahí y, si ya existe en la app, la acción para empezar.
 - **Error:** qué pasó y qué hacer, en lenguaje claro y sin códigos técnicos. Con "Reintentar" solo si reintentar puede servir. Un correo no autorizado, una reautenticación cancelada o con otra cuenta y un borrado fallido usan la misma pantalla, con su propio texto y acción.
 
-La pantalla actual de estado del servidor es provisional: usa el tema, pero no sigue `Carga` ni `Error`. La reemplaza la tarea 2.15.
+Las tres viven en [`StatusView`](../../mobile/src/ui/StatusView.tsx). Cancelar el login no es un error: la bienvenida lo explica en una franja, igual que una sesión que terminó.
 
 ## Accesibilidad
 
