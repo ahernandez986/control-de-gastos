@@ -97,15 +97,23 @@ paths:
             $ref: '#/components/schemas/PrivacyNoticeVersion'
       responses:
         '302':
-          $ref: '#/components/responses/GoogleRedirect'
+          description: >-
+            To Google, with a Secure, HttpOnly and SameSite=Lax cookie that keeps the login until the
+            callback. After too many attempts, back to the address of the app instead, without a cookie
+            and with its state, error (the LoginError too_many_attempts) and retry_after, the seconds to
+            wait.
+          headers:
+            Location:
+              required: true
+              schema:
+                type: string
+                format: uri
         '400':
           description: Invalid parameters or an address outside the list. It never redirects.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
         default:
@@ -683,8 +691,9 @@ components:
       type: string
       description: >-
         Value of error when the browser returns to the app. In a reauthentication,
-        unauthorized_account means another Google account.
-      enum: [unauthorized_account, cancelled, failed]
+        unauthorized_account means another Google account. Only the start of the login answers
+        too_many_attempts.
+      enum: [unauthorized_account, cancelled, failed, too_many_attempts]
     DeviceName:
       type: string
       description: Model of the device, not the name that its owner gave it.
