@@ -163,14 +163,14 @@ The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on loc
 
 `auth.tokens` of `application.yml` holds the issuer and the audience of the access tokens, and the prefix of the refresh tokens ([ADR 0013](docs/adr/0013-valores-propios-de-cada-app.md)). The application does not start with an empty or wrong one. Change them only through a pull request, never with a variable in Render.
 
-- **Never change the prefix while people use the app.** Their sessions could no longer be renewed, and the app would not send them back to sign in.
+- **Never change the prefix while people use the app.** Their sessions could no longer be renewed, and the app would not send them back to sign in. It does not revoke anything either, so it is no way to close sessions.
 - `api/openapi.yaml`, `mobile/src/session/session.ts` and `.gitleaks.toml` repeat the prefix. `AuthSettingsTests` fails if one is different.
 
 ### Attempt limits
 
 The numbers and their reasons are in [ADR 0007](docs/adr/0007-limites-en-memoria.md). Over a limit, the API answers 429 with the seconds to wait in `Retry-After`. The start of the login, which a browser opens, returns to the app with the error instead.
 
-- They are in `auth.limits` of `application.yml`. Always write the unit of a period: without it, Spring reads milliseconds. The application does not start with a missing or wrong limit.
+- They are in `auth.limits` of `application.yml`. A period lasts from one minute to one day, and is in minutes without a unit. The application does not start with a missing or wrong limit.
 - The counters live in memory: a restart or a deployment resets them.
 - Render sets `RENDER=true` in every service, and only then does the backend read the address of the client from `CF-Connecting-IP`. Never set it anywhere else: a client could forge the header.
 - In tests, `FakeGoogle.LimitsTime` keeps the limits recovered. Call `stop()` to test them, as `LimitTests` does.
