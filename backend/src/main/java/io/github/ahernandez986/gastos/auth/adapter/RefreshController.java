@@ -1,9 +1,8 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
-import java.util.regex.Pattern;
-
 import io.github.ahernandez986.gastos.auth.adapter.LoginExchangeController.Tokens;
 import io.github.ahernandez986.gastos.auth.application.RefreshSession;
+import io.github.ahernandez986.gastos.auth.application.RefreshTokenFormat;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -19,17 +18,19 @@ class RefreshController {
 
 	static final String PATH = "/api/v1/auth/refresh";
 
-	private static final Pattern REFRESH_TOKEN = Pattern.compile("cdg_rt_[A-Za-z0-9_-]{43}");
-
 	private final GoogleLogin google;
 
 	private final RefreshSession refreshSession;
 
+	private final RefreshTokenFormat format;
+
 	private final AttemptLimits limits;
 
-	RefreshController(GoogleLogin google, RefreshSession refreshSession, AttemptLimits limits) {
+	RefreshController(GoogleLogin google, RefreshSession refreshSession, RefreshTokenFormat format,
+			AttemptLimits limits) {
 		this.google = google;
 		this.refreshSession = refreshSession;
+		this.format = format;
 		this.limits = limits;
 	}
 
@@ -46,7 +47,7 @@ class RefreshController {
 	/** Every token that does not work gets the same answer, which does not say why. */
 	@PostMapping(PATH)
 	ResponseEntity<Tokens> refresh(@RequestBody RefreshRequest body, HttpServletRequest request) {
-		if (body.refreshToken() == null || !REFRESH_TOKEN.matcher(body.refreshToken()).matches()) {
+		if (!format.matches(body.refreshToken())) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		limits.count(PublicRoute.REFRESH, request);

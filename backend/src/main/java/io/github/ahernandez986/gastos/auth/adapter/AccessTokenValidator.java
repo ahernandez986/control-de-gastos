@@ -24,11 +24,14 @@ class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 	private static final OAuth2TokenValidatorResult INVALID = OAuth2TokenValidatorResult
 		.failure(new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN));
 
+	private final TokenIdentity identity;
+
 	private final Clock clock;
 
 	private final RecentRevocations revocations;
 
-	AccessTokenValidator(Clock clock, RecentRevocations revocations) {
+	AccessTokenValidator(TokenIdentity identity, Clock clock, RecentRevocations revocations) {
+		this.identity = identity;
 		this.clock = clock;
 		this.revocations = revocations;
 	}
@@ -36,8 +39,8 @@ class AccessTokenValidator implements OAuth2TokenValidator<Jwt> {
 	@Override
 	public OAuth2TokenValidatorResult validate(Jwt jwt) {
 		boolean valid = jwt.getHeaders().get("kid") != null
-				&& JwtAccessTokenSigner.ISSUER.equals(jwt.getClaimAsString("iss"))
-				&& jwt.getAudience() != null && jwt.getAudience().contains(JwtAccessTokenSigner.AUDIENCE)
+				&& identity.issuer().equals(jwt.getClaimAsString("iss"))
+				&& jwt.getAudience() != null && jwt.getAudience().contains(identity.audience())
 				&& isUuid(jwt.getSubject()) && isUuid(jwt.getClaimAsString("sid"))
 				&& jwt.getClaims().get("demo") instanceof Boolean demo
 				// The demo ends exactly on time.

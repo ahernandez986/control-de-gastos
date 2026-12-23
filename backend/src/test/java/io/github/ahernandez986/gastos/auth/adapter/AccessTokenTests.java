@@ -43,6 +43,8 @@ class AccessTokenTests {
 
 	private static final Instant NOW = Instant.parse("2030-01-01T00:00:00Z");
 
+	private static final TokenIdentity IDENTITY = new TokenIdentity("control-de-gastos", "control-de-gastos-api");
+
 	private static final UUID USER = UUID.randomUUID();
 
 	private static final UUID SESSION = UUID.randomUUID();
@@ -53,7 +55,7 @@ class AccessTokenTests {
 
 	@Test
 	void aUserTokenHasOnlyTheExpectedClaims() throws Exception {
-		String token = new JwtAccessTokenSigner(keys)
+		String token = new JwtAccessTokenSigner(keys, IDENTITY)
 			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		JWSObject parsed = JWSObject.parse(token);
@@ -67,7 +69,7 @@ class AccessTokenTests {
 
 	@Test
 	void aTokenWithoutAcceptedNoticeOmitsItsVersion() {
-		String token = new JwtAccessTokenSigner(keys).sign(AccessTokenClaims.forUser(USER, SESSION, null, NOW.plusSeconds(86_400), NOW));
+		String token = new JwtAccessTokenSigner(keys, IDENTITY).sign(AccessTokenClaims.forUser(USER, SESSION, null, NOW.plusSeconds(86_400), NOW));
 
 		assertThat(decode(token, 0).getClaims()).doesNotContainKey("pv").containsEntry("demo", false);
 	}
@@ -76,7 +78,7 @@ class AccessTokenTests {
 	@ParameterizedTest
 	@CsvSource({ "0, true", "59, true", "60, false", "61, false", "-1, false" })
 	void aDemoTokenHasNoTolerance(long seconds, boolean valid) {
-		String token = new JwtAccessTokenSigner(keys)
+		String token = new JwtAccessTokenSigner(keys, IDENTITY)
 			.sign(AccessTokenClaims.forDemo(USER, SESSION, NOW.plusSeconds(60), NOW));
 
 		assertThat(accepts(token, seconds)).isEqualTo(valid);
@@ -86,7 +88,7 @@ class AccessTokenTests {
 	@ParameterizedTest
 	@CsvSource({ "-31, false", "-30, true", "899, true", "929, true", "930, false" })
 	void aUserTokenHasThirtySecondsOfTolerance(long seconds, boolean valid) {
-		String token = new JwtAccessTokenSigner(keys)
+		String token = new JwtAccessTokenSigner(keys, IDENTITY)
 			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		assertThat(accepts(token, seconds)).isEqualTo(valid);
@@ -187,12 +189,12 @@ class AccessTokenTests {
 
 	@Test
 	void afterANormalRotationEarlierTokensWorkUntilTheyExpire() {
-		String earlier = new JwtAccessTokenSigner(keys)
+		String earlier = new JwtAccessTokenSigner(keys, IDENTITY)
 			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 		ECKey next = SigningKeys.temporary().active();
 		SigningKeys rotated = SigningKeys
 			.parse(new JWKSet(List.of(next, keys.active().toPublicJWK())).toString(false));
-		String later = new JwtAccessTokenSigner(rotated)
+		String later = new JwtAccessTokenSigner(rotated, IDENTITY)
 			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		assertThat(accepts(rotated, earlier, 899)).isTrue();
@@ -203,7 +205,7 @@ class AccessTokenTests {
 
 	@Test
 	void afterAnEmergencyRotationEarlierTokensStopWorking() {
-		String earlier = new JwtAccessTokenSigner(keys)
+		String earlier = new JwtAccessTokenSigner(keys, IDENTITY)
 			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		assertThat(accepts(SigningKeys.temporary(), earlier, 0)).isFalse();
@@ -213,13 +215,13 @@ class AccessTokenTests {
 	@Test
 	void aRevokedSessionOrUserIsRejectedAlsoDuringTheTolerance() {
 		FakeGoogle.MovableClock clock = new FakeGoogle.MovableClock();
-		String token = new JwtAccessTokenSigner(keys)
+		String token = new JwtAccessTokenSigner(keys, IDENTITY)
 			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 		for (UUID revoked : List.of(SESSION, USER, UUID.randomUUID())) {
 			RecentRevocations revocations = new RecentRevocations(clock);
 			clock.stopAt(NOW);
 			revocations.add(revoked);
-			var decoder = AccessTokenConfiguration.decoder(keys, clock, revocations);
+			var decoder = AccessTokenConfiguration.decoder(keys, IDENTITY, clock, revocations);
 
 			for (long seconds : List.of(0L, 899L, 929L)) {
 				clock.stopAt(NOW.plusSeconds(seconds));
@@ -280,7 +282,7 @@ class AccessTokenTests {
 
 	private static Jwt decode(SigningKeys keys, String token, long seconds) {
 		Clock clock = Clock.fixed(NOW.plusSeconds(seconds), ZoneOffset.UTC);
-		return AccessTokenConfiguration.decoder(keys, clock, new RecentRevocations(clock)).decode(token);
+		return AccessTokenConfiguration.decoder(keys, IDENTITY, clock, new RecentRevocations(clock)).decode(token);
 	}
 
 	@Test

@@ -15,16 +15,14 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 class JwtAccessTokenSigner implements AccessTokenSigner {
 
-	/** Fixed names: each environment is told apart by its own key. */
-	static final String ISSUER = "control-de-gastos";
-
-	static final String AUDIENCE = "control-de-gastos-api";
+	private final TokenIdentity identity;
 
 	private final JwtEncoder encoder;
 
 	private final JwsHeader header;
 
-	JwtAccessTokenSigner(SigningKeys keys) {
+	JwtAccessTokenSigner(SigningKeys keys, TokenIdentity identity) {
+		this.identity = identity;
 		this.encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(keys.active())));
 		this.header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(keys.active().getKeyID()).build();
 	}
@@ -32,8 +30,8 @@ class JwtAccessTokenSigner implements AccessTokenSigner {
 	@Override
 	public String sign(AccessTokenClaims claims) {
 		JwtClaimsSet.Builder set = JwtClaimsSet.builder()
-			.issuer(ISSUER)
-			.audience(List.of(AUDIENCE))
+			.issuer(identity.issuer())
+			.audience(List.of(identity.audience()))
 			.subject(claims.userId().toString())
 			.claim("sid", claims.sessionId().toString())
 			.claim("demo", claims.demo())

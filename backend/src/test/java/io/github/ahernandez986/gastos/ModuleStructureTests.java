@@ -17,4 +17,12 @@ class ModuleStructureTests {
 		modules.verify();
 	}
 
+	/** So that the login can start another application (docs/adr/0013-valores-propios-de-cada-app.md). */
+	@Test
+	void theLoginDependsOnNoOtherModule() {
+		ApplicationModules modules = ApplicationModules.of(ControlDeGastosApplication.class);
+
+		assertThat(modules.getModuleByName("auth").orElseThrow().getDirectDependencies(modules).stream()).isEmpty();
+	}
+
 }

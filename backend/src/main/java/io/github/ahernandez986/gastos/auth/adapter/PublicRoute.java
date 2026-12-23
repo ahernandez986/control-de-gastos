@@ -1,44 +1,24 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
-import java.time.Duration;
-
-/**
- * Attempts allowed during a period on the routes that need no access token. The owner approved the
- * numbers (docs/adr/0007-limites-en-memoria.md).
- */
+/** The routes that need no access token and limit their attempts, with the numbers of auth.limits. */
 enum PublicRoute {
 
-	LOGIN_START(10, 60),
+	LOGIN_START,
 
-	LOGIN_EXCHANGE(10, 60),
+	LOGIN_EXCHANGE,
 
 	/** Apart from the login, so that neither can use up the attempts of the other. */
-	REAUTHENTICATION_START(10, 60),
+	REAUTHENTICATION_START,
 
 	/** The app refreshes every 15 minutes, and people on one network share the address. */
-	REFRESH(30, 120),
+	REFRESH,
 
-	/** Each one creates a user, so an address gets its places back together, after the whole hour. */
-	DEMO(3, 20, Duration.ofHours(1), true);
-
-	final int perAddress;
-
-	final int global;
-
-	final Duration period;
+	/** Each one creates a user, so an address gets its places back together, after the whole period. */
+	DEMO;
 
 	/** Whether an address recovers all its attempts at once, and not little by little. */
-	final boolean addressRecoversTogether;
-
-	PublicRoute(int perAddress, int global) {
-		this(perAddress, global, Duration.ofMinutes(10), false);
-	}
-
-	PublicRoute(int perAddress, int global, Duration period, boolean addressRecoversTogether) {
-		this.perAddress = perAddress;
-		this.global = global;
-		this.period = period;
-		this.addressRecoversTogether = addressRecoversTogether;
+	boolean addressRecoversTogether() {
+		return this == DEMO;
 	}
 
 }

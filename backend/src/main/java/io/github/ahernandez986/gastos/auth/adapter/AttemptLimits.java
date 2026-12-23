@@ -9,6 +9,8 @@ import java.util.UUID;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
+import io.github.ahernandez986.gastos.auth.adapter.AttemptLimitSettings.RouteLimit;
+import io.github.ahernandez986.gastos.auth.adapter.AttemptLimitSettings.SessionLimit;
 import io.github.ahernandez986.gastos.auth.application.RefreshLimit;
 import io.github.ahernandez986.gastos.auth.application.TooManyAttemptsException;
 import io.github.bucket4j.Bucket;
@@ -26,8 +28,6 @@ class AttemptLimits implements RefreshLimit {
 	/** Counters of each kind. With more, an attack could use up the memory. */
 	static final int MAX_COUNTERS = 10_000;
 
-	private static final Duration REFRESH_PERIOD = Duration.ofMinutes(10);
-
 	private final ClientAddress clientAddress;
 
 	private final TimeMeter time;
@@ -43,7 +43,7 @@ class AttemptLimits implements RefreshLimit {
 	private final Counters<UUID> reauthentications;
 
 	/** The time only moves forward, unlike the clock of the system. */
-	AttemptLimits(ClientAddress clientAddress, Ticker ticker) {
+	AttemptLimits(AttemptLimitSettings settings, ClientAddress clientAddress, Ticker ticker) {
 		this.clientAddress = clientAddress;
 		this.time = new TimeMeter() {
 
@@ -59,12 +59,18 @@ class AttemptLimits implements RefreshLimit {
 
 		};
 		for (PublicRoute route : PublicRoute.values()) {
-			byAddress.put(route, new Counters<>(route.perAddress, route.period, route.addressRecoversTogether, ticker));
-			global.put(route, bucket(route.global, route.period, false));
+			RouteLimit limit = settings.routes().get(route);
+			byAddress.put(route,
+					new Counters<>(limit.perAddress(), limit.period(), route.addressRecoversTogether(), ticker));
+			global.put(route, bucket(limit.global(), limit.period(), false));
 		}
-		this.refreshes = new Counters<>(10, REFRESH_PERIOD, false, ticker);
-		this.reauthentications = new Counters<>(5, Duration.ofMinutes(10), false, ticker);
-		this.requests = new Counters<>(60, Duration.ofMinutes(1), false, ticker);
+		this.refreshes = counters(settings.sessions().refresh(), ticker);
+		this.reauthentications = counters(settings.sessions().reauthentication(), ticker);
+		this.requests = counters(settings.sessions().requests(), ticker);
+	}
+
+	private Counters<UUID> counters(SessionLimit limit, Ticker ticker) {
+		return new Counters<>(limit.attempts(), limit.period(), false, ticker);
 	}
 
 	/** After checking the format and before using the database. */
