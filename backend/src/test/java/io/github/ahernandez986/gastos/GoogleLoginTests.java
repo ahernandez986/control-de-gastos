@@ -450,7 +450,7 @@ class GoogleLoginTests {
 		flow = new LoginFlow(port, google).start();
 		assertFailed(flow, flow.callback(Map.of("state", flow.request.get("state"), "code", "unknown")));
 
-		assertThat(output).contains("A login with Google failed").doesNotContain("invented", EMAIL);
+		assertThat(output).contains("Rejected GOOGLE_FAILURE: ").doesNotContain("invented", EMAIL);
 	}
 
 	@ParameterizedTest
@@ -570,6 +570,10 @@ class GoogleLoginTests {
 			.isEqualTo("NoAuthorizedClients");
 	}
 
+	private double unauthorizedAccounts() {
+		return metrics.get("auth.rejections").tag("kind", "UNAUTHORIZED_ACCOUNT").counter().count();
+	}
+
 	private int sessionsAnswer(Phone phone) throws Exception {
 		return new LoginFlow(port, google).call("GET", "/api/v1/sessions", "", phone.accessToken()).statusCode();
 	}
@@ -578,7 +582,7 @@ class GoogleLoginTests {
 			throws Exception {
 		LoginFlow flow = new LoginFlow(port, google).start();
 		Map<String, String> approved = flow.approved(person);
-		double rejected = metrics.get("auth.login.unauthorized").counter().count();
+		double rejected = unauthorizedAccounts();
 		long connections = databaseConnectionsTaken();
 
 		HttpResponse<String> response = flow.callback(approved);
@@ -587,11 +591,11 @@ class GoogleLoginTests {
 		assertThat(databaseConnectionsTaken()).isEqualTo(connections);
 		assertThat(returned(response)).containsExactlyInAnyOrderEntriesOf(
 				Map.of("error", "unauthorized_account", "state", flow.state));
-		assertThat(metrics.get("auth.login.unauthorized").counter().count()).isEqualTo(rejected + 1);
+		assertThat(unauthorizedAccounts()).isEqualTo(rejected + 1);
 		for (String table : List.of("users", "user_identities", "login_codes", "security_events")) {
 			assertThat(count(table)).as(table).isZero();
 		}
-		assertThat(output).contains("the account is not authorized")
+		assertThat(output).contains("Rejected UNAUTHORIZED_ACCOUNT: ")
 			.doesNotContain(email, SUB, "Persona Inventada", google.lastIdToken);
 	}
 

@@ -182,7 +182,7 @@ The access does not end at once. The list is checked at each login and at each r
 
 Turning the login off, by removing the Google variables, also stops the refresh of everyone who signed in with Google, with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on. The demo keeps working, because it does not use Google.
 
-A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public. Every other rejected request adds one to `auth.rejections`, by kind, and each kind writes at most one log line per minute with how many there were, never who sent them.
+A rejected attempt leaves no data of the person. Like every other rejected login, refresh, reauthentication or request, it adds one to the `auth.rejections` counter, by kind, which is not public. Each kind writes at most one log line per minute with how many there were, never who sent them. `UNAUTHORIZED_ACCOUNT` is an email that is not in the list, and `GOOGLE_FAILURE` in every login usually means a wrong client secret.
 
 ### Privacy notice
 
