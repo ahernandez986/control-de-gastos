@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.15.0...v0.15.1) (2026-12-23)
+
+
+### Documentation
+
+* explain how to add an isolation attack ([054251d](https://github.com/ahernandez986/control-de-gastos/commit/054251d5604917fa405a50a7e156fedb02878dc1))
+* explain the isolation tests ([fd35aba](https://github.com/ahernandez986/control-de-gastos/commit/fd35abaa217605865c90ed311f72eb2b4593bd87))
+* record the results of task 2.17 ([f74eaff](https://github.com/ahernandez986/control-de-gastos/commit/f74eaffc9da6778fbea497650173f5f508981eec))
+
+
+### Tests
+
+* **auth:** attack every operation from another user ([43cab5c](https://github.com/ahernandez986/control-de-gastos/commit/43cab5c7432138c02cde21fdf53f879d20a2ba45))
+* **auth:** send the data of the victim in every attack ([20e4f07](https://github.com/ahernandez986/control-de-gastos/commit/20e4f070e2fd43bb260030e5c9ce6a6fe3b51248))
+
 ## [0.15.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.14.0...v0.15.0) (2026-12-23)
 
 
