@@ -42,6 +42,8 @@ The gate only sees `domain` and `application`. The architecture rules keep class
 
 Dependabot proposes updates every Monday, a week after each release, and security updates as soon as an advisory exists. In `mobile/` it only proposes patches, and none for the packages that the Expo SDK pins: change those with `npx expo install --fix` when upgrading the SDK. In `api/` it skips TypeScript 7, which the client generator does not support yet. Dependabot pull requests skip the SonarQube Cloud analysis because they receive no secrets. Nothing merges automatically: read the diff, and take extra care with changes to `pom.xml`, `.mvn/`, `package-lock.json` or `.github/`.
 
+`overrides` in `mobile/package.json` forces two versions that npm would not choose. `react-dom` follows the React of the SDK. `css-select` 7, only inside `react-native-svg`, brings the patched `css-what` and `domutils`. After updating the SDK or `react-native-svg`, check whether each one is still needed.
+
 Docker images are pinned by digest, and Dependabot updates the digests within the same major version. Tests read the PostgreSQL image from `docker-compose.yml`, so local runs, CI and tests use the same one.
 
 CodeQL analyses Java, TypeScript, the workflows and the Python scripts on every pull request and every Monday. Fix or dismiss with a reason every high or critical alert before merging.

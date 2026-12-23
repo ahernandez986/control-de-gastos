@@ -412,4 +412,6 @@ La app entra con Google o con el demo, conserva la sesión y separa las pantalla
 
 **Hallazgo descartado, con su razón.** Si el Keychain falla al guardar, la app pide entrar de nuevo sin explicar por qué. No hay dónde anotar el motivo, porque lo que falla es ese almacén.
 
+**Alertas después de fusionar.** `react-native-svg` trajo 9 alertas de Dependabot, 2 altas, en `domutils` y `css-what`. No se revisaron las vulnerabilidades de las dependencias nuevas antes de fusionar. Ese código no llega al paquete de iOS. Se corrigió en un PR aparte, forzando `css-select` 7 dentro de esa librería; aplicar estilos a un SVG de prueba dio el mismo resultado antes y después.
+
 **Limitación conocida.** Si el inicio del login responde un error, como demasiados intentos, el navegador muestra la respuesta del servidor sin formato. Al cerrarlo, la app regresa a la bienvenida.
