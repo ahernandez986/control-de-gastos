@@ -42,6 +42,8 @@ describe('theme', () => {
     ['danger', 'surface'],
     ['danger', 'neutralSoft'],
     ['warning', 'warningSoft'],
+    ['googleText', 'googleFill'],
+    ['googleText', 'googlePressed'],
   ])('keeps %s readable over %s', (foreground, background) => {
     expect(contrast(colors[foreground], colors[background])).toBeGreaterThanOrEqual(4.5);
   });
