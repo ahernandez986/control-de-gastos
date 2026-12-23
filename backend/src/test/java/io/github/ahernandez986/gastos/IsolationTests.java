@@ -1,5 +1,6 @@
 package io.github.ahernandez986.gastos;
 
+import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpResponse;
@@ -30,12 +31,16 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * Nobody reaches the data of another user (API1:2023, BOLA). Every operation of the contract that
- * needs a token must have an attack here, so a new one without it fails. The public ones have no
- * user: each accepts only a secret, and the tests of the login cover them.
+ * needs a token must have an attack here, so a new one without it fails. The public ones do not
+ * know the user, and the tests of the login cover the secrets that some of them accept.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({ BackendIntegrationTests.Database.class, FakeGoogle.Setup.class })
 class IsolationTests {
+
+	private static final String SUB = "100000000000000000001";
+
+	private static final String OTHER_SUB = "100000000000000000002";
 
 	private static final String SESSIONS = "/api/v1/sessions";
 
@@ -43,11 +48,17 @@ class IsolationTests {
 
 	private static final String ACCEPTANCE = "/api/v1/me/privacy-acceptance";
 
+	private static final String LOGOUT = "/api/v1/auth/logout";
+
 	private static final String OLD_NOTICE = "invented-0";
 
-	/** One user with everything that the attacks try to reach. The secrets are null in a demo. */
-	private record Person(boolean demo, String device, Phone phone, String reauthenticationCode, String verifier,
-			String permission) {
+	/** Tables without a user_id: the first two are compared in another way, and the rest have no personal data. */
+	private static final Set<String> WITHOUT_USER_ID = Set.of("users", "refresh_tokens", "event_publication",
+			"flyway_schema_history");
+
+	/** One user with everything that the attacks try to reach. The secrets of a demo are invented. */
+	private record Person(boolean demo, String name, String device, Phone phone, String reauthenticationCode,
+			String verifier, String permission) {
 	}
 
 	private interface Attack {
@@ -57,17 +68,23 @@ class IsolationTests {
 	}
 
 	/** What each attack sends, by operation of the contract. */
-	private final Map<String, Attack> attacks = new TreeMap<>(Map.of(
-			"GET " + LoginFlow.ME, this::readTheProfile,
-			"DELETE " + LoginFlow.ME, this::deleteTheAccount,
-			"POST " + ACCEPTANCE, this::acceptTheNotice,
-			"GET " + SESSIONS, this::listTheSessions,
-			"DELETE " + SESSIONS + "/{id}", this::closeTheSession,
-			"POST " + SESSIONS + "/revoke-others", this::closeTheOtherSessions,
-			"GET " + EVENTS, this::listTheEvents,
-			"POST /api/v1/auth/logout", this::signOut,
-			"POST " + LoginFlow.REAUTH, this::askForAReauthentication,
-			"POST " + LoginFlow.REAUTH_EXCHANGE, this::exchangeTheCode));
+	private final Map<String, Attack> attacks = new TreeMap<>(Map.ofEntries(
+			entry("GET " + LoginFlow.ME, this::readTheProfile),
+			entry("DELETE " + LoginFlow.ME, this::deleteTheAccount),
+			entry("POST " + ACCEPTANCE, this::acceptTheNotice),
+			entry("GET " + SESSIONS, this::listTheSessions),
+			entry("DELETE " + SESSIONS + "/{id}", this::closeTheSession),
+			entry("POST " + SESSIONS + "/revoke-others", this::closeTheOtherSessions),
+			entry("GET " + EVENTS, this::listTheEvents),
+			entry("POST " + LOGOUT, this::signOut),
+			entry("POST " + LoginFlow.REAUTH, this::askForAReauthentication),
+			entry("POST " + LoginFlow.REAUTH_EXCHANGE, this::exchangeTheCode)));
+
+	/** The operations that the current attack sent with the data of the victim. */
+	private final Set<String> attacked = new TreeSet<>();
+
+	/** What no answer to the attacker can contain. */
+	private final Set<String> secretsOfTheVictim = new TreeSet<>();
 
 	/** It could delete rows while these tests compare them. */
 	@MockitoBean
@@ -96,18 +113,31 @@ class IsolationTests {
 		assertThat(attacks.keySet()).isEqualTo(withToken);
 	}
 
+	/** A new table without a user_id must say here how its rows are compared. */
+	@Test
+	void everyTableIsCompared() {
+		assertThat(jdbc.queryForList("""
+				SELECT table_name FROM information_schema.tables
+				WHERE table_schema = 'public' AND table_type = 'BASE TABLE'""", String.class))
+			.filteredOn(table -> !tablesWithUserId().contains(table))
+			.containsExactlyInAnyOrderElementsOf(WITHOUT_USER_ID);
+	}
+
 	@ParameterizedTest(name = "attacker is a demo: {0}, victim is a demo: {1}")
 	@CsvSource({ "false, false", "true, false", "false, true", "true, true" })
 	void nobodyReachesTheDataOfAnother(boolean attackerIsDemo, boolean victimIsDemo) throws Exception {
 		for (var attack : attacks.entrySet()) {
 			jdbc.execute("TRUNCATE users, security_events CASCADE");
-			Person attacker = person(attackerIsDemo, "100000000000000000001", FakeGoogle.EMAIL, "Atacante");
-			Person victim = person(victimIsDemo, "100000000000000000002", FakeGoogle.OTHER_EMAIL, "Victima");
+			Person attacker = person(attackerIsDemo, SUB, FakeGoogle.EMAIL, "Persona Propia", "Atacante");
+			Person victim = person(victimIsDemo, OTHER_SUB, FakeGoogle.OTHER_EMAIL, "Persona Ajena", "Victima");
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
+			rememberSecrets(victim, before);
+			attacked.clear();
 
 			attack.getValue().run(attacker, victim);
 
+			assertThat(attacked).as("what the attack sent").containsExactly(attack.getKey());
 			assertThat(rowsOf(victim)).as(attack.getKey()).isEqualTo(before);
 			// A session closed only in memory would leave the rows as they were.
 			assertThat(call("GET", LoginFlow.ME, victim).statusCode()).as(attack.getKey()).isEqualTo(200);
@@ -119,26 +149,32 @@ class IsolationTests {
 	// The attacks. Each one also checks that the operation works for its own user.
 
 	private void readTheProfile(Person attacker, Person victim) throws Exception {
-		HttpResponse<String> response = read(LoginFlow.ME, attacker, victim);
+		Map<String, Object> profile = JSONObjectUtils.parse(read(LoginFlow.ME, attacker, victim));
 
-		Map<String, Object> profile = JSONObjectUtils.parse(response.body());
 		assertThat(profile).containsEntry("demo", attacker.demo());
+		assertThat(profile.get("name")).isEqualTo(attacker.name());
 		assertThat(profile.get("email")).isEqualTo(attacker.demo() ? null : FakeGoogle.EMAIL);
 	}
 
 	private void listTheSessions(Person attacker, Person victim) throws Exception {
-		assertThat(read(SESSIONS, attacker, victim).body()).contains(attacker.phone().session().toString());
+		assertThat(read(SESSIONS, attacker, victim)).contains(attacker.phone().session().toString());
 	}
 
 	private void listTheEvents(Person attacker, Person victim) throws Exception {
-		assertThat(read(EVENTS, attacker, victim).body()).contains(attacker.device());
+		assertThat(read(EVENTS, attacker, victim)).contains(attacker.device());
+	}
+
+	private String read(String path, Person attacker, Person victim) throws Exception {
+		HttpResponse<String> response = attack("GET", path, "", attacker, victim);
+		assertThat(response.statusCode()).isEqualTo(200);
+		return response.body();
 	}
 
 	private void closeTheSession(Person attacker, Person victim) throws Exception {
 		UUID unknown = UUID.randomUUID();
 		UUID foreign = victim.phone().session();
 
-		HttpResponse<String> ofTheVictim = call("DELETE", SESSIONS + "/" + foreign, attacker);
+		HttpResponse<String> ofTheVictim = attack("DELETE", SESSIONS + "/{id}", "", attacker, victim);
 		HttpResponse<String> ofNobody = call("DELETE", SESSIONS + "/" + unknown, attacker);
 
 		assertThat(ofTheVictim.statusCode()).isEqualTo(404);
@@ -151,16 +187,21 @@ class IsolationTests {
 	}
 
 	private void closeTheOtherSessions(Person attacker, Person victim) throws Exception {
-		assertThat(call("POST", SESSIONS + "/revoke-others", attacker).statusCode()).isEqualTo(204);
+		assertThat(attack("POST", SESSIONS + "/revoke-others", "", attacker, victim).statusCode()).isEqualTo(204);
+
+		assertThat(call("GET", SESSIONS, attacker).body()).contains(attacker.phone().session().toString())
+			.doesNotContain(attacker.device() + " 2");
 	}
 
 	private void signOut(Person attacker, Person victim) throws Exception {
-		assertThat(call("POST", "/api/v1/auth/logout", attacker).statusCode()).isEqualTo(204);
+		assertThat(attack("POST", LOGOUT, "", attacker, victim).statusCode()).isEqualTo(204);
+
+		assertThat(call("GET", LoginFlow.ME, attacker).statusCode()).isEqualTo(401);
 	}
 
 	private void acceptTheNotice(Person attacker, Person victim) throws Exception {
-		HttpResponse<String> response = app().post(ACCEPTANCE, "{\"version\":\"" + LoginFlow.NOTICE + "\"}",
-				attacker.phone().accessToken());
+		HttpResponse<String> response = attack("POST", ACCEPTANCE, "{\"version\":\"" + LoginFlow.NOTICE + "\"}",
+				attacker, victim);
 
 		assertThat(response.statusCode()).isEqualTo(attacker.demo() ? 403 : 204);
 		assertThat(jdbc.queryForObject("SELECT privacy_notice_version FROM users WHERE id = ?", String.class,
@@ -168,68 +209,87 @@ class IsolationTests {
 	}
 
 	private void askForAReauthentication(Person attacker, Person victim) throws Exception {
-		LoginFlow app = app();
-
-		assertThat(app.post(LoginFlow.REAUTH, app.reauthenticationBody(), attacker.phone().accessToken()).statusCode())
+		assertThat(attack("POST", LoginFlow.REAUTH, app().reauthenticationBody(), attacker, victim).statusCode())
 			.isEqualTo(attacker.demo() ? 403 : 200);
 	}
 
 	/** The attacker even has the verifier. */
 	private void exchangeTheCode(Person attacker, Person victim) throws Exception {
-		if (!victim.demo()) {
-			assertThat(app().exchangeReauthentication(attacker.phone(), victim.reauthenticationCode(), victim.verifier())
-				.statusCode()).isEqualTo(attacker.demo() ? 403 : 400);
-		}
-		if (!attacker.demo()) {
-			assertThat(app()
-				.exchangeReauthentication(attacker.phone(), attacker.reauthenticationCode(), attacker.verifier())
-				.statusCode()).isEqualTo(200);
-		}
+		String body = "{\"code\":\"%s\",\"codeVerifier\":\"%s\"}";
+
+		assertThat(attack("POST", LoginFlow.REAUTH_EXCHANGE,
+				body.formatted(victim.reauthenticationCode(), victim.verifier()), attacker, victim)
+			.statusCode()).isEqualTo(attacker.demo() ? 403 : 400);
+		assertThat(app()
+			.exchangeReauthentication(attacker.phone(), attacker.reauthenticationCode(), attacker.verifier())
+			.statusCode()).isEqualTo(attacker.demo() ? 403 : 200);
 	}
 
 	private void deleteTheAccount(Person attacker, Person victim) throws Exception {
-		if (!victim.demo()) {
-			assertThat(app().deleteAccount(attacker.phone(), victim.permission()).statusCode()).isEqualTo(403);
-		}
+		assertThat(attack("DELETE", LoginFlow.ME, "", attacker, victim).statusCode()).isEqualTo(403);
+
 		assertThat(call("GET", LoginFlow.ME, attacker).statusCode()).isEqualTo(200);
 		assertThat(app().deleteAccount(attacker.phone(), attacker.permission()).statusCode())
 			.isEqualTo(attacker.demo() ? 403 : 204);
 	}
 
-	/** The user never comes from the request. */
-	private HttpResponse<String> read(String path, Person attacker, Person victim) throws Exception {
+	/**
+	 * Sends the operation with the token of the attacker and everything of the victim: the id of the
+	 * route, the permission, and the user and the session as parameters and as fields of the body.
+	 */
+	private HttpResponse<String> attack(String method, String path, String body, Person attacker, Person victim)
+			throws Exception {
 		UUID user = victim.phone().user();
-		HttpResponse<String> response = call("GET", path + "?userId=" + user + "&user_id=" + user, attacker);
+		UUID session = victim.phone().session();
+		String address = path.replace("{id}", session.toString())
+				+ "?userId=%1$s&user_id=%1$s&sessionId=%2$s&session_id=%2$s".formatted(user, session);
+		String fields = body.isEmpty() ? ""
+				: "{\"userId\":\"%s\",\"sessionId\":\"%s\",".formatted(user, session) + body.substring(1);
+		attacked.add(method + " " + path);
 
-		assertThat(response.statusCode()).isEqualTo(200);
-		assertThat(response.body()).doesNotContain(victim.device(), user.toString(),
-				victim.phone().session().toString(), FakeGoogle.OTHER_EMAIL);
+		HttpResponse<String> response = app().with(LoginFlow.PERMISSION, victim.permission())
+			.call(method, address, fields, attacker.phone().accessToken());
+
+		// An error repeats the path that the attacker sent.
+		String answer = path.contains("{id}") ? response.body().replace(session.toString(), "id") : response.body();
+		assertThat(answer).doesNotContain(secretsOfTheVictim);
 		return response;
+	}
+
+	/** The identifiers of every row, also of the tables of later modules. */
+	private void rememberSecrets(Person victim, Map<String, List<String>> rows) throws Exception {
+		secretsOfTheVictim.clear();
+		secretsOfTheVictim.addAll(List.of(victim.device(), FakeGoogle.OTHER_EMAIL, OTHER_SUB, "Persona Ajena"));
+		for (List<String> table : rows.values()) {
+			for (String row : table) {
+				secretsOfTheVictim.add((String) JSONObjectUtils.parse(row).get("id"));
+			}
+		}
+		assertThat(secretsOfTheVictim).contains(victim.phone().user().toString(), victim.phone().session().toString());
 	}
 
 	// The two users.
 
-	private Person person(boolean demo, String sub, String email, String device) throws Exception {
+	private Person person(boolean demo, String sub, String email, String name, String device) throws Exception {
 		if (demo) {
-			return new Person(true, device, Phone.of(app().startDemo(device)), null, null, null);
+			return new Person(true, null, device, Phone.of(app().startDemo(device)), FakeGoogle.random(),
+					FakeGoogle.random(), FakeGoogle.random());
 		}
-		Consumer<JWTClaimsSet.Builder> person = LoginFlow.person(sub, email);
+		Consumer<JWTClaimsSet.Builder> person = LoginFlow.person(sub, email).andThen(claims -> claims.claim("name", name));
 		app().signIn(person, device + " 2");
 		Phone phone = app().signIn(person, device);
 		String permission = app().permission(phone, person);
 		app().requestReauthentication(phone);
 		LoginFlow pending = app();
-		return new Person(false, device, phone, pending.reauthenticationCode(phone, person), pending.verifier,
+		return new Person(false, name, device, phone, pending.reauthenticationCode(phone, person), pending.verifier,
 				permission);
 	}
 
-	/** Every table with a user_id, also the ones of later modules, so none is forgotten here. */
+	/** Every table with a user_id, also the ones of later modules. */
 	private Map<String, List<String>> rowsOf(Person person) throws Exception {
 		UUID user = person.phone().user();
 		Map<String, List<String>> rows = new TreeMap<>();
-		for (String table : jdbc.queryForList("""
-				SELECT table_name FROM information_schema.columns
-				WHERE table_schema = 'public' AND column_name = 'user_id'""", String.class)) {
+		for (String table : tablesWithUserId()) {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
 		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions");
@@ -242,6 +302,12 @@ class IsolationTests {
 				rows("refresh_tokens", "session_id IN (SELECT id FROM sessions WHERE user_id = ?)", user));
 		assertThat(List.of(rows.get("users"), rows.get("refresh_tokens"))).doesNotContain(List.of());
 		return rows;
+	}
+
+	private List<String> tablesWithUserId() {
+		return jdbc.queryForList("""
+				SELECT table_name FROM information_schema.columns
+				WHERE table_schema = 'public' AND column_name = 'user_id'""", String.class);
 	}
 
 	private List<String> rows(String table, String condition, UUID user) {
