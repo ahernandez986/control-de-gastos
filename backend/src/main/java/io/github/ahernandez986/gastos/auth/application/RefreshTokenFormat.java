@@ -4,8 +4,8 @@ import java.util.regex.Pattern;
 
 /**
  * How a refresh token looks: the prefix of the application, a mark and 256 random bits. The contract,
- * the app and the gitleaks rule repeat the prefix, and a test compares them. Changing it closes every
- * open session.
+ * the app and the gitleaks rule repeat the prefix, and a test compares them. With another prefix no
+ * open session can be renewed, but none is revoked: it is not a way to close them.
  */
 public final class RefreshTokenFormat {
 
