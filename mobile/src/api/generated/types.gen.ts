@@ -40,9 +40,9 @@ export type ReauthenticationProblem = {
 };
 
 /**
- * Value of error when the browser returns to the app. In a reauthentication, unauthorized_account means another Google account.
+ * Value of error when the browser returns to the app. In a reauthentication, unauthorized_account means another Google account. Only the start of the login answers too_many_attempts.
  */
-export type LoginError = 'unauthorized_account' | 'cancelled' | 'failed';
+export type LoginError = 'unauthorized_account' | 'cancelled' | 'failed' | 'too_many_attempts';
 
 /**
  * Model of the device, not the name that its owner gave it.
@@ -281,10 +281,6 @@ export type StartGoogleLoginErrors = {
      * Invalid parameters or an address outside the list. It never redirects.
      */
     400: Problem;
-    /**
-     * Too many attempts
-     */
-    429: Problem;
     /**
      * Not available now, such as a login that is turned off or a full demo
      */

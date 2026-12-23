@@ -163,6 +163,24 @@ describe('sign in', () => {
       expect(to(DEMO)[0]?.body).toEqual({ deviceName: 'iPhone 15' });
     });
 
+    it.each([
+      ['90', /espera 2 minutos/],
+      ['soon', /espera unos minutos/],
+      ['', /espera unos minutos/],
+      ['-90', /espera unos minutos/],
+      ['1e9', /espera unos minutos/],
+    ])('explains too many attempts with a wait of "%s"', async (seconds, detail) => {
+      const { to } = fakeServer({ [NOTICE]: [notice()] });
+      googleReturns({ error: 'too_many_attempts', retry_after: seconds });
+      await open();
+      await press('Continuar con Google');
+
+      expect(await screen.findByText('Demasiados intentos')).toBeTruthy();
+      expect(screen.getByText(detail)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
+      expect(to(EXCHANGE)).toHaveLength(0);
+    });
+
     it('explains an expired code and starts again with new values', async () => {
       fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [problem(400), signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
