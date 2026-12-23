@@ -11,7 +11,7 @@ Personal app that records credit card purchases from bank notifications and show
 
 ## Status
 
-**Phase 1, the foundation, is complete.** The backend, the app, CI, releases and the deployment work, but there are no user features yet: the app checks whether the server is available. Login with Google comes in phase 2. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
+**Phase 1, the foundation, is complete.** The backend, the app, CI, releases and the deployment work, but there are no expenses to record yet. **Phase 2, the login, is in progress:** the app signs in with Google or a demo and keeps the session. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
 
 ## Architecture
 
@@ -66,6 +66,8 @@ BACKEND_BIND=0.0.0.0 docker compose up --build   # from the root
 ```
 
 The database stays closed, and the next start without the variable closes the backend again. By default the app looks for the backend on port 8080 of the computer; to use another address, copy `mobile/.env.example` to `mobile/.env`.
+
+Against a local backend, the phone can only use the demo. Google needs a backend with HTTPS, set up as [CONTRIBUTING.md](CONTRIBUTING.md#google-login) explains.
 
 ## Test
 

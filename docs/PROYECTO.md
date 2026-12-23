@@ -492,7 +492,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 - Visible en la pantalla de bienvenida y en Ajustes. Quien entra con Google debe aceptarlo una vez; registrar versión y fecha de aceptación.
 - **Contenido mínimo [Propuesto]:** responsable y contacto; qué datos se recaban (perfil de Google, notificaciones bancarias, compras y tarjetas por terminación); para qué se usan; qué no se recaba (número completo, CVV, claves del banco); servicios que procesan datos (Google, Gemini si está activo, Neon y Render); el aviso de que Gemini gratuito puede usar el contenido enviado, ya oculto; conservación (texto original 30 días); cómo ejercer derechos de acceso, rectificación, cancelación y oposición, y cómo borrar la cuenta.
 - Borrar la cuenta elimina sus datos de forma definitiva. **[Propuesto]** Plazo máximo de 30 días para respaldos del proveedor.
-- El demo no requiere aceptación porque usa datos inventados.
+- El demo no requiere aceptación: no usa una cuenta de Google ni guarda nombre o correo. Sí guarda el modelo del dispositivo y las fechas de uso, y se borra después de 24 horas. La bienvenida muestra el aviso junto a su botón.
 - Guardarlo como `docs/aviso-de-privacidad.md` y servirlo también desde el backend.
 - **[Decidido]** Como el repositorio es público, el texto no lleva nombre, domicilio ni correo. El correo de contacto es una cuenta dedicada y sale de una variable de Render.
 - **[Por validar]** Revisarlo contra la ley mexicana vigente de protección de datos personales antes de invitar a otras personas. No es asesoría legal. Pendiente conocido: la ley vigente (DOF, 20 de marzo de 2025, artículo 15) pide la identidad y el domicilio del responsable, que el aviso todavía no lleva.

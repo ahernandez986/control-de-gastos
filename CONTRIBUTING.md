@@ -64,6 +64,12 @@ CI fails if a route is missing from the contract or the API, if a response does 
 
 Add libraries with `npx expo install`, so their versions match the SDK, and only if they work in Expo Go. Keep the SDK at the version that Expo Go supports on the App Store. Anything named `EXPO_PUBLIC_` is visible in the app, so it can never hold a secret. Outside development the app only accepts an HTTPS address.
 
+Routes live in `src/app/` and only compose screens: tests and logic go in the other folders. Only `session/tokenStore.ts` may keep tokens, and a test fails if the app uses another storage. For any operation that needs a session, pass `session.client` to the generated client: it adds the token and renews it once for every waiting request. Never send a refresh token from anywhere else.
+
+`__mocks__/` replaces the native libraries in every test, and `src/testing/fakeServer.ts` replaces the network: a request that the test did not describe fails.
+
+`expo-router` brings `react-native-reanimated` and `react-native-gesture-handler` in versions other than the ones of Expo Go. The app does not load them, because the drawer and the JavaScript stack are not used. Before using either, install them with `npx expo install`.
+
 ## Releases
 
 Versions follow [Semantic Versioning](https://semver.org/) and are calculated from the commits by [release-please](https://github.com/googleapis/release-please). The whole repository shares one version.
@@ -145,7 +151,7 @@ The login needs its four variables. Without any of them it is turned off: the ap
 
 The *Testing* status of the Google project does not decide who can sign in: with these scopes [Google does not require being a test user](https://support.google.com/cloud/answer/15549945). That is the job of the [list of authorized emails](#authorized-emails).
 
-**Addresses of the app.** `AUTH_APP_REDIRECT_URIS` lists them separated by commas, without query or fragment, and they are compared character by character. In Expo Go the address is `exp://<address of the computer>:8081/--/<path>`, as `Linking.createURL('<path>')` returns it. It contains the IP address of the computer, so it changes with the network: check it when the login answers 400, and restart the backend after changing it. Real addresses go only in `.env` or in Render, never in a commit; examples use `192.0.2.10`.
+**Addresses of the app.** `AUTH_APP_REDIRECT_URIS` lists them separated by commas, without query or fragment, and they are compared character by character. In Expo Go the address is `exp://<address of the computer>:8081/--/auth`, as `Linking.createURL('auth')` returns it. It contains the IP address of the computer, so it changes with the network: check it when the login answers 400, and restart the backend after changing it. Real addresses go only in `.env` or in Render, never in a commit; examples use `192.0.2.10`.
 
 The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on localhost, but a phone needs HTTPS.
 
