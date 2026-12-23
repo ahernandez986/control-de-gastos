@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.12.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.11.1...v0.12.0) (2026-12-23)
+
+
+### Features
+
+* **auth:** list security events and purge expired data ([e372d85](https://github.com/ahernandez986/control-de-gastos/commit/e372d8554c38c05a8835d68a54161498daf9b3c0))
+* **auth:** publish the privacy notice and require its acceptance ([69ab2ff](https://github.com/ahernandez986/control-de-gastos/commit/69ab2ffcce63084eac020b7a31057dcf8ef81206))
+
+
+### Bug fixes
+
+* **auth:** clarify the privacy notice and reject the acceptance of a deleted user ([449ef8f](https://github.com/ahernandez986/control-de-gastos/commit/449ef8f8a365815978359b732b056d33a46e06a2))
+
+
+### Documentation
+
+* describe how the purge runs and what it locks ([fb6cef4](https://github.com/ahernandez986/control-de-gastos/commit/fb6cef4345ac1294eb22ec7da05e46c08ba63ec3))
+* describe the privacy notice and what is still pending ([db87781](https://github.com/ahernandez986/control-de-gastos/commit/db87781577f8fe9023a5573ac0f5451d5eb58557))
+* record the reviews of task 2.11 ([cf73b7a](https://github.com/ahernandez986/control-de-gastos/commit/cf73b7a918349b2e5c5a2d2784248062d1429c23))
+* record the reviews of task 2.12 ([46fc913](https://github.com/ahernandez986/control-de-gastos/commit/46fc9133ec7bace8888b1a548ab58f29c3fc60f1))
+
+
+### Refactoring
+
+* **auth:** simplify the patterns of the privacy notice ([09d6d34](https://github.com/ahernandez986/control-de-gastos/commit/09d6d342ebcb046c9cd26fe938ddc3a389973d24))
+
+
+### Tests
+
+* **auth:** cover a rolled back event and the scheduling annotation ([583ead2](https://github.com/ahernandez986/control-de-gastos/commit/583ead2eecfc530d68b5e2dda43d4fba1197abd4))
+* **auth:** prove that the purge keeps demos and the list hides expired events ([48cd072](https://github.com/ahernandez986/control-de-gastos/commit/48cd072ed6907a22ae2d157e5fed89d54f840dd9))
+* **auth:** require the contact of the notice when the login is on ([efa8fd1](https://github.com/ahernandez986/control-de-gastos/commit/efa8fd1865f4f3aa44e4210fc02d26a7d45eb0a2))
+
 ## [0.11.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.11.0...v0.11.1) (2026-12-22)
 
 
