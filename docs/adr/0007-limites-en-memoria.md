@@ -30,7 +30,8 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 - Las direcciones IPv6 se agrupan por /64, porque una conexión suele controlar todo ese rango.
 - Al superar un límite, la API responde 429 con Problem Details y `Retry-After`.
 - La IP solo existe en memoria. No va a la base, a logs ni a métricas.
-- El tope de 50 demos se cuenta de forma atómica, para que varias altas simultáneas no lo pasen.
+- El tope de 50 demos se cuenta en la base, con las altas de una en una: cada una toma un [bloqueo de transacción](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS) antes de contar, así que varias simultáneas no lo pasan. Al llegar al tope, la API responde 503 y `Retry-After` indica cuándo termina el primer demo activo.
+- Un demo que cierra sesión conserva su lugar hasta las 24 horas. Si lo liberara, entrar y salir permitiría crear usuarios sin llegar nunca al tope.
 - Las rutas públicas con cuerpo rechazan con 413 los de más de 4 KB. Se cuentan los bytes que llegan, porque `Content-Length` puede faltar o ser falso.
 
 **Cifras**, aprobadas por el dueño el 22 de diciembre de 2026. Cada límite permite todos sus intentos de golpe y los recupera poco a poco durante el periodo:
@@ -41,7 +42,7 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 | Canje | 10 en 10 min | 60 en 10 min | |
 | Renovación | 30 en 10 min | 120 en 10 min | 10 en 10 min |
 | Rutas con token de acceso | | | 60 por minuto |
-| Demo (tarea 2.13) | 3 por hora | 20 por hora | |
+| Demo | 3 por hora | 20 por hora | |
 | Reautenticación (tarea 2.14) | | | 5 en 10 min |
 
 En el demo, los 3 lugares se recuperan juntos al cumplirse la hora; alrededor de ese cambio pueden juntarse hasta 6 altas.
