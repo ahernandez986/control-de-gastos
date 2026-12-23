@@ -23,10 +23,11 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Bienvenida` | La "G" del botón de Google va con sus colores oficiales sobre fondo blanco | Lo exigen las [reglas de marca de Google](https://developers.google.com/identity/branding-guidelines). También fijan su letra, Google Sans, y sus colores: los tokens `google…` solo se usan en ese botón |
 | `Bienvenida` | El texto dice "Al continuar con Google aceptas el Aviso de privacidad", antes del botón | El demo no requiere aceptación. Debajo de su botón se explica qué guarda |
 | `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo se muestra a quien ya había aceptado una versión. Quien nunca aceptó ninguna ve otro título y se le dice que su cuenta se borrará desde las 24 horas de su primer ingreso | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
-| `Aviso actualizado` | No lleva el resumen "Qué cambió", solo el enlace al texto completo | La API no tiene ese dato. Se agrega al escribir la versión 2 |
+| `Aviso actualizado` | No lleva el resumen "Qué cambió", solo el enlace al texto completo | La API no tiene ese dato. El dueño lo dejó para cuando haya más usuarios; la versión 2 se publicó sin él |
 | `Aviso actualizado` | "No acepto" abre una confirmación con cerrar sesión, borrar la cuenta o cancelar | Sin sesión ya no se puede borrar la cuenta |
 | `Borrar cuenta` | No aparece "Tus tarjetas, compras y categorías" | Todavía no existen. Vuelve en la Fase 3 |
 | `Vacio` | La franja dice que la cuenta de prueba "deja de funcionar a las 24 horas", no que se borra | Se borra después, en la siguiente limpieza ([ADR 0009](../adr/0009-purga-sin-sondeo.md)) |
+| `Seguridad` | Cerrar otras sesiones pide primero confirmar y después el código del iPhone | Quien tome el teléfono desbloqueado no debe poder hacerlo |
 | `Seguridad` | La actividad muestra 10 eventos y "Ver más actividad" | Pueden ser hasta 100, y "Borrar mi cuenta" va al final |
 | `Seguridad` | Lo de ayer lleva también la hora: "Ayer 23:59" | Ayuda a reconocer si fuiste tú |
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |

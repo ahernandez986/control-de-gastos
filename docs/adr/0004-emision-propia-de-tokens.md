@@ -1,12 +1,12 @@
 # ADR 0004: emisión propia de tokens con Spring Security
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 23 de diciembre de 2026, al cerrar la Fase 2
 - **Fecha:** 21 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 
 ## Contexto
 
-La app necesita saber quién es el usuario y mantener su sesión. La [especificación, sección 4](../PROYECTO.md), ya decidió que solo se entra con Google, que el backend maneja el login, que el token de acceso es un JWT de 15 minutos y que el de renovación dura 30 días y rota en cada uso.
+La app necesita saber quién es el usuario y mantener su sesión. La [especificación, sección 4](../PROYECTO.md), ya decidió que solo se entra con Google, que el backend maneja el login, que el token de acceso es un JWT de 15 minutos y que el de renovación rota en cada uso.
 
 Falta decidir quién emite esos tokens. Un token de Google prueba la identidad ante Google, pero no sirve como sesión de esta API: no se puede revocar desde aquí, no lleva la versión aceptada del aviso y el demo no tiene cuenta de Google.
 
@@ -29,6 +29,8 @@ El backend completa el login con Google y después emite **sus propios tokens**,
 - Si el login llega con una versión desactualizada, el token lleva la que el usuario ya hubiera aceptado, o ninguna.
 - El `exp` de un token demo nunca pasa del vencimiento del demo, y a esos tokens no se les aplica la tolerancia de reloj. Así el demo termina a las 24 horas exactas sin consultar la base.
 - El token de renovación no es un JWT: es `cdg_rt_` más 32 bytes aleatorios, y la base solo guarda su hash SHA-256. Un hash rápido basta porque el valor es aleatorio y no una contraseña.
+- **La sesión termina 15 días después del login, se use o no.** Cada token de renovación vence con ella, y el de acceso nunca la sobrepasa. Renovar no la alarga, así que un token robado no sirve más allá de ese plazo aunque la víctima no vuelva a abrir la app. El dueño lo decidió al cerrar la fase; antes duraba 30 días desde el último uso, sin límite.
+- **Un código de login reutilizado con su verificador cierra la sesión que abrió**, porque no se sabe cuál de los dos es el ladrón. Sin el verificador solo se rechaza: si no, bastaría robar el código para sacar a la víctima. Funciona mientras la purga no borre el código.
 - Los tokens de Google no se guardan. El backend lee el ID token una vez y lo descarta.
 - La criptografía es de Spring Security y de Nimbus JOSE, que llega con él. No se escribe ninguna propia.
 - Spring Security y el JWT viven en `auth.adapter`. El dominio y los casos de uso no los conocen ([ADR 0002](0002-arquitectura-hexagonal.md)).

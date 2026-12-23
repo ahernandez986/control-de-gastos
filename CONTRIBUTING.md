@@ -161,7 +161,7 @@ The cookie of the login is `Secure`. Desktop browsers accept it over HTTP on loc
 
 ### Attempt limits
 
-The numbers and their reasons are in [ADR 0007](docs/adr/0007-limites-en-memoria.md). Over a limit, the API answers 429 with the seconds to wait in `Retry-After`.
+The numbers and their reasons are in [ADR 0007](docs/adr/0007-limites-en-memoria.md). Over a limit, the API answers 429 with the seconds to wait in `Retry-After`. The start of the login, which a browser opens, returns to the app with the error instead.
 
 - The counters live in memory: a restart or a deployment resets them.
 - Render sets `RENDER=true` in every service, and only then does the backend read the address of the client from `CF-Connecting-IP`. Never set it anywhere else: a client could forge the header.
@@ -182,7 +182,7 @@ The access does not end at once. The list is checked at each login and at each r
 
 Turning the login off, by removing the Google variables, also stops the refresh of everyone who signed in with Google, with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on. The demo keeps working, because it does not use Google.
 
-A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public.
+A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public. Every other rejected request adds one to `auth.rejections`, by kind, and each kind writes at most one log line per minute with how many there were, never who sent them.
 
 ### Privacy notice
 
