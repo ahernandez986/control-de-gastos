@@ -1,10 +1,20 @@
 import { Tabs } from 'expo-router/js-tabs';
 import House from 'lucide-react-native/icons/house';
 import Settings from 'lucide-react-native/icons/settings';
+import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, typography } from '../../theme/tokens';
 
+/** Room for the icon, without the label. */
+const ICON_AREA = 43;
+
 export default function TabsLayout() {
+  const { bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
+  // The bar has a fixed height, so it must grow with the size of letter that the person chose.
+  const height = ICON_AREA + typography.tab.lineHeight * fontScale + bottom;
+
   return (
     <Tabs
       screenOptions={{
@@ -13,7 +23,7 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: typography.tab,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height },
       }}
     >
       <Tabs.Screen
