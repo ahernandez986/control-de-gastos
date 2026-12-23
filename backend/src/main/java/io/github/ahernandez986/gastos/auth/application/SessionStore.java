@@ -56,6 +56,12 @@ public interface SessionStore {
 	/** The identifiers of the open sessions, locked until the transaction ends. */
 	List<UUID> lockOpen(UUID userId, Instant now);
 
+	/** Locks one session until the transaction ends and returns its device. Empty if it is not open. */
+	Optional<DeviceName> lockIfOpen(UUID userId, UUID sessionId, Instant now);
+
+	/** Locks every session of the user until the transaction ends, also the closed ones. */
+	void lockAll(UUID userId);
+
 	/** Returns the device of the session, or empty if it was already revoked or is not of this user. */
 	Optional<DeviceName> revoke(UUID userId, UUID sessionId, RevocationReason reason, Instant now);
 

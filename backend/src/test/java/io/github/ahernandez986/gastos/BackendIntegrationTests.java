@@ -6,11 +6,15 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
+import io.github.ahernandez986.gastos.auth.application.AccessTokenSigner;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
+import io.github.ahernandez986.gastos.auth.domain.AccessTokenClaims;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +47,9 @@ class BackendIntegrationTests {
 
 	@LocalServerPort
 	int port;
+
+	@Autowired
+	AccessTokenSigner signer;
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -99,6 +106,28 @@ class BackendIntegrationTests {
 		assertThat(flow.exchange(code, flow.verifier).statusCode()).isEqualTo(400);
 		assertThat(jdbc.queryForObject("SELECT count(*) FROM login_codes WHERE used_at IS NULL", Integer.class))
 			.isEqualTo(1);
+	}
+
+	@Test
+	void withTheLoginOffNobodyReauthenticates() throws Exception {
+		LoginFlow flow = new LoginFlow(port, null);
+		UUID user = UUID.randomUUID();
+		UUID session = UUID.randomUUID();
+		jdbc.update("INSERT INTO users (id, name, is_demo, created_at) VALUES (?, 'Persona Inventada', FALSE, now())", user);
+		jdbc.update("""
+				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
+				VALUES (?, ?, 'iPhone 15', now(), now(), now() + interval '1 day')
+				""", session, user);
+		String token = signer
+			.sign(AccessTokenClaims.forUser(user, session, LoginFlow.NOTICE, Instant.now()));
+
+		for (HttpResponse<String> response : List.of(flow.post(LoginFlow.REAUTH, flow.reauthenticationBody(), token),
+				flow.get(LoginFlow.REAUTH_START, Map.of("request_id", FakeGoogle.random())))) {
+			assertThat(response.statusCode()).isEqualTo(503);
+			assertThat(response.headers().firstValue("Retry-After")).hasValue("3600");
+			ContractTests.assertResponseMatches(response.request().uri().getPath(), response);
+		}
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM reauthentication_requests", Integer.class)).isZero();
 	}
 
 	@Test

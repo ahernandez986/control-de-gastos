@@ -64,7 +64,7 @@ class LoginExchangeController {
 	@PostMapping(PATH)
 	ResponseEntity<Tokens> exchange(@RequestBody LoginExchange body, HttpServletRequest request) {
 		// With the login turned off no code can be valid, and asking would keep the database awake.
-		if (!google.enabled() || !matches(CODE, body.code()) || !matches(CODE_VERIFIER, body.codeVerifier())) {
+		if (!google.enabled() || !isSecret(body.code()) || !isCodeVerifier(body.codeVerifier())) {
 			throw invalid();
 		}
 		DeviceName device;
@@ -78,6 +78,15 @@ class LoginExchangeController {
 		return exchangeLoginCode.exchange(body.code(), body.codeVerifier(), device)
 			.map(tokens -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Tokens.of(tokens)))
 			.orElseThrow(LoginExchangeController::invalid);
+	}
+
+	/** The format of every value that Secrets creates. */
+	static boolean isSecret(String value) {
+		return matches(CODE, value);
+	}
+
+	static boolean isCodeVerifier(String value) {
+		return matches(CODE_VERIFIER, value);
 	}
 
 	private static boolean matches(Pattern pattern, String value) {

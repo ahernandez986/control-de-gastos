@@ -11,7 +11,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** The only way to revoke a session: in the database, with its event, and in the recent list. */
+/**
+ * The only way to revoke a session, in the database, with its event, and in the recent list. It also
+ * rejects the tokens of a deleted user.
+ */
 @Component
 class SessionRevoker {
 
@@ -39,13 +42,23 @@ class SessionRevoker {
 		Instant now = clock.instant();
 		sessions.revoke(userId, sessionId, reason, now)
 			.ifPresent(device -> events.write(reason.event(), userId, sessionId, device, now));
+		rejectAfterCommit(sessionId);
+	}
+
+	/** Of every session. The rows of the user are deleted in the same transaction. */
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void rejectTokensOf(UUID deletedUserId) {
+		rejectAfterCommit(deletedUserId);
+	}
+
+	private void rejectAfterCommit(UUID id) {
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
-			/** If the answer to the commit is lost, the session may be closed, so its tokens are rejected. */
+			/** If the answer to the commit is lost, the change may be saved, so the tokens are rejected. */
 			@Override
 			public void afterCompletion(int status) {
 				if (status != STATUS_ROLLED_BACK) {
-					recentRevocations.add(sessionId);
+					recentRevocations.add(id);
 				}
 			}
 

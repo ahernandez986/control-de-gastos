@@ -252,6 +252,41 @@ class LimitTests {
 			.isEqualTo(204);
 	}
 
+	@Test
+	void aSessionAsksForFiveReauthentications() throws Exception {
+		Phone phone = signIn();
+		Phone other = signIn();
+		for (int i = 0; i < 5; i++) {
+			assertThat(askToReauthenticate(phone).statusCode()).isEqualTo(200);
+		}
+		long connections = connectionsTaken();
+		assertRejected(askToReauthenticate(phone), "120");
+		assertThat(connectionsTaken()).isEqualTo(connections);
+		assertThat(askToReauthenticate(other).statusCode()).isEqualTo(200);
+
+		time.advance(Duration.ofSeconds(120));
+		assertThat(askToReauthenticate(phone).statusCode()).isEqualTo(200);
+	}
+
+	/** Public, so it is limited before using the database, and apart from the login. */
+	@Test
+	void oneAddressCannotOpenManyReauthentications() throws Exception {
+		Map<String, String> unknown = Map.of("request_id", FakeGoogle.random());
+		assertThat(acceptedStarts(CLIENT, 11)).isEqualTo(10);
+		for (int i = 0; i < 10; i++) {
+			assertThat(from(CLIENT).get(LoginFlow.REAUTH_START, unknown).statusCode()).isEqualTo(400);
+		}
+		long connections = connectionsTaken();
+		assertRejected(from(CLIENT).get(LoginFlow.REAUTH_START, unknown), "60");
+		assertThat(connectionsTaken()).isEqualTo(connections);
+
+		int answered = 0;
+		for (int i = 0; i < 60; i++) {
+			answered += fromAnyone().get(LoginFlow.REAUTH_START, unknown).statusCode() == 400 ? 1 : 0;
+		}
+		assertThat(answered).as("the global limit").isEqualTo(50);
+	}
+
 	@ParameterizedTest
 	@ValueSource(booleans = { true, false })
 	void aBodyOfMoreThanFourKilobytesIsRejected(boolean withLength) throws Exception {
@@ -269,7 +304,8 @@ class LimitTests {
 
 	/** The connection stays open, so an answer proves that the rest was not awaited. */
 	@ParameterizedTest
-	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.DEMO })
+	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.DEMO, LoginFlow.REAUTH,
+			LoginFlow.REAUTH_EXCHANGE })
 	void theRestOfALargeBodyIsNotAwaited(String path) throws Exception {
 		assertThat(statusOf(path, "Transfer-Encoding: chunked", "2000\r\n" + "x".repeat(5000))).contains(" 413");
 		assertThat(statusOf(path, "Content-Length: 1000000", "x")).contains(" 413");
@@ -325,6 +361,11 @@ class LimitTests {
 
 	private static HttpResponse<String> refresh(LoginFlow flow, String token) throws Exception {
 		return flow.post(LoginFlow.REFRESH, LoginFlow.refreshBody(token), null);
+	}
+
+	private HttpResponse<String> askToReauthenticate(Phone phone) throws Exception {
+		LoginFlow flow = fromAnyone();
+		return flow.post(LoginFlow.REAUTH, flow.reauthenticationBody(), phone.accessToken());
 	}
 
 	private static String unknownToken() {

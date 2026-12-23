@@ -37,4 +37,13 @@ public interface UserStore {
 	 */
 	boolean acceptPrivacyNotice(UUID userId, String version, Instant now);
 
+	/** Whether this Google sub is the one of the user. */
+	boolean hasGoogleAccount(UUID userId, String sub);
+
+	/**
+	 * Deletes the user with everything that hangs from them. Their sessions must be already locked, or
+	 * a simultaneous refresh could end in a deadlock.
+	 */
+	void delete(UUID userId);
+
 }

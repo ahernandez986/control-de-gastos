@@ -97,6 +97,21 @@ class ContractTests {
 				"{\"version\":\"" + LoginFlow.NOTICE + "\"}", "", phone().accessToken()));
 		examples.put("POST " + LoginFlow.DEMO,
 				() -> new Example("POST", LoginFlow.DEMO, "{\"deviceName\":\"iPhone 15\"}"));
+		examples.put("POST " + LoginFlow.REAUTH, () -> new Example("POST", LoginFlow.REAUTH,
+				new LoginFlow(port, google).reauthenticationBody(), "", phone().accessToken()));
+		examples.put("GET " + LoginFlow.REAUTH_START, () -> new Example("GET", LoginFlow.REAUTH_START + "?request_id="
+				+ new LoginFlow(port, google).requestReauthentication(phone()), ""));
+		examples.put("POST " + LoginFlow.REAUTH_EXCHANGE, () -> {
+			LoginFlow flow = new LoginFlow(port, google);
+			LoginFlow.Phone phone = phone();
+			return new Example("POST", LoginFlow.REAUTH_EXCHANGE, "{\"code\":\"%s\",\"codeVerifier\":\"%s\"}"
+				.formatted(flow.reauthenticationCode(phone, PERSON), flow.verifier), "", phone.accessToken());
+		});
+		examples.put("DELETE " + LoginFlow.ME, () -> {
+			LoginFlow.Phone phone = phone();
+			return new Example("DELETE", LoginFlow.ME, "", "", phone.accessToken(),
+					Map.of(LoginFlow.PERMISSION, new LoginFlow(port, google).permission(phone, PERSON)));
+		});
 		return examples;
 	}
 
@@ -108,17 +123,17 @@ class ContractTests {
 			FakeGoogle.EMAIL);
 
 	/** Operations that answer with a redirect. */
-	private static final Set<String> REDIRECTS = Set.of("GET " + LoginFlow.START, "GET " + LoginFlow.CALLBACK);
+	private static final Set<String> REDIRECTS = Set.of("GET " + LoginFlow.START, "GET " + LoginFlow.CALLBACK,
+			"GET " + LoginFlow.REAUTH_START);
 
 	/** Operations that a filter of Spring Security answers, so they are not in the list of routes. */
 	private static final Set<String> FILTERS = Set.of("GET " + LoginFlow.CALLBACK);
 
 	/**
 	 * Operations of the contract that no task has built yet. Remove each one in the task that builds
-	 * it; the tests fail if it stays. Empty at the end of phase 2.
+	 * it; the tests fail if it stays.
 	 */
-	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
-			"DELETE /api/v1/me");
+	private static final Set<String> NOT_BUILT = Set.of();
 
 	/** Routes that clients do not use. */
 	private static final Set<String> INTERNAL_ROUTES = Set.of("ANY /error", "GET /actuator",
@@ -131,9 +146,14 @@ class ContractTests {
 	private static final Map<String, Integer> PUBLIC_ROUTES = Map.of("GET /actuator/health", 200,
 			"GET /actuator/health/liveness", 200, "GET /.well-known/jwks.json", 200, "GET /api/v1/privacy-notice", 200, "GET " + LoginFlow.START, 400,
 			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400, "POST " + LoginFlow.REFRESH, 400,
-			"POST " + LoginFlow.DEMO, 400);
+			"POST " + LoginFlow.DEMO, 400, "GET " + LoginFlow.REAUTH_START, 400);
 
-	private record Example(String method, String path, String body, String cookie, String token) {
+	private record Example(String method, String path, String body, String cookie, String token,
+			Map<String, String> headers) {
+
+		Example(String method, String path, String body, String cookie, String token) {
+			this(method, path, body, cookie, token, Map.of());
+		}
 
 		Example(String method, String path, String body) {
 			this(method, path, body, "", null);
@@ -428,6 +448,7 @@ class ContractTests {
 		if (!example.cookie().isEmpty()) {
 			request.header("Cookie", example.cookie());
 		}
+		example.headers().forEach(request::header);
 		if (example.body().isEmpty()) {
 			request.method(example.method(), BodyPublishers.noBody());
 		}

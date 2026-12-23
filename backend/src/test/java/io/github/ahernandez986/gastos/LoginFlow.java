@@ -33,6 +33,16 @@ class LoginFlow {
 
 	static final String DEMO = "/api/v1/auth/demo";
 
+	static final String REAUTH = "/api/v1/auth/reauth";
+
+	static final String REAUTH_START = REAUTH + "/start";
+
+	static final String REAUTH_EXCHANGE = REAUTH + "/exchange";
+
+	static final String ME = "/api/v1/me";
+
+	static final String PERMISSION = "Reauthentication-Permission";
+
 	/** The current version of the privacy notice. */
 	static final String NOTICE = "1";
 
@@ -106,6 +116,59 @@ class LoginFlow {
 		Map<String, String> returned = returned(start().callback(approved(person)));
 		assertThat(returned).containsOnlyKeys("code", "state").containsEntry("state", state);
 		return returned.get("code");
+	}
+
+	/** What the app sends to ask for a reauthentication. */
+	String reauthenticationBody() {
+		return "{\"redirectUri\":\"%s\",\"state\":\"%s\",\"codeChallenge\":\"%s\",\"codeChallengeMethod\":\"S256\"}"
+			.formatted(FakeGoogle.APP, state, FakeGoogle.challenge(verifier));
+	}
+
+	/** The identifier that the browser brings. */
+	String requestReauthentication(Phone phone) throws Exception {
+		HttpResponse<String> response = post(REAUTH, reauthenticationBody(), phone.accessToken());
+		assertThat(response.statusCode()).isEqualTo(200);
+		String path = (String) JSONObjectUtils.parse(response.body()).get("startPath");
+		assertThat(path).startsWith(REAUTH_START + "?request_id=");
+		return path.substring(path.indexOf('=') + 1);
+	}
+
+	LoginFlow openReauthentication(String requestId) throws Exception {
+		HttpResponse<String> response = get(REAUTH_START, Map.of("request_id", requestId));
+		assertThat(response.statusCode()).isEqualTo(302);
+		request = FakeGoogle.parameters(URI.create(location(response)).getRawQuery());
+		cookie = response.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+		return this;
+	}
+
+	String reauthenticationCode(Phone phone, Consumer<JWTClaimsSet.Builder> person) throws Exception {
+		Map<String, String> returned = returned(
+				openReauthentication(requestReauthentication(phone)).callback(approved(person)));
+		assertThat(returned).containsOnlyKeys("code", "state").containsEntry("state", state);
+		return returned.get("code");
+	}
+
+	HttpResponse<String> exchangeReauthentication(Phone phone, String code, String codeVerifier) throws Exception {
+		return post(REAUTH_EXCHANGE, "{\"code\":\"%s\",\"codeVerifier\":\"%s\"}".formatted(code, codeVerifier),
+				phone.accessToken());
+	}
+
+	/** Reauthenticates and returns the permission. */
+	String permission(Phone phone, Consumer<JWTClaimsSet.Builder> person) throws Exception {
+		HttpResponse<String> response = exchangeReauthentication(phone, reauthenticationCode(phone, person), verifier);
+		assertThat(response.statusCode()).isEqualTo(200);
+		return (String) JSONObjectUtils.parse(response.body()).get("permission");
+	}
+
+	/** Without the header if the permission is null. */
+	HttpResponse<String> deleteAccount(Phone phone, String permission) throws Exception {
+		HttpRequest.Builder builder = HttpRequest.newBuilder(address(ME))
+			.DELETE()
+			.header("Authorization", "Bearer " + phone.accessToken());
+		if (permission != null) {
+			builder.header(PERMISSION, permission);
+		}
+		return send(builder);
 	}
 
 	static String location(HttpResponse<String> response) {
