@@ -406,6 +406,10 @@ La app entra con Google o con el demo, conserva la sesión y separa las pantalla
 
 **Comprobación visual.** Se compararon los mockups con capturas de una copia web temporal, que no está en el repositorio. Así se vio que la barra cortaba sus etiquetas. La copia no prueba SecureStore, VoiceOver ni el regreso a Expo Go: eso se prueba en el iPhone.
 
-**Reglas rotas a propósito.** Veintiocho, en copias del código. Todas hicieron fallar alguna prueba.
+**Reglas rotas a propósito.** Treinta y cuatro, en copias del código. Una no hizo fallar nada, cerrar sesión mientras se renueva tras un 401, y se agregó su prueba.
+
+**Revisiones.** Ninguna encontró fallas altas. `security` halló que, en desarrollo, la app podía mandar los tokens de un servidor a otro; ahora la sesión queda ligada al que la emitió. `qa` y `security` notaron que una petición de una cuenta podía repetirse con los tokens de la siguiente. `security` también pidió no aceptar una versión del aviso distinta de la que ofrecía la pantalla. `qa` vio que una petición no descrita no hacía fallar las pruebas, y que no se podía cancelar mientras el servidor despierta. `designer` halló que VoiceOver leía la barra en inglés y que sus etiquetas no crecían con el texto. Todo se corrigió.
+
+**Hallazgo descartado, con su razón.** Si el Keychain falla al guardar, la app pide entrar de nuevo sin explicar por qué. No hay dónde anotar el motivo, porque lo que falla es ese almacén.
 
 **Limitación conocida.** Si el inicio del login responde un error, como demasiados intentos, el navegador muestra la respuesta del servidor sin formato. Al cerrarlo, la app regresa a la bienvenida.
