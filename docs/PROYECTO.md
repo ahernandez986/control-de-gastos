@@ -552,7 +552,9 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | POST | `/api/v1/transactions/{id}/review` | Resolver pendientes |
 | GET | `/api/v1/categories` | Categorías |
 
-**Rutas por diseñar en su fase [Propuesto]:** callback de Google, JWKS, sesiones, confirmar corte, cambiar una compra de periodo, periodos anteriores y aviso de privacidad.
+Las rutas de `auth` ya construidas, con el callback de Google, JWKS, sesiones, reautenticación y aviso, están en `api/openapi.yaml`.
+
+**Rutas por diseñar en su fase [Propuesto]:** confirmar corte, cambiar una compra de periodo, periodos anteriores.
 
 Documentar con OpenAPI y usar un formato de error uniforme.
 

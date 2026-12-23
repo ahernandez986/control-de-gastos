@@ -63,7 +63,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V10.4.1, V10.4.2, V10.4.3, V10.4.6 | Exact return addresses, and a 60-second code that works once, only with its S256 verifier. Using it again with the verifier closes the session that it opened, while the purge has not deleted the code | `GoogleLoginTests` |
 | ASVS V7.2.4, V7.4.1, V10.4.5 | New session on login, logout ends it, refresh tokens rotate, and reuse closes the session | `SessionTests`, `GoogleLoginTests` |
 | ASVS V7.3.2, V10.4.8 | A session and its tokens end 15 days after the login, used or not. There is no shorter limit for inactivity | `SessionTests`, `AccessTokenClaimsTests` |
-| ASVS V7.4.2 | Deleting the account rejects every token of the user at once | `AccountDeletionTests` |
 | ASVS V10.4.9 | The user sees their open sessions in the app and closes one or all the others | `SessionTests`, `security.test.tsx` |
 | ASVS V14.2.1 | No token, email or name in an address. A token in the URL is ignored | `GoogleLoginTests`, `ContractTests` |
 | ASVS V16.3.1, V16.3.2 | Successful logins, sign-outs and reauthentications leave a security event. Rejected logins, exchanges, refreshes, reauthentications and requests (401, 403 and 429) are counted by kind, with at most one log line per minute and kind, and no personal data. Successful refreshes only update the last use of the session | `LimitTests`, `RejectionLogTests`, `SessionTests`, `GoogleLoginTests` |
@@ -87,6 +86,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | API10 | Output from Gemini is validated before it is used | 6 |
 | ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Today Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM | Partly in place |
 
-**Met in part, by decision:** ASVS V7.5.2 asks for authentication before closing sessions. The app asks for the passcode of the iPhone, but only the phone checks it, so the API does not require it from someone with a stolen token. Asking Google instead would slow down whoever is throwing an intruder out. The [threat model](docs/threat-model.md) explains the remaining risk.
+**Met in part, by decision:** ASVS V7.5.2 asks for authentication before closing sessions. The app asks for the passcode of the iPhone, but only the phone checks it, so the API does not require it from someone with a stolen token. Asking Google instead would slow down whoever is throwing an intruder out. The [threat model](docs/threat-model.md) explains the remaining risk. ASVS V7.4.2 asks to end the sessions of a deleted or disabled account. Deleting it does, but the access token of someone removed from the list of emails still works for up to 15 minutes and 30 seconds, and the list of closed sessions is lost if the server restarts ([RA-02](docs/threat-model.md#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)).
 
 This table grows with each phase. A row moves to the first table only when a test proves it.
