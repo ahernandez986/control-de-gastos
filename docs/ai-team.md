@@ -390,4 +390,6 @@ Borrar la cuenta exige un login reciente con el mismo Google, y elimina todo lo 
 
 **Un cambio frente al plan.** El plan bloqueaba sesiones, códigos, identidad y usuario. La identidad pasó antes que los códigos, porque un login la bloquea primero y después inserta un código. Una prueba por cada caso reproduce el choque con otra transacción.
 
-**Reglas rotas a propósito.** Veintidós, en copias del código. Todas hicieron fallar alguna prueba. Al prepararlas se vio que una prueba no demostraba la revocación en memoria, porque la ruta que usaba también consulta la base; ahora usa una que no la consulta.
+**Reglas rotas a propósito.** Veintitrés, en copias del código. Todas hicieron fallar alguna prueba. Al prepararlas se vio que una prueba no demostraba la revocación en memoria, porque la ruta que usaba también consulta la base; ahora usa una que no la consulta.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas en el código. `qa` notó que la prueba de una transacción que falla lo hacía demasiado pronto, así que no demostraba que el usuario no se revoca antes de confirmar; ahora falla justo antes de confirmar. También pidió probar el canje sin verificador y los 90 días del evento sin usuario. `security` corrigió un texto que prometía de más: quien roba un token e inicia la reautenticación tiene la sesión y el verificador, así que lo único que lo detiene es que el código regrese a la app legítima. El caso quedó descrito en RA-01, y la ruta pública nueva, en RA-03.
