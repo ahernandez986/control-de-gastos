@@ -11,7 +11,7 @@ Personal app that records credit card purchases from bank notifications and show
 
 ## Status
 
-**Phase 1, the foundation, is complete.** The backend, the app, CI, releases and the deployment work, but there are no expenses to record yet. **Phase 2, the login, is in progress:** the app signs in with Google or a demo and keeps the session. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
+**Phase 1, the foundation, and phase 2, the login, are complete.** The app signs in with Google or a demo, keeps the session, and shows and closes the open ones. There are no expenses to record yet: they come in phase 3. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
 
 ## Architecture
 

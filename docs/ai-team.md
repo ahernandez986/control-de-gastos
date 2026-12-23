@@ -6,14 +6,15 @@ Este documento registra cómo se trabajó, qué encontraron las revisiones y qu�
 
 ## Roles
 
-| Rol | Quién | Qué hizo en la Fase 1 |
+| Rol | Quién | Qué hace |
 |---|---|---|
 | Tech Lead | El dueño | Aprobó el plan y cada tarea, tomó las decisiones abiertas, probó la app en su iPhone y fusionó cada PR |
 | Sesión principal | Claude Code | Planeó como CTO, implementó cada tarea, abrió los PR y corrigió los hallazgos |
 | `qa` | Subagente | Revisó cada PR de código contra sus criterios de aceptación |
 | `security` | Subagente, solo lectura | Revisó los PR de permisos, datos sensibles, CI y cadena de suministro |
-| `designer` | Subagente | Revisó accesibilidad y textos de la primera pantalla |
-| `cto`, `product`, `backend`, `mobile` | Subagentes | Definidos y probados en la tarea 1.3; todavía sin tareas propias |
+| `designer` | Subagente | Revisa accesibilidad, textos y fidelidad de las pantallas |
+| `product` | Subagente | Revisó las pantallas y el aviso de privacidad en las tareas 2.2 y 2.12 |
+| `cto`, `backend`, `mobile` | Subagentes | Definidos y probados en la tarea 1.3; todavía sin tareas propias |
 
 Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El riesgo de que sigan instrucciones maliciosas está en [RP-01](threat-model.md#rp-01-instrucciones-maliciosas-dirigidas-a-los-agentes-de-desarrollo).
 
@@ -94,6 +95,12 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: la pantalla del aviso actualizado no lleva un resumen de los cambios hasta que exista la versión 2 |
 | 22 dic 2026 | Fase 2: "No acepto" ofrece cerrar sesión o borrar la cuenta antes de cerrar nada |
 | 22 dic 2026 | Fase 2: "Borrar cuenta" no menciona tarjetas ni compras hasta la Fase 3 |
+| 23 dic 2026 | Fase 2: la sesión termina 15 días después del login, se use o no. Antes duraba 30 días desde el último uso, sin límite |
+| 23 dic 2026 | Fase 2: reutilizar un código de login con su verificador cierra la sesión que abrió |
+| 23 dic 2026 | Fase 2: cerrar otras sesiones pide el código del iPhone, sin depender de Google. El servidor no lo comprueba, y se registra como cumplido en parte |
+| 23 dic 2026 | Fase 2: el aviso pasa a la versión 2 sin un resumen de los cambios, que se deja para cuando haya más usuarios |
+| 23 dic 2026 | Fase 2: la lista de correos, el modo demo, el prefijo `cdg_rt_` y los cuidados del login pasan a **[Decidido]**, y se aceptan los ADR 0004 a 0012 |
+| 23 dic 2026 | Fase 2: se aceptan tres alertas medias de Dependabot en herramientas de la app, y se revisan al cerrar la Fase 3 |
 
 ## Revisiones y hallazgos
 
@@ -153,6 +160,21 @@ Del 19 al 21 de diciembre de 2026, 13 tareas.
 | Versiones | `v0.1.0` y `v0.2.0`, como prerelease |
 | Arranque en frío en Render | De 109 a 130 s a unos 40 s |
 | Alertas abiertas | 0 de CodeQL y de secretos; 1 alta y 3 medias de Dependabot, todas en herramientas de `mobile/` |
+
+## Métricas de la Fase 2
+
+Del 21 al 23 de diciembre de 2026, 18 tareas.
+
+| Métrica | Valor |
+|---|---|
+| PR del equipo | 25, contando el de cierre |
+| Versiones | 17, de `v0.2.2` a `v0.15.1`, sin contar la de cierre |
+| Commits en los PR del equipo | 119 sin contar los del cierre, de los cuales 12 son correcciones (`fix:`) |
+| Revisiones publicadas en los PR | 54 de agentes: 24 de `qa`, 23 de `security`, 4 de `designer` y 3 de `product` |
+| Checks obligatorios en `main` | 12 |
+| Pruebas | 565 del backend y 241 de la app |
+| Arranque en frío en Render | Unos 40 s, igual que en la Fase 1 |
+| Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
 
 ## Infraestructura
 
@@ -460,3 +482,21 @@ En la Fase 1 fueron 24.0 y 39.7 s. El login agregó unos 3 s a Spring, pero la e
 **Reglas rotas a propósito.** Quince, en copias del código. Todas hicieron fallar alguna prueba.
 
 **Revisiones.** Ni `qa` ni `security` hallaron fugas en la app, pero sí ataques que habrían pasado sin ver una falla: varios no enviaban los datos de la víctima, los dos usuarios se llamaban igual y un caso con demos no enviaba nada. `security` también notó que una tabla sin `user_id` se omitía en silencio. Todo se corrigió, y cinco de las quince reglas rotas salen de esos hallazgos.
+
+### Cierre de la fase (tarea 2.18)
+
+Al comparar cada requisito que faltaba de ASVS 5.0.0 con su texto oficial, algunos no se cumplían. El dueño pidió terminar aquí todo lo del login, antes de convertirlo en una plantilla (issue #85), así que el cierre también cambió código, contrato, base y app.
+
+**Qué cambió en el login.**
+
+- La sesión termina 15 días después de entrar. La migración V4 también acorta las que ya estaban abiertas.
+- Un código reutilizado con su verificador cierra la sesión que abrió. Sin el verificador no cierra nada, para que robar el código no baste para sacar a la víctima.
+- Cada rechazo suma a una métrica por tipo, y deja como máximo una línea por minuto en el log, sin datos de nadie.
+- Con demasiados intentos, el inicio de login regresa a la app con un mensaje. Antes el navegador mostraba JSON.
+- Cerrar otras sesiones pide el código del iPhone, con `expo-local-authentication`, la única dependencia nueva.
+
+**Lo que no se pudo cubrir.** Con el login apagado, el servidor no conoce las direcciones de la app, así que el navegador todavía muestra JSON. Lo mismo pasa si la reautenticación supera su límite, porque su dirección está en la base y el límite existe para no consultarla.
+
+**Se deja para después:** rechazar tokens inventados sin consultar la base ([RA-03](threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)), un permiso ligado a una sola acción y el token `cdg_ing_` (Fase 5), DPoP (Fase 8), y la plantilla (#85).
+
+**Reglas rotas a propósito.** Quince, en copias del código o restauradas al terminar. Una no hizo fallar nada, la validación de los segundos de espera que recibe la app, y se agregaron sus casos.
