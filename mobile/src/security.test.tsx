@@ -2,6 +2,7 @@ import { act, screen, within } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
 import { Alert } from 'react-native';
 
+import * as passcode from '../__mocks__/expo-local-authentication';
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import { ROUTES, chooseInAlert, noContent, notice, open, press, profile, storeSession } from './testing/app';
@@ -72,6 +73,72 @@ describe('security', () => {
     expect(screen.queryByText('Último uso hace 3 días')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cerrar las demás sesiones' })).toBeNull();
     expect(to(REVOKE_IPAD)).toHaveLength(1);
+  });
+
+  describe('the passcode of the phone', () => {
+    const askToClose = async (button: string) => {
+      const server = fakeServer({
+        ...account,
+        [ROUTES.sessions]: [sessions(phone, ipad)],
+        [ROUTES.events]: [events()],
+        [REVOKE_IPAD]: [noContent],
+        [ROUTES.revokeOthers]: [noContent],
+      });
+      await open('/security');
+      await press(button);
+      expect(jest.mocked(Alert.alert).mock.calls.at(-1)![1]).toMatch(/te lo pediremos/);
+      expect(passcode.authenticateAsync).not.toHaveBeenCalled();
+      await chooseInAlert('Cerrar');
+      return { closed: () => server.to(REVOKE_IPAD).length + server.to(ROUTES.revokeOthers).length };
+    };
+    const BUTTONS = ['Cerrar la sesión de iPad', 'Cerrar las demás sesiones'];
+
+    it.each(BUTTONS)('is needed for "%s"', async (button) => {
+      let answer: (result: { success: true }) => void = () => {};
+      passcode.authenticateAsync.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const { closed } = await askToClose(button);
+      expect(passcode.authenticateAsync).toHaveBeenCalledTimes(1);
+      expect(closed()).toBe(0);
+
+      await act(async () => answer({ success: true }));
+      expect(closed()).toBe(1);
+    });
+
+    it.each(['user_cancel', 'system_cancel', 'app_cancel'])('closes nothing after %s', async (error) => {
+      passcode.authenticateAsync.mockResolvedValueOnce({ success: false, error });
+      const { closed } = await askToClose(BUTTONS[0]!);
+
+      expect(closed()).toBe(0);
+      expect(screen.queryByText(/No pudimos confirmar/)).toBeNull();
+      await press(BUTTONS[0]!);
+      await chooseInAlert('Cerrar');
+      expect(closed()).toBe(1);
+    });
+
+    it.each(['authentication_failed', 'lockout'])('closes nothing and explains it after %s', async (error) => {
+      passcode.authenticateAsync.mockResolvedValueOnce({ success: false, error });
+      const { closed } = await askToClose(BUTTONS[1]!);
+
+      expect(await screen.findByText(/No pudimos confirmar que eres tú/)).toBeTruthy();
+      expect(closed()).toBe(0);
+    });
+
+    it('closes nothing if the phone cannot ask', async () => {
+      passcode.authenticateAsync.mockRejectedValueOnce(new Error('invented'));
+      const { closed } = await askToClose(BUTTONS[0]!);
+
+      expect(await screen.findByText(/No pudimos confirmar que eres tú/)).toBeTruthy();
+      expect(closed()).toBe(0);
+    });
+
+    it('is not asked in a phone without one', async () => {
+      passcode.getEnrolledLevelAsync.mockResolvedValueOnce(passcode.SecurityLevel.NONE);
+      const { closed } = await askToClose(BUTTONS[0]!);
+
+      expect(await screen.findByText('La sesión se cerró.')).toBeTruthy();
+      expect(passcode.authenticateAsync).not.toHaveBeenCalled();
+      expect(closed()).toBe(1);
+    });
   });
 
   it('takes a session that was already closed as closed', async () => {

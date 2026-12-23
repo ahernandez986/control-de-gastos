@@ -11,6 +11,7 @@ import {
 } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
+import { confirmOwner } from './confirmOwner';
 
 export interface SecurityData {
   sessions: DeviceSession[];
@@ -23,6 +24,8 @@ const NOT_CLOSED = {
   'no-answer': 'El servidor no respondió, así que no sabemos si se cerró. Revisa la lista e inténtalo de nuevo.',
   error: 'El servidor no pudo cerrarla. Inténtalo de nuevo en unos minutos.',
 };
+
+const NOT_CONFIRMED = 'No pudimos confirmar que eres tú, así que no cerramos nada. Inténtalo de nuevo.';
 
 async function request({ client }: Session): Promise<SecurityData | Failure> {
   const [sessions, events] = await Promise.all([
@@ -62,15 +65,23 @@ export function useSecurity(session: Session) {
     void load();
   }, [load]);
 
-  /** Closes the session with that id, or all the others without one. */
+  /** Closes the session with that id, or all the others without one, if the phone confirms who asks. */
   const close = useCallback(
     async (id?: string) => {
       if (busy.current) {
         return;
       }
       busy.current = true;
-      setClosing(id ?? 'others');
       setMessage(null);
+      const owner = await confirmOwner();
+      if (owner !== 'confirmed') {
+        if (owner === 'failed') {
+          setMessage({ text: NOT_CONFIRMED, failed: true });
+        }
+        busy.current = false;
+        return;
+      }
+      setClosing(id ?? 'others');
       const { client } = session;
       const result = await callApi<unknown>(
         (signal) =>
