@@ -1,0 +1,231 @@
+import * as keychain from '../../__mocks__/expo-secure-store';
+import {
+  BASE_URL,
+  REFRESH_1,
+  REFRESH_2,
+  delayed,
+  fakeServer,
+  json,
+  noAnswer,
+  problem,
+  tokens,
+} from '../testing/fakeServer';
+import { getMe, listSessions } from '../api/generated';
+import { Session } from './session';
+
+const ME = 'GET /api/v1/me';
+const REFRESH = 'POST /api/v1/auth/refresh';
+const LOGOUT = 'POST /api/v1/auth/logout';
+const noContent = () => new Response(null, { status: 204 });
+const profile = json({ demo: true });
+const later = (ms: number) => jest.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+const stored = () => JSON.parse(keychain.items.get('session') ?? 'null') as { refreshToken: string } | null;
+
+async function signedIn(expiresIn = 900): Promise<Session> {
+  const session = new Session(BASE_URL);
+  await session.start(tokens('access-1', REFRESH_1, expiresIn), Date.now());
+  return session;
+}
+
+describe('Session', () => {
+  beforeEach(() => {
+    keychain.items.clear();
+    jest.clearAllMocks();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('starts signed out in a new phone', async () => {
+    const session = new Session(BASE_URL);
+    expect(session.getState()).toEqual({ status: 'loading' });
+    await session.restore();
+
+    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+  });
+
+  it('continues after the app closes', async () => {
+    const { to } = fakeServer({ [ME]: [profile] });
+    await signedIn();
+    const reopened = new Session(BASE_URL);
+    await reopened.restore();
+    await reopened.check();
+
+    expect(reopened.getState()).toEqual({ status: 'signedIn' });
+    expect(to(ME)).toEqual([{ route: ME, authorization: 'Bearer access-1', body: null }]);
+    expect(to(REFRESH)).toHaveLength(0);
+  });
+
+  it.each([
+    { ...tokens('', REFRESH_1) },
+    { ...tokens('access', 'other') },
+    { ...tokens('access', REFRESH_1, 0) },
+    {} as ReturnType<typeof tokens>,
+  ])('rejects tokens that are not valid: %j', async (response) => {
+    const session = new Session(BASE_URL);
+
+    await expect(session.start(response, Date.now())).resolves.toBe(false);
+    expect(keychain.items.size).toBe(0);
+  });
+
+  it('renews once for simultaneous requests with an expired token', async () => {
+    const { to } = fakeServer({
+      [REFRESH]: [json(tokens('access-2', REFRESH_2)), problem(401)],
+      [ME]: [profile],
+      'GET /api/v1/sessions': [json({ sessions: [] })],
+    });
+    const session = await signedIn();
+    later(900_000 - 29_000);
+    await Promise.all([
+      getMe({ client: session.client }),
+      listSessions({ client: session.client }),
+      getMe({ client: session.client }),
+    ]);
+
+    expect(to(REFRESH).map(({ body }) => body)).toEqual([{ refreshToken: REFRESH_1 }]);
+    expect(to(ME).map(({ authorization }) => authorization)).toEqual(['Bearer access-2', 'Bearer access-2']);
+    expect(stored()?.refreshToken).toBe(REFRESH_2);
+    expect(session.getState()).toEqual({ status: 'signedIn' });
+  });
+
+  it('renews once when the server rejects a token, also for an answer that arrives late', async () => {
+    const late = delayed();
+    const { to } = fakeServer({
+      [REFRESH]: [json(tokens('access-2', REFRESH_2)), problem(401)],
+      [ME]: [problem(401), late.answer, profile],
+    });
+    const session = await signedIn();
+    const first = getMe({ client: session.client });
+    const second = getMe({ client: session.client });
+    await first;
+    await late.send(problem(401));
+
+    expect((await second).data).toEqual({ demo: true });
+    expect(to(REFRESH)).toHaveLength(1);
+  });
+
+  it('does not repeat a request forever', async () => {
+    const { to } = fakeServer({ [REFRESH]: [json(tokens('access-2', REFRESH_2))], [ME]: [problem(401)] });
+    const session = await signedIn();
+    const { response } = await getMe({ client: session.client });
+
+    expect(response?.status).toBe(401);
+    expect(to(ME)).toHaveLength(2);
+    expect(to(REFRESH)).toHaveLength(1);
+  });
+
+  it('ends when the server rejects the renewal', async () => {
+    fakeServer({ [REFRESH]: [problem(401)], [ME]: [problem(401)] });
+    const session = await signedIn();
+    await session.check();
+
+    expect(session.getState()).toEqual({ status: 'signedOut', ended: true });
+    expect(keychain.items.size).toBe(0);
+  });
+
+  it('ends when the answer of a renewal was lost and the retry is rejected', async () => {
+    const { to } = fakeServer({ [REFRESH]: [noAnswer, problem(401)], [ME]: [profile] });
+    const session = await signedIn();
+    later(900_000);
+    await session.check();
+    expect(session.getState()).toEqual({ status: 'signedIn' });
+
+    await session.check();
+    expect(session.getState()).toEqual({ status: 'signedOut', ended: true });
+    expect(to(REFRESH)).toHaveLength(2);
+    expect(to(ME)).toHaveLength(0);
+  });
+
+  it.each([
+    ['no network', noAnswer],
+    ['too many attempts', problem(429, { 'Retry-After': '60' })],
+    ['an error of the server', problem(500)],
+    ['a server that is not available', problem(503, { 'Retry-After': '60' })],
+    ['an answer without tokens', json({})],
+  ])('survives %s', async (_, answer) => {
+    fakeServer({ [REFRESH]: [answer], [ME]: [profile] });
+    const session = await signedIn();
+    later(900_000);
+    await session.check();
+
+    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(stored()?.refreshToken).toBe(REFRESH_1);
+  });
+
+  it('does not spend the refresh token while the server is not awake', async () => {
+    const { to } = fakeServer({ 'GET /actuator/health': [noAnswer] });
+    const session = await signedIn();
+    later(900_000);
+    await session.check();
+
+    expect(to(REFRESH)).toHaveLength(0);
+    expect(session.getState()).toEqual({ status: 'signedIn' });
+  });
+
+  it('signs out without network', async () => {
+    const { sent } = fakeServer({ [LOGOUT]: [noAnswer] });
+    const session = await signedIn();
+    await session.signOut();
+
+    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(keychain.items.size).toBe(0);
+    await settle();
+    expect(sent.map(({ route, authorization }) => [route, authorization])).toEqual([[LOGOUT, 'Bearer access-1']]);
+  });
+
+  it('closes the session of the server with an expired token', async () => {
+    const { to } = fakeServer({ [REFRESH]: [json(tokens('access-2', REFRESH_2))], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    later(900_000);
+    await session.signOut();
+    await settle();
+
+    expect(to(LOGOUT).map(({ authorization }) => authorization)).toEqual(['Bearer access-2']);
+    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(keychain.items.size).toBe(0);
+  });
+
+  it('does not come back when a renewal ends after signing out', async () => {
+    const renewal = delayed();
+    const { to } = fakeServer({ [REFRESH]: [renewal.answer], [ME]: [profile], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    later(900_000);
+    const check = session.check();
+    await settle();
+    await session.signOut();
+    await renewal.send(json(tokens('access-2', REFRESH_2)));
+    await check;
+    await settle();
+
+    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(keychain.items.size).toBe(0);
+    expect(to(LOGOUT).map(({ authorization }) => authorization)).toEqual(['Bearer access-2']);
+    expect(to(REFRESH)).toHaveLength(1);
+  });
+
+  it('does not end a new session when an old renewal is rejected', async () => {
+    const renewal = delayed();
+    fakeServer({ [REFRESH]: [renewal.answer], [ME]: [profile], [LOGOUT]: [problem(401)] });
+    const session = await signedIn();
+    later(900_000);
+    const check = session.check();
+    await settle();
+    await session.signOut();
+    await session.start(tokens('access-new', REFRESH_2), Date.now());
+    await renewal.send(problem(401));
+    await check;
+
+    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(stored()?.refreshToken).toBe(REFRESH_2);
+  });
+
+  it('sends nothing without a session', async () => {
+    const { sent } = fakeServer({});
+    const session = new Session(BASE_URL);
+    await session.restore();
+    await session.check();
+    const { response } = await getMe({ client: session.client });
+
+    expect(response).toBeUndefined();
+    expect(sent).toHaveLength(0);
+  });
+});

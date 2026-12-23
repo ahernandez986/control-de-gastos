@@ -22,6 +22,11 @@ export const colors = {
   /** For alerts only, always with text or an icon. */
   warning: '#6E4709',
   warningSoft: '#FBF0DC',
+  /** Dark theme of the Google button. Its brand rules fix these values: use them nowhere else. */
+  googleFill: '#131314',
+  googlePressed: '#2A2A2C',
+  googleStroke: '#8E918F',
+  googleText: '#E3E3E3',
 } as const;
 
 export const spacing = { small: 8, compact: 12, medium: 16, large: 20, extraLarge: 28 } as const;
@@ -34,6 +39,9 @@ export const minTouchTarget = 44;
 export const buttonHeight = 54;
 
 export const fontFamily = 'Manrope';
+
+/** Only for the Google button, as its brand rules ask. */
+export const googleFontFamily = 'Google Sans';
 
 const text = (
   fontSize: number,
@@ -56,4 +64,6 @@ export const typography = {
   label: text(14, 20, '600'),
   small: text(13, 19, '400'),
   caption: text(12, 17, '400'),
+  tab: text(12, 17, '600'),
+  google: { ...text(16, 22, '400'), fontFamily: googleFontFamily, fontWeight: '500' },
 } as const;
