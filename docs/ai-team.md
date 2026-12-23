@@ -101,6 +101,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Fase 2: el aviso pasa a la versión 2 sin un resumen de los cambios, que se deja para cuando haya más usuarios |
 | 23 dic 2026 | Fase 2: la lista de correos, el modo demo, el prefijo `cdg_rt_` y los cuidados del login pasan a **[Decidido]**, y se aceptan los ADR 0004 a 0012 |
 | 23 dic 2026 | Fase 2: se aceptan tres alertas medias de Dependabot en herramientas de la app, y se revisan al cerrar la Fase 3 |
+| 23 dic 2026 | Plantilla (#85): `iss`, `aud`, el prefijo y los límites se leen de `application.yml`, sin variables en Render y con los mismos valores. Cambia dónde se escriben desde la 2.6 ([ADR 0013](adr/0013-valores-propios-de-cada-app.md)) |
+| 23 dic 2026 | Plantilla (#85): repositorio público `expo-spring-login-template`, sin historial de git y sin el demo, que aquí no cambia |
+| 23 dic 2026 | Plantilla (#85): probarla con un repositorio privado temporal y un login real en local, sin crear nada en Render ni Neon |
 
 ## Revisiones y hallazgos
 
