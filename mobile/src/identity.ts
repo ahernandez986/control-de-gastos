@@ -3,13 +3,15 @@ import Bell from 'lucide-react-native/icons/bell';
 import Calendar from 'lucide-react-native/icons/calendar';
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import Shield from 'lucide-react-native/icons/shield';
+import type { ComponentType } from 'react';
 
 interface Identity {
   /** The same as in `app.json`, which cannot read this file. */
   name: string;
-  /** Drawn over `primary` in the welcome screen. */
-  logo: LucideIcon;
+  /** An icon or an SVG of your own, drawn over `primary` in the welcome screen. */
+  logo: ComponentType<{ color: string; size: number; strokeWidth: number }>;
   summary: string;
+  /** May be empty. */
   features: { icon: LucideIcon; title: string; detail: string }[];
 }
 

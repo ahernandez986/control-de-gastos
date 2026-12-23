@@ -56,6 +56,16 @@ describe('app', () => {
       expect(await screen.findByText(identity.name)).toBeTruthy();
     });
 
+    it('presents the app to whoever has no session', async () => {
+      fakeServer({ [NOTICE]: [notice()] });
+      await open();
+
+      expect(await screen.findByRole('header', { name: identity.name })).toBeTruthy();
+      for (const text of [identity.summary, ...identity.features.flatMap(({ title, detail }) => [title, detail])]) {
+        expect(screen.getByText(text)).toBeTruthy();
+      }
+    });
+
     it('explains a missing address without sending requests', async () => {
       const { sent } = fakeServer({});
       jest.mocked(getBaseUrl).mockReturnValue(null);

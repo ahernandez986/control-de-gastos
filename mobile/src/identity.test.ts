@@ -13,10 +13,11 @@ describe('identity', () => {
     expect(identity.name).toBe(app.expo.name);
   });
 
-  it.each([identity.name, identity.summary, ...identity.features.flatMap(({ title, detail }) => [title, detail])])(
-    'is the only file that says %s',
-    (text) => {
-      expect(sources.filter((source) => source.text.includes(text)).map(({ file }) => file)).toEqual(['identity.ts']);
-    },
-  );
+  /** Only as a whole text, because a short name could be part of the code or of a longer sentence. */
+  it.each([identity.name, identity.summary])('is the only file that says %s', (text) => {
+    const written = new RegExp(`[>'"\`] ?${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} ?[<'"\`{·]`);
+    const files = sources.filter((source) => written.test(source.text.replace(/\s+/g, ' ')));
+
+    expect(files.map(({ file }) => file)).toEqual(['identity.ts']);
+  });
 });

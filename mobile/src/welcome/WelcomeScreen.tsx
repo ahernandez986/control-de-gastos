@@ -130,19 +130,21 @@ function Welcome({ message: attempt, onGoogle, onDemo, onOpenNotice }: WelcomePr
             {name}
           </Text>
           <Text style={styles.lead}>{summary}</Text>
-          <View style={styles.features}>
-            {features.map(({ icon: Icon, title, detail }) => (
-              <View accessible key={title} style={styles.feature}>
-                <View style={styles.featureIcon}>
-                  <Icon color={colors.primary} size={18} strokeWidth={2} />
+          {features.length > 0 && (
+            <View style={styles.features}>
+              {features.map(({ icon: Icon, title, detail }) => (
+                <View accessible key={title} style={styles.feature}>
+                  <View style={styles.featureIcon}>
+                    <Icon color={colors.primary} size={18} strokeWidth={2} />
+                  </View>
+                  <View style={styles.featureText}>
+                    <Text style={styles.featureTitle}>{title}</Text>
+                    <Text style={styles.featureDetail}>{detail}</Text>
+                  </View>
                 </View>
-                <View style={styles.featureText}>
-                  <Text style={styles.featureTitle}>{title}</Text>
-                  <Text style={styles.featureDetail}>{detail}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
+              ))}
+            </View>
+          )}
         </View>
         <View>
           <View style={styles.consent}>
