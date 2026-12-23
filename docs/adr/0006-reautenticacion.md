@@ -29,7 +29,11 @@ La tarea 2.1 lo probó en un iPhone con Expo Go ([resultado](../ai-team.md#reaut
 
 El paso 6 evita un ataque: quien robe un token de acceso podría empezar la solicitud y mandarle el enlace a la víctima. Si ella lo completa, el código llega a su teléfono, no al atacante. Y su app no puede canjearlo, porque no tiene el verificador.
 
-La solicitud y el permiso se guardan en la base, sin el correo ni el ID token. El `iat` y el permiso tienen cada uno su plazo, así que entre el login y la acción pueden pasar unos 10 minutos como máximo.
+La solicitud vale 10 minutos, desde que se pide hasta que Google regresa, igual que un login, y se abre una sola vez. La solicitud y el permiso se guardan en la base, sin el correo ni el ID token. El `iat` y el permiso tienen cada uno su plazo, así que entre el login y la acción pueden pasar unos 10 minutos como máximo.
+
+**La lista de correos autorizados no se revisa aquí.** A quien se le retiró el correo todavía puede reautenticarse y borrar su cuenta mientras su token siga vigente. Solo elimina sus datos, y no obtiene otra sesión.
+
+Cada paso comprueba en la base que la sesión siga abierta y la bloquea antes de tocar lo que depende de ella, en el mismo orden que la purga ([ADR 0009](0009-purga-sin-sondeo.md)). Un código canjeado desde otra sesión no se gasta; un verificador incorrecto sí lo gasta.
 
 Otro `sub`, un `nonce` distinto, un permiso vencido o un login cancelado no cambian nada. No se depende de `auth_time`. El `iat` por sí solo no prueba un login nuevo, porque Google lo pone al emitir el token; lo que obligó a entrar de nuevo en la prueba fue la sesión efímera.
 

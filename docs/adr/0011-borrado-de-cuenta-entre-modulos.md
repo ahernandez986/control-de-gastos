@@ -12,6 +12,8 @@ Borrar la cuenta elimina los datos del usuario de forma definitiva. En la Fase 2
 
 **Dentro de `auth`, una sola transacción.** Con un permiso de reautenticación válido ([ADR 0006](0006-reautenticacion.md)) se borran el usuario, sus identidades, sesiones, tokens de renovación, códigos y eventos. Las llaves foráneas de `auth` borran en cascada desde `users`.
 
+**El orden de los bloqueos importa.** Antes de borrar al usuario se bloquean todas sus sesiones, su identidad y sus códigos, en ese orden. Cerrar una sesión, terminar un login y canjear un código bloquean primero una de esas filas y después necesitan al usuario. Borrarlo antes terminaría en un interbloqueo. La identidad va antes que los códigos para que ningún login agregue otro mientras tanto.
+
 **Hacia los demás módulos, un evento.** En esa misma transacción se publica `UserDeletedEvent`, solo con el UUID del usuario. Cada módulo lo escucha y borra lo suyo.
 
 - El outbox guarda una entrega por cada módulo que escucha. Si uno falla, su entrega se retoma al arrancar.
@@ -21,7 +23,7 @@ Borrar la cuenta elimina los datos del usuario de forma definitiva. En la Fase 2
 
 **Lo que queda.** Un evento de seguridad "cuenta borrada", con `user_id`, sesión y dispositivo nulos, durante 90 días. Solo dice que se borró una cuenta y cuándo, no cuál.
 
-**Efecto inmediato.** El usuario entra a la lista de revocación ([ADR 0008](0008-revocacion-en-memoria.md)), así que sus tokens dejan de servir en la siguiente petición. El caso de uso es idempotente: repetirlo no causa un error ni otro evento. Por HTTP, si se pierde la respuesta y la app reintenta, el token ya está revocado y recibe un **401 sin efectos**. La app borra su sesión y regresa a la bienvenida, como con cualquier sesión cerrada.
+**Efecto inmediato.** El usuario entra a la lista de revocación ([ADR 0008](0008-revocacion-en-memoria.md)), así que sus tokens dejan de servir en la siguiente petición. El caso de uso es idempotente: repetirlo encuentra la sesión cerrada y no cambia nada ni deja otro evento, también tras un reinicio. Por HTTP, si se pierde la respuesta y la app reintenta, el token ya está revocado y recibe un **401 sin efectos**. La app borra su sesión y regresa a la bienvenida, como con cualquier sesión cerrada.
 
 ## Alternativas
 
