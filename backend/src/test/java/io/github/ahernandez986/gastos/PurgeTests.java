@@ -220,6 +220,21 @@ class PurgeTests {
 		assertThat(count("sessions WHERE id = '" + keptSession + "'")).isEqualTo(1);
 	}
 
+	/** The event of a deleted account has no user, and is kept as long as the others. */
+	@Test
+	void theEventOfADeletedAccountLastsNinetyDays() {
+		jdbc.update("INSERT INTO security_events (id, type, occurred_at) VALUES (?, 'ACCOUNT_DELETED', ?)",
+				UUID.randomUUID(), utc(now));
+
+		clock.stopAt(now.plus(Duration.ofDays(90)).minusMillis(1));
+		purge.purgeAll();
+		assertThat(count("security_events")).isEqualTo(1);
+
+		clock.stopAt(now.plus(Duration.ofDays(90)));
+		purge.purgeAll();
+		assertThat(count("security_events")).isZero();
+	}
+
 	@Test
 	void endedSessionsGoWithTheirTokensButLeaveTheirEvents() throws Exception {
 		Phone open = app().signIn(PERSON, "iPhone 15");

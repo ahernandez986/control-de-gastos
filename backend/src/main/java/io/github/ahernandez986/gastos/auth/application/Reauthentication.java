@@ -17,10 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Asks for a recent login with Google before a sensitive action. The login alone grants nothing: the
- * permission exists only when the same session trades the code with the verifier of its request, so a
- * stolen token cannot use a login that the victim completed (docs/adr/0006-reautenticacion.md).
+ * permission exists only when the same session trades the code with the verifier of its request. The
+ * code reaches only the app, so a stolen token is not enough (docs/adr/0006-reautenticacion.md).
  * <p>
  * Every step locks the session before touching what hangs from it, in the same order as the purge.
+ * Only opening the request just checks it, because the return from Google checks it again.
  */
 @Service
 public class Reauthentication {
