@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { getBaseUrl } from '../api/baseUrl';
 import { PrivacyNoticeProvider } from '../privacy/PrivacyNoticeProvider';
+import { useNoticeCheck } from '../privacy/useNoticeCheck';
 import { Session } from '../session/session';
 import { SessionProvider, useSessionState } from '../session/SessionProvider';
 import { fonts } from '../theme/fonts';
@@ -48,15 +49,28 @@ export default function RootLayout() {
 
 /** The guards only order the screens. The server checks every permission (ADR 0010). */
 function Navigation() {
-  const { status } = useSessionState();
-  if (status === 'loading') {
+  const state = useSessionState();
+  useNoticeCheck();
+  if (state.status === 'loading') {
     return <View style={styles.waiting} />;
   }
-  const signedIn = status === 'signedIn';
+  const signedIn = state.status === 'signedIn';
+  const noticeOutdated = signedIn && state.noticeOutdated;
+  const demo = signedIn && state.demo;
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: styles.waiting }}>
       <Stack.Protected guard={signedIn} redirectTo="welcome">
-        <Stack.Screen name="(tabs)" />
+        <Stack.Protected guard={!noticeOutdated} redirectTo="notice-update">
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="security" />
+        </Stack.Protected>
+        <Stack.Protected guard={noticeOutdated} redirectTo="(tabs)">
+          <Stack.Screen name="notice-update" />
+        </Stack.Protected>
+        {/* Also for whoever does not accept the notice. */}
+        <Stack.Protected guard={!demo} redirectTo="(tabs)">
+          <Stack.Screen name="delete-account" />
+        </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
         <Stack.Screen name="welcome" />
