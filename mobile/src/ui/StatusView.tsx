@@ -19,7 +19,9 @@ interface Props {
 
 /** The loading, empty and error states of docs/design. */
 export function StatusView({ icon: Icon, tone = 'neutral', title, detail, children, announced = true }: Props) {
-  useAnnouncement(announced ? `${title} ${detail}` : null);
+  // VoiceOver only pauses between both with a sign.
+  const spokenTitle = /[.…?!]$/.test(title) ? title : `${title}.`;
+  useAnnouncement(announced ? `${spokenTitle} ${detail}` : null);
   const danger = tone === 'danger';
 
   return (

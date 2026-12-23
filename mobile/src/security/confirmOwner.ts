@@ -1,7 +1,7 @@
 import { SecurityLevel, authenticateAsync, getEnrolledLevelAsync } from 'expo-local-authentication';
 
-/** What iOS answers when nobody failed: the person or the system closed the question. */
-const CLOSED = ['user_cancel', 'system_cancel', 'app_cancel'];
+/** iOS closed the question, for example because of a call. */
+const INTERRUPTED = ['system_cancel', 'app_cancel'];
 
 /**
  * Asks for the passcode of the device, before an action that whoever finds the phone unlocked should
@@ -9,19 +9,21 @@ const CLOSED = ['user_cancel', 'system_cancel', 'app_cancel'];
  * Expo Go does not offer Face ID. A device without a passcode has nothing to ask, and blocking it
  * would leave its owner unable to throw an intruder out.
  */
-export async function confirmOwner(): Promise<'confirmed' | 'cancelled' | 'failed'> {
+export async function confirmOwner(
+  promptMessage: string,
+): Promise<'confirmed' | 'cancelled' | 'interrupted' | 'failed'> {
   try {
     if ((await getEnrolledLevelAsync()) === SecurityLevel.NONE) {
       return 'confirmed';
     }
-    const result = await authenticateAsync({
-      promptMessage: 'Confirma que eres tú para cerrar sesiones.',
-      cancelLabel: 'Cancelar',
-    });
+    const result = await authenticateAsync({ promptMessage, cancelLabel: 'Cancelar' });
     if (result.success) {
       return 'confirmed';
     }
-    return CLOSED.includes(result.error) ? 'cancelled' : 'failed';
+    if (result.error === 'user_cancel') {
+      return 'cancelled';
+    }
+    return INTERRUPTED.includes(result.error) ? 'interrupted' : 'failed';
   } catch {
     return 'failed';
   }
