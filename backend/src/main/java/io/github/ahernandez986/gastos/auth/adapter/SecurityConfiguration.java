@@ -39,11 +39,12 @@ class SecurityConfiguration {
 	private static final String[] PUBLIC_GET_ROUTES = { "/actuator/health", "/actuator/health/liveness",
 			"/.well-known/jwks.json", PrivacyNoticeController.PATH, GoogleLogin.START_PATH };
 
-	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH };
+	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
+			DemoController.PATH };
 
 	/** Small bodies too, although it needs a token. */
 	private static final String[] LIMITED_BODY_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
-			UserAccountController.ACCEPTANCE_PATH };
+			DemoController.PATH, UserAccountController.ACCEPTANCE_PATH };
 
 	/**
 	 * What a user can do without accepting the current privacy notice: read their profile, accept it,

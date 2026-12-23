@@ -32,7 +32,7 @@ class SessionLimitFilter extends OncePerRequestFilter {
 			}
 			catch (TooManyAttemptsException ex) {
 				// ProblemErrorController writes the body.
-				response.setHeader(HttpHeaders.RETRY_AFTER, AttemptLimitsConfiguration.retryAfter(ex));
+				response.setHeader(HttpHeaders.RETRY_AFTER, AttemptLimitsConfiguration.retryAfter(ex.retryAfter()));
 				response.sendError(HttpStatus.TOO_MANY_REQUESTS.value());
 				return;
 			}

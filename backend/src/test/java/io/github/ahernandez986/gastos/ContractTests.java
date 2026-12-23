@@ -95,6 +95,8 @@ class ContractTests {
 		examples.put("GET /api/v1/me", () -> new Example("GET", "/api/v1/me", phone()));
 		examples.put("POST /api/v1/me/privacy-acceptance", () -> new Example("POST", "/api/v1/me/privacy-acceptance",
 				"{\"version\":\"" + LoginFlow.NOTICE + "\"}", "", phone().accessToken()));
+		examples.put("POST " + LoginFlow.DEMO,
+				() -> new Example("POST", LoginFlow.DEMO, "{\"deviceName\":\"iPhone 15\"}"));
 		return examples;
 	}
 
@@ -115,8 +117,7 @@ class ContractTests {
 	 * Operations of the contract that no task has built yet. Remove each one in the task that builds
 	 * it; the tests fail if it stays. Empty at the end of phase 2.
 	 */
-	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/demo",
-			"POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
+	private static final Set<String> NOT_BUILT = Set.of("POST /api/v1/auth/reauth", "GET /api/v1/auth/reauth/start", "POST /api/v1/auth/reauth/exchange",
 			"DELETE /api/v1/me");
 
 	/** Routes that clients do not use. */
@@ -129,7 +130,8 @@ class ContractTests {
 	/** The only routes that answer without an access token, and what they say to an empty request. */
 	private static final Map<String, Integer> PUBLIC_ROUTES = Map.of("GET /actuator/health", 200,
 			"GET /actuator/health/liveness", 200, "GET /.well-known/jwks.json", 200, "GET /api/v1/privacy-notice", 200, "GET " + LoginFlow.START, 400,
-			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400, "POST " + LoginFlow.REFRESH, 400);
+			"GET " + LoginFlow.CALLBACK, 400, "POST " + LoginFlow.EXCHANGE, 400, "POST " + LoginFlow.REFRESH, 400,
+			"POST " + LoginFlow.DEMO, 400);
 
 	private record Example(String method, String path, String body, String cookie, String token) {
 
@@ -203,7 +205,7 @@ class ContractTests {
 				"POST /actuator/health", "POST /.well-known/jwks.json", "GET /.well-known/jwks.json/", "GET /login", "POST /login",
 				"GET /logout", "POST /logout"));
 		routes.addAll(List.of("POST " + LoginFlow.START, "POST " + LoginFlow.CALLBACK, "GET " + LoginFlow.CALLBACK + "/",
-				"GET " + LoginFlow.EXCHANGE, "GET " + LoginFlow.REFRESH, "GET /oauth2/authorization/google", "GET /login/oauth2/code/google"));
+				"GET " + LoginFlow.EXCHANGE, "GET " + LoginFlow.REFRESH, "GET " + LoginFlow.DEMO, "GET /oauth2/authorization/google", "GET /login/oauth2/code/google"));
 		routes.removeAll(PUBLIC_ROUTES.keySet());
 		assertThat(routes).contains("ANY /error", "GET /actuator", "GET /actuator/health/**", "GET /probe/failure");
 

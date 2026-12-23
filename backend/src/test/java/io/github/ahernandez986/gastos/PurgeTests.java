@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.stream.IntStream;
@@ -25,6 +26,7 @@ import java.util.stream.IntStream;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
+import io.github.ahernandez986.gastos.auth.UserDeletedEvent;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.adapter.PurgeWorker;
 import io.github.ahernandez986.gastos.auth.application.ExpiredData;
@@ -43,6 +45,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -51,6 +54,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** The security events and the purge of docs/adr/0009, with a real database. */
@@ -70,6 +74,20 @@ class PurgeTests {
 
 	/** Always forward, because the purge remembers when it last ran. */
 	private static Instant now = Instant.parse("2030-01-15T12:00:00Z");
+
+	/** What another module would receive. */
+	@TestConfiguration(proxyBeanMethods = false)
+	static class Deletions {
+
+		/** Static, because Spring wraps this class. */
+		static final List<UUID> USERS = new CopyOnWriteArrayList<>();
+
+		@TransactionalEventListener
+		void on(UserDeletedEvent event) {
+			USERS.add(event.userId());
+		}
+
+	}
 
 	@MockitoSpyBean
 	ExpiredData data;
@@ -102,6 +120,7 @@ class PurgeTests {
 	void emptyTables() throws Exception {
 		PurgeWorker.await(context);
 		jdbc.execute("TRUNCATE users, security_events CASCADE");
+		Deletions.USERS.clear();
 		now = now.plus(Duration.ofDays(365));
 		clock.stopAt(now);
 	}
@@ -254,6 +273,71 @@ class PurgeTests {
 		assertThat(count("security_events")).isZero();
 	}
 
+	/** With the real demo, whose session ends at the same time. */
+	@Test
+	void anEndedDemoGoesWithEverythingAndTheOtherModulesLearnIt() throws Exception {
+		Phone ended = Phone.of(app().startDemo("iPhone 15"));
+		Phone.of(refresh(ended));
+		clock.stopAt(now.plusSeconds(1));
+		Phone active = Phone.of(app().startDemo("iPad"));
+		Phone person = app().signIn(PERSON, "iPhone 12");
+		clock.stopAt(now.plus(Duration.ofHours(24)));
+
+		purge.purgeAll();
+
+		assertThat(jdbc.queryForList("SELECT id FROM users", UUID.class)).containsExactlyInAnyOrder(active.user(),
+				person.user());
+		assertThat(jdbc.queryForList("SELECT id FROM sessions", UUID.class))
+			.containsExactlyInAnyOrder(active.session(), person.session());
+		assertThat(jdbc.queryForList("SELECT device_name FROM security_events WHERE type = 'SIGNED_IN'", String.class))
+			.containsExactlyInAnyOrder("iPad", "iPhone 12");
+		assertThat(count("security_events")).as("nobody deleted an account").isEqualTo(2);
+		assertThat(Deletions.USERS).containsExactly(ended.user());
+	}
+
+	/** Like a user who never finished the login, who left nothing in other modules. */
+	@Test
+	void onlyADemoPublishesItsDeletion() {
+		insertUser(now.minus(Duration.ofDays(2)));
+
+		purge.purgeAll();
+
+		assertThat(count("users")).isZero();
+		assertThat(Deletions.USERS).isEmpty();
+	}
+
+	@Test
+	void aDeletionThatIsRolledBackPublishesNothing() {
+		insertDemo(now);
+
+		transaction.executeWithoutResult(status -> {
+			purge.purge(ExpiredRows.DEMO_USERS);
+			assertThat(count("users")).isZero();
+			status.setRollbackOnly();
+		});
+
+		assertThat(count("users")).isEqualTo(1);
+		assertThat(Deletions.USERS).isEmpty();
+	}
+
+	/** Closing a session locks it, and then its event needs the user. The opposite order is a deadlock. */
+	@Test
+	void aSessionThatIsClosingKeepsItsDemo() {
+		UUID demo = insertDemo(now);
+		UUID session = insertSession(demo, now, null);
+
+		transaction.executeWithoutResult(status -> {
+			jdbc.update("UPDATE sessions SET revoked_at = ?, revocation_reason = 'REFRESH_REUSE' WHERE id = ?", utc(now),
+					session);
+			inAnotherThread(purge::purgeAll);
+			insertEvent(demo, "iPhone 15", now);
+		});
+		assertThat(count("users")).isEqualTo(1);
+
+		purge.purgeAll();
+		assertThat(count("users")).isZero();
+	}
+
 	@Test
 	void aPurgeWorksInBatchesAndLeavesTheRestForTheNext() {
 		UUID user = finishedUser();
@@ -334,7 +418,7 @@ class PurgeTests {
 		LoginFlow flow = app();
 
 		CompletableFuture<String> code = transaction.execute(status -> {
-			assertThat(data.delete(ExpiredRows.UNFINISHED_USERS, now, 100)).isEqualTo(1);
+			assertThat(data.delete(ExpiredRows.UNFINISHED_USERS, now, 100)).hasSize(1);
 			CompletableFuture<String> login = CompletableFuture.supplyAsync(() -> {
 				try {
 					return flow.code(PERSON);
@@ -503,6 +587,7 @@ class PurgeTests {
 				yield "reauthentication_permissions";
 			}
 			case SESSIONS -> "sessions WHERE id = '" + insertSession(user, date, null) + "'";
+			case DEMO_USERS -> "users WHERE id = '" + insertDemo(date) + "'";
 			case UNFINISHED_USERS -> "users WHERE id = '" + insertUser(date) + "'";
 		};
 	}
@@ -513,6 +598,13 @@ class PurgeTests {
 				utc(createdAt));
 		insertIdentity(user);
 		return user;
+	}
+
+	private UUID insertDemo(Instant endsAt) {
+		UUID demo = UUID.randomUUID();
+		jdbc.update("INSERT INTO users (id, is_demo, expires_at, created_at) VALUES (?, TRUE, ?, ?)", demo, utc(endsAt),
+				utc(endsAt.minus(Duration.ofDays(1))));
+		return demo;
 	}
 
 	private void insertIdentity(UUID user) {

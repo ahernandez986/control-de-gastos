@@ -43,16 +43,17 @@ public class RefreshSession {
 	 * <p>
 	 * Of two simultaneous refreshes the second one waits, finds its token rotated and revokes the
 	 * session, because nobody can tell which of the two is the thief (docs/adr/0004).
+	 * @param googleLogin whether the login with Google is on. With it off, only a demo stays inside.
 	 * @throws TooManyAttemptsException if the session refreshed too often. The token still works.
 	 */
 	@Transactional
-	public Optional<SessionTokens> refresh(String refreshToken) {
+	public Optional<SessionTokens> refresh(String refreshToken, boolean googleLogin) {
 		return sessions.lockByRefreshToken(secrets.hash(refreshToken))
 			.filter(stored -> !stored.sessionRevoked())
-			.flatMap(this::renew);
+			.flatMap(stored -> renew(stored, googleLogin));
 	}
 
-	private Optional<SessionTokens> renew(StoredRefreshToken stored) {
+	private Optional<SessionTokens> renew(StoredRefreshToken stored, boolean googleLogin) {
 		// Before the expiry: a reused token gives the thief away even if it already expired.
 		if (stored.rotated()) {
 			revoker.revoke(stored.userId(), stored.sessionId(), RevocationReason.REFRESH_REUSE);
@@ -62,17 +63,25 @@ public class RefreshSession {
 		if (!now.isBefore(stored.expiresAt())) {
 			return Optional.empty();
 		}
-		if (!authorizedEmails.include(stored.email())) {
-			revoker.revoke(stored.userId(), stored.sessionId(), RevocationReason.EMAIL_REMOVED);
-			return Optional.empty();
+		if (!stored.demo()) {
+			if (!googleLogin) {
+				// The session stays, because the login can be turned on again.
+				return Optional.empty();
+			}
+			if (!authorizedEmails.include(stored.email())) {
+				revoker.revoke(stored.userId(), stored.sessionId(), RevocationReason.EMAIL_REMOVED);
+				return Optional.empty();
+			}
 		}
 		// Last, so that a session over the limit is still revoked. Nothing has changed yet.
 		limit.count(stored.sessionId());
 		String refreshToken = tokens.newRefreshToken();
+		// Refreshing never extends a demo.
 		sessions.rotate(stored.userId(), stored.sessionId(), secrets.hash(refreshToken), now,
-				now.plus(SessionTokenIssuer.SESSION_LIFETIME));
-		return Optional
-			.of(tokens.issue(stored.userId(), stored.sessionId(), stored.privacyNoticeVersion(), refreshToken, now));
+				stored.demo() ? stored.demoEndsAt() : now.plus(SessionTokenIssuer.SESSION_LIFETIME));
+		return Optional.of(stored.demo()
+				? tokens.issueForDemo(stored.userId(), stored.sessionId(), stored.demoEndsAt(), refreshToken, now)
+				: tokens.issue(stored.userId(), stored.sessionId(), stored.privacyNoticeVersion(), refreshToken, now));
 	}
 
 }

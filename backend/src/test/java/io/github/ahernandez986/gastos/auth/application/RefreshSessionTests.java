@@ -47,7 +47,7 @@ class RefreshSessionTests {
 	void theLimitDoesNotDelayARevocation(boolean rotated, String email, RevocationReason reason) {
 		found(rotated, email);
 
-		assertThat(refreshSession.refresh("invented")).isEmpty();
+		assertThat(refreshSession.refresh("invented", true)).isEmpty();
 
 		verify(revoker).revoke(user, session, reason);
 	}
@@ -56,7 +56,7 @@ class RefreshSessionTests {
 	void overTheLimitNothingChanges() {
 		found(false, "persona_inventada@gmail.com");
 
-		assertThatExceptionOfType(TooManyAttemptsException.class).isThrownBy(() -> refreshSession.refresh("invented"));
+		assertThatExceptionOfType(TooManyAttemptsException.class).isThrownBy(() -> refreshSession.refresh("invented", true));
 
 		verify(sessions, never()).rotate(any(), any(), any(), any(), any());
 		verifyNoInteractions(revoker, tokens);
@@ -64,7 +64,7 @@ class RefreshSessionTests {
 
 	private void found(boolean rotated, String email) {
 		when(sessions.lockByRefreshToken(any())).thenReturn(Optional
-			.of(new StoredRefreshToken(user, session, false, rotated, NOW.plusSeconds(1), email, "invented-1")));
+			.of(new StoredRefreshToken(user, session, false, rotated, NOW.plusSeconds(1), email, "invented-1", null)));
 	}
 
 }

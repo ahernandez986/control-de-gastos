@@ -32,7 +32,14 @@ class SessionTokenIssuer {
 
 	/** @param privacyNoticeVersion the accepted version, or null if the user accepted none */
 	SessionTokens issue(UUID userId, UUID sessionId, String privacyNoticeVersion, String refreshToken, Instant now) {
-		AccessTokenClaims claims = AccessTokenClaims.forUser(userId, sessionId, privacyNoticeVersion, now);
+		return issue(AccessTokenClaims.forUser(userId, sessionId, privacyNoticeVersion, now), refreshToken);
+	}
+
+	SessionTokens issueForDemo(UUID userId, UUID sessionId, Instant demoEndsAt, String refreshToken, Instant now) {
+		return issue(AccessTokenClaims.forDemo(userId, sessionId, demoEndsAt, now), refreshToken);
+	}
+
+	private SessionTokens issue(AccessTokenClaims claims, String refreshToken) {
 		return new SessionTokens(signer.sign(claims), Duration.between(claims.issuedAt(), claims.expiresAt()),
 				refreshToken);
 	}

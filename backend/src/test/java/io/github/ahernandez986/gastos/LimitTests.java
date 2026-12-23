@@ -138,17 +138,45 @@ class LimitTests {
 	}
 
 	@Test
+	void anAddressStartsThreeDemosPerHour() throws Exception {
+		for (int i = 0; i < 3; i++) {
+			assertThat(from(CLIENT).startDemo("iPhone 15").statusCode()).isEqualTo(200);
+		}
+		long connections = connectionsTaken();
+		assertRejected(from(CLIENT).startDemo("iPhone 15"), "3600");
+		assertThat(connectionsTaken()).isEqualTo(connections);
+		assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(3);
+
+		time.advance(Duration.ofMinutes(59));
+		assertRejected(from(CLIENT).startDemo("iPhone 15"), "60");
+		time.advance(Duration.ofMinutes(1));
+		assertThat(from(CLIENT).startDemo("iPhone 15").statusCode()).isEqualTo(200);
+	}
+
+	@Test
+	void everyoneTogetherStartsTwentyDemosPerHour() throws Exception {
+		for (int i = 0; i < 20; i++) {
+			assertThat(fromAnyone().startDemo("iPhone 15").statusCode()).isEqualTo(200);
+		}
+		long connections = connectionsTaken();
+		assertRejected(fromAnyone().startDemo("iPhone 15"), "180");
+		assertThat(connectionsTaken()).isEqualTo(connections);
+	}
+
+	@Test
 	void theFormatIsCheckedBeforeCounting() throws Exception {
 		// More than the largest limit by address, which is the one of refresh.
 		for (int i = 0; i < 31; i++) {
 			assertThat(from(CLIENT).get(LoginFlow.START, Map.of("state", "x")).statusCode()).isEqualTo(400);
 			assertThat(from(CLIENT).exchange("{}").statusCode()).isEqualTo(400);
 			assertThat(refresh(from(CLIENT), "invented").statusCode()).isEqualTo(400);
+			assertThat(from(CLIENT).startDemo("").statusCode()).isEqualTo(400);
 		}
 
 		assertThat(start(from(CLIENT)).statusCode()).isEqualTo(302);
 		assertThat(from(CLIENT).exchange(FakeGoogle.random(), FakeGoogle.random()).statusCode()).isEqualTo(400);
 		assertThat(refresh(from(CLIENT), unknownToken()).statusCode()).isEqualTo(401);
+		assertThat(from(CLIENT).startDemo("iPhone 15").statusCode()).isEqualTo(200);
 	}
 
 	@Test
@@ -241,7 +269,7 @@ class LimitTests {
 
 	/** The connection stays open, so an answer proves that the rest was not awaited. */
 	@ParameterizedTest
-	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH })
+	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.DEMO })
 	void theRestOfALargeBodyIsNotAwaited(String path) throws Exception {
 		assertThat(statusOf(path, "Transfer-Encoding: chunked", "2000\r\n" + "x".repeat(5000))).contains(" 413");
 		assertThat(statusOf(path, "Content-Length: 1000000", "x")).contains(" 413");

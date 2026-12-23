@@ -1,5 +1,7 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
+import java.time.Duration;
+
 import com.github.benmanes.caffeine.cache.Ticker;
 import io.github.ahernandez986.gastos.auth.application.TooManyAttemptsException;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,8 +28,8 @@ class AttemptLimitsConfiguration {
 	}
 
 	/** Rounded up, because an attempt made earlier would fail again. */
-	static String retryAfter(TooManyAttemptsException ex) {
-		return String.valueOf(Math.max(1, ex.retryAfter().plusSeconds(1).minusNanos(1).toSeconds()));
+	static String retryAfter(Duration wait) {
+		return String.valueOf(Math.max(1, wait.plusSeconds(1).minusNanos(1).toSeconds()));
 	}
 
 	@RestControllerAdvice
@@ -36,7 +38,7 @@ class AttemptLimitsConfiguration {
 		@ExceptionHandler
 		ErrorResponseException tooManyAttempts(TooManyAttemptsException ex) {
 			ErrorResponseException rejection = new ErrorResponseException(HttpStatus.TOO_MANY_REQUESTS);
-			rejection.getHeaders().set(HttpHeaders.RETRY_AFTER, retryAfter(ex));
+			rejection.getHeaders().set(HttpHeaders.RETRY_AFTER, retryAfter(ex.retryAfter()));
 			return rejection;
 		}
 
