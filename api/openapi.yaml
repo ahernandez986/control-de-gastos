@@ -261,8 +261,12 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/DemoForbidden'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
         default:
           $ref: '#/components/responses/Problem'
   /api/v1/auth/reauth/start:
@@ -323,6 +327,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/DemoForbidden'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         default:
