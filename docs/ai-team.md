@@ -82,6 +82,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: la especificación da por decidido que los eventos no llevan datos sensibles y se conservan 90 días |
 | 22 dic 2026 | Fase 2: el aviso de privacidad es general, sin nombre ni domicilio, y el correo de contacto sale de una variable de Render, porque el repositorio es público |
 | 22 dic 2026 | Fase 2: el aviso describe desde ahora las notificaciones, las compras y Gemini, para no pedir otra aceptación en cada fase |
+| 22 dic 2026 | Fase 2: el demo funciona aunque el login con Google esté apagado, para que quien clone el repositorio pueda probarlo. Con el login apagado, la renovación vuelve a consultar la base, y solo renueva a los demos |
+| 22 dic 2026 | Fase 2: el demo se activa en producción al fusionar la 2.13, sin un interruptor, aunque la app no lo muestre hasta la 2.15 |
+| 22 dic 2026 | Fase 2: un demo que cierra sesión ocupa su lugar hasta las 24 horas |
 
 ## Revisiones y hallazgos
 
