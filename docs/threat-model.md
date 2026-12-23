@@ -86,7 +86,7 @@ flowchart LR
 
 | | Amenaza | Control | Estado |
 |---|---|---|---|
-| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado, con pruebas entre dos usuarios. El demo usa usuarios aislados, que dejan de funcionar a las 24 h ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Fase 2 y 3 |
+| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado. `IsolationTests` exige un ataque entre dos usuarios, y con un demo, para cada operación con token. El demo usa usuarios aislados, que dejan de funcionar a las 24 h ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Fase 2 y 3 |
 | I | Un usuario demo, que cualquiera puede crear, lee datos reales | El demo es un usuario más, con su propio UUID: aplica el mismo filtro que a todos. Pruebas de demo contra demo y de demo contra un usuario real | Implementado en las rutas que existen (2.13); el resto, Fase 2 y 3 |
 | T | La base cambia fuera del control de versiones | Solo migraciones de Flyway, con un rol de migraciones dueño de la base que no crea roles ni bases. La app usa otro rol, que solo se conecta y lee y escribe datos | Flyway: implementado (1.4). Rol: configurado en Neon |
 | R | No queda rastro del borrado de una cuenta | Evento de seguridad con `user_id`, sesión y dispositivo nulos, guardado 90 días. Dice que se borró una cuenta y cuándo, no cuál ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (2.14) |

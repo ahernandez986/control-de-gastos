@@ -58,6 +58,8 @@ CodeQL analyses Java, TypeScript, the workflows and the Python scripts on every 
 
 A contract can be merged before its code. Such operations go in the `NOT_BUILT` list of `ContractTests`, and the task that builds one removes it from there; the tests fail if a listed operation already answers, or if a missing one is not listed.
 
+`IsolationTests` needs an attack for every operation with a token, and fails if one is missing: another user, with every identifier and secret of the victim, must not read or change anything of theirs. A route with an id answers the same 404 for the id of another user as for an unknown one. The test compares every table with a `user_id` column, so a new one also needs a row for the victim in `person`; a table with personal data but without that column must be added by hand in `rowsOf`.
+
 `ContractRulesTests` checks the file itself. Every operation needs an access token except a closed list, no token goes in a URL, every operation with a token declares 401 and 429, every 401 declares `WWW-Authenticate`, and every 429 and 503 declares `Retry-After`. A new public operation or URL parameter must be added to its lists, so that a review sees it. The backend also rejects every route without a token, so a public one must be opened in `SecurityConfiguration` and listed in `ContractTests` by the task that builds it. Do not extend a schema with `allOf`: the validator rejects the fields of the other part.
 
 CI fails if a route is missing from the contract or the API, if a response does not match, or if the client is out of date. The generator has its own dependencies in `api/`, so they never reach the app.
