@@ -170,7 +170,7 @@ The numbers and their reasons are in [ADR 0007](docs/adr/0007-limites-en-memoria
 
 The access does not end at once. The list is checked at each login and at each refresh, which closes the session. An access token already issued works for up to 15 minutes and 30 seconds, and a login code issued just before the change can still be exchanged for 60 seconds.
 
-Turning the login off, by removing the Google variables, also stops the refresh of everyone who signed in with Google, with a 401. The demo keeps working, because it does not use Google. It does not close the sessions: a refresh token that has not expired works again when the login is back on.
+Turning the login off, by removing the Google variables, also stops the refresh of everyone who signed in with Google, with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on. The demo keeps working, because it does not use Google.
 
 A rejected attempt leaves only a log line, without the email, and adds one to the `auth.login.unauthorized` counter, which is not public.
 
