@@ -52,20 +52,21 @@ class JdbcSessionStore implements SessionStore {
 				WHERE id = (SELECT session_id FROM refresh_tokens WHERE token_hash = :hash)
 				FOR UPDATE
 				""").param("hash", refreshTokenHash).query(UUID.class).optional();
-		// A demo has no Google identity, so it finds nothing until task 2.13 adds its refresh.
+		// Only a demo can lack a Google identity. Any other user without one finds nothing.
 		return locked.flatMap(id -> jdbc.sql("""
 				SELECT s.user_id, s.id, s.revoked_at IS NOT NULL AS revoked, t.state = 'ROTATED' AS rotated,
-				       t.expires_at, i.email, u.privacy_notice_version
+				       t.expires_at, i.email, u.privacy_notice_version, u.expires_at AS demo_ends_at
 				FROM refresh_tokens t
 				JOIN sessions s ON s.id = t.session_id
 				JOIN users u ON u.id = s.user_id
-				JOIN user_identities i ON i.user_id = u.id AND i.provider = 'GOOGLE'
-				WHERE t.token_hash = :hash
+				LEFT JOIN user_identities i ON i.user_id = u.id AND i.provider = 'GOOGLE'
+				WHERE t.token_hash = :hash AND (u.is_demo OR i.id IS NOT NULL)
 				""")
 			.param("hash", refreshTokenHash)
 			.query((row, index) -> new StoredRefreshToken(row.getObject("user_id", UUID.class),
 					row.getObject("id", UUID.class), row.getBoolean("revoked"), row.getBoolean("rotated"),
-					instant(row, "expires_at"), row.getString("email"), row.getString("privacy_notice_version")))
+					instant(row, "expires_at"), row.getString("email"), row.getString("privacy_notice_version"),
+					row.getObject("demo_ends_at") == null ? null : instant(row, "demo_ends_at")))
 			.optional());
 	}
 

@@ -1,9 +1,13 @@
 package io.github.ahernandez986.gastos.auth.application;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
 
+import io.github.ahernandez986.gastos.auth.UserDeletedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -22,11 +26,15 @@ public class PurgeExpiredData {
 
 	private final TransactionOperations transaction;
 
+	private final ApplicationEventPublisher events;
+
 	private final Clock clock;
 
-	PurgeExpiredData(ExpiredData data, TransactionOperations transaction, Clock clock) {
+	PurgeExpiredData(ExpiredData data, TransactionOperations transaction, ApplicationEventPublisher events,
+			Clock clock) {
 		this.data = data;
 		this.transaction = transaction;
+		this.events = events;
 		this.clock = clock;
 	}
 
@@ -41,14 +49,22 @@ public class PurgeExpiredData {
 		try {
 			int deleted = BATCH;
 			for (int i = 0; i < MAX_BATCHES && deleted == BATCH; i++) {
-				deleted = transaction
-					.execute(status -> data.delete(rows, clock.instant().minus(rows.kept()), BATCH));
+				deleted = transaction.execute(status -> deleteBatch(rows));
 			}
 		}
 		catch (RuntimeException ex) {
 			// Without its message, which could hold personal data.
 			log.warn("The purge of {} failed with {}", rows, ex.getClass().getName());
 		}
+	}
+
+	/** The events belong to the transaction of the deletion. Unfinished users left nothing in other modules. */
+	private int deleteBatch(ExpiredRows rows) {
+		List<UUID> deleted = data.delete(rows, clock.instant().minus(rows.kept()), BATCH);
+		if (rows == ExpiredRows.DEMO_USERS) {
+			deleted.forEach(userId -> events.publishEvent(new UserDeletedEvent(userId)));
+		}
+		return deleted.size();
 	}
 
 }

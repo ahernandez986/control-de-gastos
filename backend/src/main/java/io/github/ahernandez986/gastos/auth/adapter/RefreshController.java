@@ -49,12 +49,8 @@ class RefreshController {
 		if (body.refreshToken() == null || !REFRESH_TOKEN.matcher(body.refreshToken()).matches()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		// With the login turned off nobody stays inside, and asking would keep the database awake.
-		if (!google.enabled()) {
-			throw SecurityConfiguration.unauthorized();
-		}
 		limits.count(PublicRoute.REFRESH, request);
-		return refreshSession.refresh(body.refreshToken())
+		return refreshSession.refresh(body.refreshToken(), google.enabled())
 			.map(tokens -> ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Tokens.of(tokens)))
 			.orElseThrow(SecurityConfiguration::unauthorized);
 	}

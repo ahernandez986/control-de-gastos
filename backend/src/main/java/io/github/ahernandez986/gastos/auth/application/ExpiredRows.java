@@ -19,6 +19,9 @@ public enum ExpiredRows {
 	/** Closed or expired, with their refresh tokens. Their events stay. */
 	SESSIONS(Duration.ZERO),
 
+	/** With everything they had. Other modules learn it from UserDeletedEvent. */
+	DEMO_USERS(Duration.ZERO),
+
 	/** Users who never accepted a privacy notice. */
 	UNFINISHED_USERS(Duration.ofHours(24));
 

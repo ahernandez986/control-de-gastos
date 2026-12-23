@@ -31,6 +31,8 @@ class LoginFlow {
 
 	static final String REFRESH = "/api/v1/auth/refresh";
 
+	static final String DEMO = "/api/v1/auth/demo";
+
 	/** The current version of the privacy notice. */
 	static final String NOTICE = "1";
 
@@ -156,6 +158,10 @@ class LoginFlow {
 
 	Phone signIn(Consumer<JWTClaimsSet.Builder> person, String device) throws Exception {
 		return Phone.of(exchange(body(code(person), verifier, device)));
+	}
+
+	HttpResponse<String> startDemo(String device) throws Exception {
+		return post(DEMO, "{\"deviceName\":\"%s\"}".formatted(device), null);
 	}
 
 	static String refreshBody(String refreshToken) {

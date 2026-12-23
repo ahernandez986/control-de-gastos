@@ -102,7 +102,7 @@ class BackendIntegrationTests {
 	}
 
 	@Test
-	void withTheLoginOffNobodyRefreshesNorWakesUpTheDatabase() throws Exception {
+	void withTheLoginOffAGoogleUserDoesNotRefreshButKeepsTheSession() throws Exception {
 		String token = "cdg_rt_" + FakeGoogle.random();
 		UUID user = UUID.randomUUID();
 		UUID session = UUID.randomUUID();
@@ -115,14 +115,28 @@ class BackendIntegrationTests {
 				INSERT INTO refresh_tokens (id, session_id, token_hash, state, expires_at)
 				VALUES (?, ?, ?, 'ACTIVE', now() + interval '30 days')
 				""", UUID.randomUUID(), session, FakeGoogle.sha256(token));
-		long connections = metrics.get("hikaricp.connections.acquire").timer().count();
+		jdbc.update("INSERT INTO user_identities (id, user_id, provider, sub, email) VALUES (?, ?, 'GOOGLE', ?, ?)",
+				UUID.randomUUID(), user, user.toString(), FakeGoogle.EMAIL);
 
 		HttpResponse<String> response = new LoginFlow(port, null).post(LoginFlow.REFRESH, LoginFlow.refreshBody(token),
 				null);
 
 		assertThat(response.statusCode()).isEqualTo(401);
 		ContractTests.assertResponseMatches(LoginFlow.REFRESH, response);
-		assertThat(metrics.get("hikaricp.connections.acquire").timer().count()).isEqualTo(connections);
+		assertThat(jdbc.queryForObject("SELECT revoked_at IS NULL FROM sessions WHERE id = ?", Boolean.class, session))
+			.isTrue();
+	}
+
+	/** Whoever clones the repository can try the application without a Google client. */
+	@Test
+	void theDemoWorksWithTheLoginOff() throws Exception {
+		LoginFlow app = new LoginFlow(port, null);
+		LoginFlow.Phone demo = LoginFlow.Phone.of(app.startDemo("iPhone 15"));
+
+		LoginFlow.Phone renewed = LoginFlow.Phone
+			.of(app.post(LoginFlow.REFRESH, LoginFlow.refreshBody(demo.refreshToken()), null));
+
+		assertThat(app.call("GET", "/api/v1/me", "", renewed.accessToken()).statusCode()).isEqualTo(200);
 	}
 
 	@Test

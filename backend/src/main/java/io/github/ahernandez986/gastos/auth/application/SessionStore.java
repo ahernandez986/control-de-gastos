@@ -18,10 +18,17 @@ public interface SessionStore {
 	 * A refresh token with what decides whether it still works.
 	 *
 	 * @param rotated whether another token already replaced it
+	 * @param email null for a demo
 	 * @param privacyNoticeVersion the accepted version, or null if the user accepted none
+	 * @param demoEndsAt null unless it is a demo
 	 */
 	record StoredRefreshToken(UUID userId, UUID sessionId, boolean sessionRevoked, boolean rotated, Instant expiresAt,
-			String email, String privacyNoticeVersion) {
+			String email, String privacyNoticeVersion, Instant demoEndsAt) {
+
+		/** Never decided by a missing email. */
+		boolean demo() {
+			return demoEndsAt != null;
+		}
 
 		/** Records print their fields, and the email is personal data. */
 		@Override
