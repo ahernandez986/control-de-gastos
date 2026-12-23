@@ -1,12 +1,12 @@
 # ADR 0009: purga de datos vencidos sin sondeo
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 23 de diciembre de 2026, al cerrar la Fase 2
 - **Fecha:** 21 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 
 ## Contexto
 
-La Fase 2 guarda datos con vencimiento: usuarios demo (24 horas), eventos de seguridad (90 días), códigos de login (60 segundos), permisos de reautenticación (5 minutos) y tokens de renovación (30 días desde su último uso).
+La Fase 2 guarda datos con vencimiento: usuarios demo (24 horas), eventos de seguridad (90 días), códigos de login (60 segundos), permisos de reautenticación (5 minutos) y sesiones con sus tokens de renovación (15 días desde el login).
 
 Lo habitual es una tarea programada. Aquí no conviene: Neon da 100 horas de cómputo al mes y solo se suspende tras 5 minutos sin actividad, y Render duerme el servicio a los 15 minutos, así que una tarea interna ni siquiera correría a su hora.
 
@@ -28,7 +28,7 @@ La limpieza aprovecha momentos en que la base ya está despierta:
 - Las purgas son idempotentes y corren **en un solo hilo en segundo plano**, así que ninguna petición las espera ni falla con ellas. Borran lotes de 100 filas, 10 como máximo por tipo de dato; lo que sobre queda para la siguiente. Si un tipo falla, los demás continúan y el log solo guarda cuál fue y la clase del error.
 - **Solo una petición con un token de acceso válido la dispara.** Así, sin un token, nadie despierta la base con ella. Un usuario demo sí la dispara, pero crear el demo ya usó la base, y la pausa de una hora es común a todos. Tampoco la dispara una petición rechazada por no haber aceptado el aviso vigente, que no usa la base.
 - La hora sale de un reloj inyectado, para probar los vencimientos sin esperar.
-- **Un token de renovación ya rotado se conserva mientras viva su sesión**, aunque él ya haya vencido. La sesión se extiende con cada uso: si se borrara a los 30 días, un ladrón que siga renovando no sería detectado cuando la víctima vuelva a abrir la app. Reutilizarlo revoca la sesión, vencido o no.
+- **Un token de renovación ya rotado se conserva mientras viva su sesión**, no solo hasta que se reemplaza: si se borrara antes, un ladrón que siga renovando no sería detectado cuando la víctima vuelva a abrir la app. Reutilizarlo revoca la sesión, vencido o no.
 - Una sesión vencida no aparece entre las activas, aunque su fila todavía exista.
 - **Un demo vencido se borra después de sus sesiones**, que vencen a la misma hora. Si a alguna la está usando otra transacción, el demo espera a la siguiente purga. Cerrar una sesión la bloquea y después su evento necesita al usuario; borrar en el orden contrario podría terminar en un interbloqueo.
 - Al purgar un usuario demo también se publica `UserDeletedEvent`, para que los demás módulos borren lo suyo ([ADR 0011](0011-borrado-de-cuenta-entre-modulos.md)). No se registra el evento de seguridad "cuenta borrada", porque nadie la borró.

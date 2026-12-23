@@ -1,6 +1,6 @@
 # ADR 0006: reautenticación con una sesión efímera
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 23 de diciembre de 2026, al cerrar la Fase 2
 - **Fecha:** 21 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 

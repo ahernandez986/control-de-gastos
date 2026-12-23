@@ -7,15 +7,15 @@ Cada ADR explica una decisión que cuesta revertir: el contexto, lo que se decid
 | [0001](0001-monolito-modular.md) | Monolito modular con Spring Modulith | Aceptado |
 | [0002](0002-arquitectura-hexagonal.md) | Arquitectura hexagonal dentro de cada módulo | Aceptado |
 | [0003](0003-lo-que-se-dejo-fuera.md) | Sin microservicios, Kubernetes, Redis ni NATS | Aceptado |
-| [0004](0004-emision-propia-de-tokens.md) | Emisión propia de tokens con Spring Security | Propuesto |
-| [0005](0005-llaves-es256-y-rotacion.md) | Llaves ES256 en un JWK Set y su rotación | Propuesto |
-| [0006](0006-reautenticacion.md) | Reautenticación con una sesión efímera de iOS | Propuesto |
-| [0007](0007-limites-en-memoria.md) | Límites de intentos en memoria | Propuesto |
-| [0008](0008-revocacion-en-memoria.md) | Revocación inmediata con una lista en memoria | Propuesto |
-| [0009](0009-purga-sin-sondeo.md) | Purga de datos vencidos sin sondeo | Propuesto |
-| [0010](0010-navegacion-con-expo-router.md) | Navegación con Expo Router | Propuesto |
-| [0011](0011-borrado-de-cuenta-entre-modulos.md) | Borrado de cuenta entre módulos con un evento | Propuesto |
-| [0012](0012-indices-de-auth.md) | Índices de las tablas de `auth` | Propuesto |
+| [0004](0004-emision-propia-de-tokens.md) | Emisión propia de tokens con Spring Security | Aceptado |
+| [0005](0005-llaves-es256-y-rotacion.md) | Llaves ES256 en un JWK Set y su rotación | Aceptado |
+| [0006](0006-reautenticacion.md) | Reautenticación con una sesión efímera de iOS | Aceptado |
+| [0007](0007-limites-en-memoria.md) | Límites de intentos en memoria | Aceptado |
+| [0008](0008-revocacion-en-memoria.md) | Revocación inmediata con una lista en memoria | Aceptado |
+| [0009](0009-purga-sin-sondeo.md) | Purga de datos vencidos sin sondeo | Aceptado |
+| [0010](0010-navegacion-con-expo-router.md) | Navegación con Expo Router | Aceptado |
+| [0011](0011-borrado-de-cuenta-entre-modulos.md) | Borrado de cuenta entre módulos con un evento | Aceptado |
+| [0012](0012-indices-de-auth.md) | Índices de las tablas de `auth` | Aceptado |
 
 ## Cómo escribir uno
 

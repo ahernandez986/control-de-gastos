@@ -1,6 +1,6 @@
 # ADR 0010: navegación con Expo Router
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 23 de diciembre de 2026, al cerrar la Fase 2
 - **Fecha:** 21 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 
@@ -12,7 +12,7 @@ La app tiene hoy una sola pantalla. La Fase 2 agrega bienvenida, aviso de privac
 
 **Expo Router**, en la versión que fija el SDK 58 (`~58.1.1`), instalado con `npx expo install`.
 
-- Las rutas viven en `mobile/src/app/` y solo componen pantallas. La lógica queda en carpetas por función, como `health/`, para probarla sin navegación.
+- Las rutas viven en `mobile/src/app/` y solo componen pantallas. La lógica queda en carpetas por función, como `session/`, para probarla sin navegación.
 - Las pantallas con y sin sesión se separan con [rutas protegidas](https://docs.expo.dev/router/advanced/protected/) (`Stack.Protected`). Al cerrarse la sesión, la app regresa a la bienvenida.
 - **Las rutas protegidas ordenan la interfaz; no son un control de seguridad.** La propia documentación de Expo lo advierte. Cada permiso se comprueba en el backend.
 - El regreso del login lo recibe `openAuthSessionAsync`, que abrió el navegador, y no una pantalla. La app comprueba el `state` antes de canjear el código. Una dirección externa que abra la app nunca inicia sesión ni ejecuta una acción por sí sola.

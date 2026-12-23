@@ -144,7 +144,8 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 - Tabla `user_identities` desde el inicio para sumar métodos después.
 - No unir cuentas automáticamente porque coincida el correo.
 - JWT de acceso de 15 minutos.
-- Token de renovación de 30 días: rota en cada uso, es revocable y se guarda en la base solo como hash.
+- La sesión termina 15 días después de entrar, se use o no.
+- Token de renovación: rota en cada uso, es revocable, vence con su sesión y se guarda en la base solo como hash.
 - En el teléfono, tokens en SecureStore. Nunca en AsyncStorage.
 - Límite de intentos y aislamiento de datos por usuario.
 
@@ -155,11 +156,11 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 3. El backend redirige a la app con un código de un solo uso, de 60 segundos, guardado como hash.
 4. La app envía el código y el verificador PKCE, y recibe sus tokens.
 
-### Cuidados [Propuesto]
+### Cuidados [Decidido]
 
 - Nunca poner JWT ni token de renovación en la URL de regreso.
-- **[Decidido]** Lista cerrada de direcciones de regreso, comparadas de forma exacta. Mientras la app se distribuya con Expo Go, `exp://` se acepta también en producción, con PKCE obligatorio y código de un solo uso de 60 segundos. Es un riesgo aceptado en `docs/threat-model.md` y se elimina al tener compilación nativa, que usará solo el esquema propio.
-- Si se reutiliza un token de renovación ya rotado, revocar toda esa sesión.
+- Lista cerrada de direcciones de regreso, comparadas de forma exacta. Mientras la app se distribuya con Expo Go, `exp://` se acepta también en producción, con PKCE obligatorio y código de un solo uso de 60 segundos. Es un riesgo aceptado en `docs/threat-model.md` y se elimina al tener compilación nativa, que usará solo el esquema propio.
+- Si se reutiliza un token de renovación ya rotado, o un código de login con su verificador, revocar toda esa sesión.
 - Google no acepta una IP de red local como dirección de retorno. Para probar en el iPhone, usar el backend desplegado o un túnel HTTPS.
 
 ### Seguridad avanzada [Decidido]
@@ -173,6 +174,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 **Sesiones y actividad, en una pantalla "Seguridad"**
 - Lista de sesiones activas: dispositivo, fecha de inicio y último uso. Cerrar una o todas.
+- **[Decidido]** Cerrar otras sesiones pide el código del iPhone, sin depender de Google. Lo comprueba el teléfono, no el servidor. Face ID llega con la compilación nativa, porque Expo Go no lo permite.
 - Eventos: inicio de sesión, cierre, sesión revocada, reúso de token detectado, correo retirado de la lista, token de Atajos creado o revocado, reautenticación y cuenta borrada.
 - **[Decidido]** Sin datos sensibles en los eventos. Conservarlos 90 días.
 
@@ -181,7 +183,8 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 - **[Decidido]** La app abre el login en una sesión efímera de iOS, que obliga a entrar de nuevo con Google. El backend acepta un ID token emitido para su propio `nonce`, con el mismo `sub` y un `iat` de menos de 5 minutos. No depende de `auth_time`, que Google no entregó en la prueba de la tarea 2.1. Ver el [ADR 0006](adr/0006-reautenticacion.md).
 
 **Tokens con prefijo**
-- **[Propuesto]** Formatos `cdg_ing_…` para Atajos y `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
+- **[Decidido]** Formato `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
+- **[Propuesto]** Formato `cdg_ing_…` para Atajos, con la misma entropía. Llega en la Fase 5.
 - Registrar el patrón en gitleaks. Los patrones propios del escaneo de GitHub requieren una organización con plan de pago; aquí se usan sus patrones estándar.
 
 **Tokens atados al dispositivo (DPoP, RFC 9449)**
@@ -195,14 +198,14 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
 
-- **[Propuesto]** Lista en una variable de entorno, nunca en el repo.
+- **[Decidido]** Lista en una variable de entorno, nunca en el repo.
 - **[Decidido]** Por ahora solo se autorizan correos `@gmail.com`. Con otros, Google advierte que el dueño del correo pudo cambiar.
-- **[Propuesto]** Revisarla en cada inicio de sesión y renovación, usando el correo verificado por Google. Después de autorizar, la identidad sigue siendo el `sub`.
+- **[Decidido]** Revisarla en cada inicio de sesión y renovación, usando el correo verificado por Google. Después de autorizar, la identidad sigue siendo el `sub`.
 - A quien no esté autorizado: mensaje claro, acceso al demo y no guardar sus datos.
 
 ### Modo demo [Decidido]
 
-Botón "Probar demo" sin cuenta de Google. **[Propuesto]** Crea un usuario temporal con datos inventados, aislado de los demás. Deja de funcionar a las 24 horas y se borra después.
+Botón "Probar demo" sin cuenta de Google. Crea un usuario temporal con datos inventados, aislado de los demás. Deja de funcionar a las 24 horas y se borra después.
 
 ## 5. Captura de compras
 
@@ -685,9 +688,9 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 2: login
 
-- [ ] Google, sesión, demo y pantallas de bienvenida y ajustes.
-- [ ] Aviso de privacidad y su aceptación.
-- [ ] ES256 con JWKS, pantalla de Seguridad, eventos, reautenticación y tokens con prefijo.
+- [x] Google, sesión, demo y pantallas de bienvenida y ajustes.
+- [x] Aviso de privacidad y su aceptación.
+- [x] ES256 con JWKS, pantalla de Seguridad, eventos, reautenticación y tokens con prefijo. El de Atajos, `cdg_ing_`, llega en la Fase 5.
 
 **Listo cuando:** funciona en el iPhone con Expo Go y pasan las pruebas de rotación, revocación, correos no autorizados y aislamiento entre usuarios.
 

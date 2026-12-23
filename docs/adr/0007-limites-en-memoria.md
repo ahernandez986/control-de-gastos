@@ -1,6 +1,6 @@
 # ADR 0007: límites de intentos en memoria
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 23 de diciembre de 2026, al cerrar la Fase 2
 - **Fecha:** 21 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 
@@ -28,7 +28,7 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 - **Es por sesión y no por usuario.** Si fuera por usuario, quien robe un token podría agotar el límite e impedir que el dueño cierre esa sesión desde otro teléfono.
 - **La IP se lee de `CF-Connecting-IP`, y solo en Render**, que define `RENDER=true` en cada servicio. En otro lugar, o si falta el encabezado, se usa la dirección de la conexión. Nunca se toma `X-Forwarded-For`, cuyo inicio lo escribe el cliente.
 - Las direcciones IPv6 se agrupan por /64, porque una conexión suele controlar todo ese rango.
-- Al superar un límite, la API responde 429 con Problem Details y `Retry-After`.
+- Al superar un límite, la API responde 429 con Problem Details y `Retry-After`. El inicio de login es la excepción: lo abre un navegador, que mostraría el JSON, así que regresa a la app con el error y los segundos de espera.
 - La IP solo existe en memoria. No va a la base, a logs ni a métricas.
 - El tope de 50 demos se cuenta en la base, con las altas de una en una: cada una toma un [bloqueo de transacción](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS) antes de contar, así que varias simultáneas no lo pasan. Al llegar al tope, la API responde 503 y `Retry-After` indica cuándo termina el primer demo activo.
 - Un demo que cierra sesión conserva su lugar hasta las 24 horas. Si lo liberara, entrar y salir permitiría crear usuarios sin llegar nunca al tope.
