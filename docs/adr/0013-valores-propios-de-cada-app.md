@@ -16,7 +16,7 @@ Los valores viven en `application.yml`, en `auth.tokens` y `auth.limits`, con lo
 
 - **No son variables de Render.** Cambiarlos exige un PR, con sus pruebas y revisión. Spring también aceptaría una variable de entorno con ese nombre; no se usa.
 - **Un valor vacío, ausente o inválido impide arrancar.** Render conserva entonces la versión anterior. Un nombre de límite mal escrito también lo impide, porque Spring lo ignoraría.
-- **Cada periodo lleva su unidad y dura al menos un minuto.** Spring lee un número sin unidad como milisegundos, y el límite casi desaparecería.
+- **Cada periodo dura entre un minuto y un día,** y sin unidad se lee en minutos. Spring lo leería en milisegundos, y el límite casi desaparecería.
 - **`iss` y `aud` son nombres simples,** en minúsculas. No nombran el entorno: eso lo distingue la llave.
 - **El prefijo se repite en el contrato, la app y gitleaks,** que no pueden leer `application.yml`. Una prueba compara los cuatro.
 - **`auth` no depende de ningún otro módulo,** y una prueba lo exige.
@@ -30,7 +30,7 @@ Los valores viven en `application.yml`, en `auth.tokens` y `auth.limits`, con lo
 ## Consecuencias
 
 - **Cambiar `iss` o `aud` no cierra sesiones:** los tokens de acceso dejan de servir y la app renueva.
-- **Cambiar el prefijo sí las rompe.** La renovación responde 400, que la app no interpreta como sesión cerrada, y la persona queda dentro sin poder usarla. En una app en uso no se cambia.
+- **Cambiar el prefijo sí las rompe.** La renovación responde 400, que la app no interpreta como sesión cerrada, y la persona queda dentro sin poder usarla. Tampoco revoca nada, así que no sirve para cerrar sesiones en un incidente. En una app en uso no se cambia.
 - **Los nombres no sustituyen a la llave.** Dos apps nunca comparten llave de firma, cliente de Google ni base de datos. Si compartieran la llave por error, `iss` y `aud` todavía rechazarían los tokens de la otra, siempre que tengan nombres distintos.
 
 ## Cuándo revisarla

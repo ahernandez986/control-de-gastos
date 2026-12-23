@@ -507,3 +507,15 @@ Al comparar cada requisito que faltaba de ASVS 5.0.0 con su texto oficial, algun
 **Revisiones.** Ninguna encontró fallas altas. `qa` y `security` hallaron lo mismo: los rechazos al volver de Google no se contaban y escribían una línea por intento, incluso el de quien reautentica con otra cuenta. Ahora cada uno tiene su tipo, y la métrica `auth.login.unauthorized` pasó a ser uno de ellos. `security` corrigió además una fila de `SECURITY.md` que afirmaba de más. `designer` vio que el error podía quedar fuera de la vista y que "tu dispositivo" se podía entender como el que se cierra; la franja quedó fija arriba y los textos se aclararon.
 
 **Hallazgo aceptado sin código.** Durante el despliegue, la versión anterior todavía podría renovar una sesión con los 30 días de antes. Se comprueba una vez en la base tras el despliegue, porque hoy la app tiene una sola persona usuaria además del demo.
+
+## Plantilla del login (issue #85)
+
+### Valores de cada app en la configuración (primer PR)
+
+`iss`, `aud`, el prefijo del token de renovación y las cifras de los límites pasan del código a `application.yml`, con los mismos valores ([ADR 0013](adr/0013-valores-propios-de-cada-app.md)). Las sesiones abiertas siguen y Render no necesita cambios.
+
+**Revisiones.** Ninguna encontró fallas que bloqueen. `qa` y `security` vieron lo mismo: dos comentarios decían que cambiar el prefijo cierra las sesiones, y en realidad solo impide renovarlas, sin revocar nada. `qa` halló además que un periodo escrito en segundos sin su unidad pasaba la validación y debilitaba el límite, y que una prueba borraba dos límites a la vez. Los tres se corrigieron.
+
+**No se aplicó:** un tope al número de intentos, que `security` propuso como opcional. Subirlo exige acceso a Render, donde ya está la llave de firma, y una prueba fija las cifras aprobadas.
+
+**Reglas rotas a propósito.** Diecinueve, en copias del código. Todas hicieron fallar alguna prueba.
