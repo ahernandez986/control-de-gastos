@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.13.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.12.0...v0.13.0) (2026-12-23)
+
+
+### Features
+
+* **api:** declare large bodies and a turned off login in the reauthentication ([343cb4e](https://github.com/ahernandez986/control-de-gastos/commit/343cb4e0f46b238d2457689ee777ad3ae9e562c2))
+* **auth:** add the demo mode ([0c61cf3](https://github.com/ahernandez986/control-de-gastos/commit/0c61cf3a9c612d68351f9ecbb7c058c895e0b135))
+* **auth:** require reauthentication and delete the account ([e01bc91](https://github.com/ahernandez986/control-de-gastos/commit/e01bc91977793dde3264a8f04dfe299bfc1b82ec))
+
+
+### Documentation
+
+* describe reauthentication and account deletion ([ab7ebe3](https://github.com/ahernandez986/control-de-gastos/commit/ab7ebe3c3fbf3296499a3634c42c5b357adbfeb9))
+* describe the demo mode and what its limits do not prevent ([1f7ba42](https://github.com/ahernandez986/control-de-gastos/commit/1f7ba42fd1d964bf7a09ad9b5c55e67d0715f53d))
+* record the reviews of task 2.13 ([7f15cd9](https://github.com/ahernandez986/control-de-gastos/commit/7f15cd9b5e40e89cddb8585ed4cb2329868a2a1b))
+* record the reviews of task 2.14 ([451aafa](https://github.com/ahernandez986/control-de-gastos/commit/451aafa48d13b72c2d02bcf3550006cd5b50dd0c))
+
+
+### Tests
+
+* **auth:** cover a reused token with the login off ([7efd136](https://github.com/ahernandez986/control-de-gastos/commit/7efd1363f9ba7cab53c96722b095532e96905b0d))
+* **auth:** fail the deletion at the last moment ([3d2f1f3](https://github.com/ahernandez986/control-de-gastos/commit/3d2f1f3acb7f195fc7605e76a0e186c5899af67a))
+
 ## [0.12.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.11.1...v0.12.0) (2026-12-23)
 
 
