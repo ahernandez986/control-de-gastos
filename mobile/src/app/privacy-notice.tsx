@@ -1,8 +1,6 @@
-import { useRouter } from 'expo-router';
-
 import { PrivacyNoticeScreen } from '../privacy/PrivacyNoticeScreen';
+import { useGoBack } from '../ui/useGoBack';
 
 export default function PrivacyNotice() {
-  const router = useRouter();
-  return <PrivacyNoticeScreen onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
+  return <PrivacyNoticeScreen onBack={useGoBack()} />;
 }
