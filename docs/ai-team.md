@@ -85,6 +85,8 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: el demo funciona aunque el login con Google esté apagado, para que quien clone el repositorio pueda probarlo. Con el login apagado, la renovación vuelve a consultar la base, y solo renueva a los demos |
 | 22 dic 2026 | Fase 2: el demo se activa en producción al fusionar la 2.13, sin un interruptor, aunque la app no lo muestre hasta la 2.15 |
 | 22 dic 2026 | Fase 2: un demo que cierra sesión ocupa su lugar hasta las 24 horas |
+| 22 dic 2026 | Fase 2: `reauth/start`, que es pública, acepta 10 intentos por IP y 60 en total cada 10 minutos, aparte del login. La solicitud dura 10 minutos |
+| 22 dic 2026 | Fase 2: a quien se le retira el correo todavía puede reautenticarse y borrar su cuenta mientras su token siga vigente |
 
 ## Revisiones y hallazgos
 
@@ -381,3 +383,11 @@ Cualquiera obtiene un usuario temporal sin cuenta de Google, que deja de funcion
 **Reglas rotas a propósito.** Quince, en copias del código. Todas hicieron fallar alguna prueba; una de ellas exigió antes una prueba más estricta, la que calcula cuánto esperar cuando no hay lugar.
 
 **Revisiones.** Ni `qa` ni `security` encontraron fallas en el código. `qa` pidió probar que un token reutilizado cierra la sesión también con el login apagado. `security` corrigió tres textos que prometían de más: una sola IP, con paciencia, puede llenar los 50 lugares; el demo sí guarda el modelo del dispositivo y las fechas de uso; y sus eventos no duran 90 días.
+
+### Reautenticación y borrado de cuenta (tarea 2.14)
+
+Borrar la cuenta exige un login reciente con el mismo Google, y elimina todo lo del usuario en una transacción. No cambiaron el esquema ni las dependencias. El contrato solo agrega el 413 a las dos rutas de reautenticación con cuerpo y el 503 a la que la pide. El dueño aprobó el enfoque y las decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Un cambio frente al plan.** El plan bloqueaba sesiones, códigos, identidad y usuario. La identidad pasó antes que los códigos, porque un login la bloquea primero y después inserta un código. Una prueba por cada caso reproduce el choque con otra transacción.
+
+**Reglas rotas a propósito.** Veintidós, en copias del código. Todas hicieron fallar alguna prueba. Al prepararlas se vio que una prueba no demostraba la revocación en memoria, porque la ruta que usaba también consulta la base; ahora usa una que no la consulta.

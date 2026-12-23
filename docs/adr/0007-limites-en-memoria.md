@@ -18,9 +18,9 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 
 | Nivel | Se aplica a | Depende de la IP |
 |---|---|---|
-| Por IP | Inicio de login, canje, renovación y demo | Sí |
-| Global | Inicio de login, canje, renovación y demo | No |
-| Por sesión | Renovación, y las rutas que piden un token de acceso | No |
+| Por IP | Inicio de login y de reautenticación, canje, renovación y demo | Sí |
+| Global | Inicio de login y de reautenticación, canje, renovación y demo | No |
+| Por sesión | Renovación, solicitud de reautenticación, y las rutas que piden un token de acceso | No |
 
 - **Se revisan en ese orden.** El formato, la IP y el límite global van antes de consultar la base. Una petición rechazada por IP no gasta el límite global; si lo hiciera, una sola IP podría dejar fuera a todos.
 - En la renovación, el límite por sesión va después de buscar el token, porque es opaco y antes no se sabe de qué sesión es. El reúso se detecta primero: un token ya rotado revoca la sesión aunque el límite esté agotado, y el límite solo se aplica a los tokens vigentes.
@@ -32,7 +32,7 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 - La IP solo existe en memoria. No va a la base, a logs ni a métricas.
 - El tope de 50 demos se cuenta en la base, con las altas de una en una: cada una toma un [bloqueo de transacción](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS) antes de contar, así que varias simultáneas no lo pasan. Al llegar al tope, la API responde 503 y `Retry-After` indica cuándo termina el primer demo activo.
 - Un demo que cierra sesión conserva su lugar hasta las 24 horas. Si lo liberara, entrar y salir permitiría crear usuarios sin llegar nunca al tope.
-- Las rutas públicas con cuerpo rechazan con 413 los de más de 4 KB. Se cuentan los bytes que llegan, porque `Content-Length` puede faltar o ser falso.
+- Las rutas públicas con cuerpo, las de reautenticación y la aceptación del aviso rechazan con 413 los de más de 4 KB. Se cuentan los bytes que llegan, porque `Content-Length` puede faltar o ser falso.
 
 **Cifras**, aprobadas por el dueño el 22 de diciembre de 2026. Cada límite permite todos sus intentos de golpe y los recupera poco a poco durante el periodo:
 
@@ -43,7 +43,10 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 | Renovación | 30 en 10 min | 120 en 10 min | 10 en 10 min |
 | Rutas con token de acceso | | | 60 por minuto |
 | Demo | 3 por hora | 20 por hora | |
-| Reautenticación (tarea 2.14) | | | 5 en 10 min |
+| Solicitud de reautenticación | | | 5 en 10 min |
+| Inicio de reautenticación en el navegador | 10 en 10 min | 60 en 10 min | |
+
+El inicio de reautenticación es público, porque el navegador no tiene un token. Cuenta aparte del login, para que ninguno agote los intentos del otro. Su canje solo usa el límite de las rutas con token.
 
 En el demo, los 3 lugares se recuperan juntos al cumplirse la hora; alrededor de ese cambio pueden juntarse hasta 6 altas.
 
