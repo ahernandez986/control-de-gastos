@@ -20,6 +20,9 @@ export const ROUTES = {
   reauthExchange: 'POST /api/v1/auth/reauth/exchange',
 } as const;
 
+/** Only Inicio shows it. */
+export const HOME = 'Aún no hay compras';
+
 /** What the router uses instead of exp:// in tests. */
 export const RETURN = 'yourscheme://auth';
 
@@ -43,7 +46,7 @@ export const demoProfile = json({ demo: true, demoEndsAt: '2026-12-24T13:30:00Z'
 export async function open(path?: Href) {
   await renderRouter('src/app', { initialUrl: '/' });
   if (path) {
-    await screen.findByText('Aún no hay compras');
+    await screen.findByText(HOME);
     await act(async () => router.push(path));
   }
 }

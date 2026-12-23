@@ -5,6 +5,7 @@ import { Alert, AppState } from 'react-native';
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import {
+  HOME,
   ROUTES,
   chooseInAlert,
   demoProfile,
@@ -38,7 +39,7 @@ describe('notice update', () => {
   it('does not appear while the accepted version is the current one', async () => {
     const { to } = fakeServer({ [ROUTES.me]: [profile('1')], [ROUTES.notice]: [notice('1')] });
     await open('/notice-update');
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
     await act(async () => {});
 
     expect(to(ROUTES.notice)).toHaveLength(1);
@@ -59,7 +60,7 @@ describe('notice update', () => {
     expect(to(ROUTES.accept)).toHaveLength(0);
 
     await press('Aceptar y continuar');
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
     expect(to(ROUTES.accept)[0]?.body).toEqual({ version: '2' });
     const order = sent.map(({ route }) => route);
     expect(order.indexOf(ROUTES.refresh)).toBeGreaterThan(order.indexOf(ROUTES.accept));
@@ -71,7 +72,7 @@ describe('notice update', () => {
     const listen = jest.spyOn(AppState, 'addEventListener');
     const server = fakeServer({ [ROUTES.me]: [profile('1')], [ROUTES.notice]: [notice('1')] });
     await open();
-    await screen.findByText('Aún no hay compras');
+    await screen.findByText(HOME);
     server.answer(ROUTES.notice, notice('2'));
     const changes = listen.mock.calls.filter(([type]) => type === 'change').map(([, listener]) => listener);
     await act(async () => changes.forEach((listener) => listener('active')));
@@ -177,7 +178,7 @@ describe('notice update', () => {
     expect(to(ROUTES.refresh)).toHaveLength(0);
 
     await press('Aceptar y continuar');
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
     expect(to(ROUTES.accept).map(({ body }) => body)).toEqual([{ version: '2' }, { version: '3' }]);
   });
 
@@ -192,7 +193,7 @@ describe('notice update', () => {
     expect(screen).toHavePathname('/notice-update');
 
     await press('Aceptar y continuar');
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
   });
 
   it('does not accept twice', async () => {
@@ -208,7 +209,7 @@ describe('notice update', () => {
     expect(screen.getByRole('button', { name: 'Guardando…' })).toBeDisabled();
     await act(async () => accepting.send(noContent));
 
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
     expect(to(ROUTES.accept)).toHaveLength(1);
   });
 

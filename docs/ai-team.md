@@ -519,3 +519,7 @@ Al comparar cada requisito que faltaba de ASVS 5.0.0 con su texto oficial, algun
 **No se aplicó:** un tope al número de intentos, que `security` propuso como opcional. Subirlo exige acceso a Render, donde ya está la llave de firma, y una prueba fija las cifras aprobadas.
 
 **Reglas rotas a propósito.** Diecinueve, en copias del código. Todas hicieron fallar alguna prueba.
+
+### Identidad de la app en un solo archivo (segundo PR)
+
+El nombre, el logo y los textos de Bienvenida pasan a `mobile/src/identity.ts`. Los colores ya estaban solo en el tema. Se comparó el contenido completo de Bienvenida y Ajustes antes y después: muestran lo mismo. Las pruebas usan esos valores en lugar de repetirlos, así que otra app no tendrá que editarlas.
