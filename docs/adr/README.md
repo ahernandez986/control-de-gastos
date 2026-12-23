@@ -17,6 +17,7 @@ Cada ADR explica una decisión que cuesta revertir: el contexto, lo que se decid
 | [0011](0011-borrado-de-cuenta-entre-modulos.md) | Borrado de cuenta entre módulos con un evento | Aceptado |
 | [0012](0012-indices-de-auth.md) | Índices de las tablas de `auth` | Aceptado |
 | [0013](0013-valores-propios-de-cada-app.md) | Valores propios de cada app en la configuración | Aceptado |
+| [0014](0014-periodos-calculados.md) | Periodos calculados y numerados | Propuesto |
 
 ## Cómo escribir uno
 
