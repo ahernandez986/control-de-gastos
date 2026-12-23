@@ -47,8 +47,11 @@ public interface SessionStore {
 	 */
 	Optional<StoredRefreshToken> lockByRefreshToken(byte[] refreshTokenHash);
 
-	/** Replaces the active refresh token and extends the session. */
-	void rotate(UUID userId, UUID sessionId, byte[] newRefreshTokenHash, Instant now, Instant expiresAt);
+	/**
+	 * Replaces the active refresh token and records the use of the session.
+	 * @param tokenExpiresAt when the new token expires. The session keeps its own end.
+	 */
+	void rotate(UUID userId, UUID sessionId, byte[] newRefreshTokenHash, Instant now, Instant tokenExpiresAt);
 
 	/** The sessions neither revoked nor expired, the last used first. */
 	List<OpenSession> findOpen(UUID userId, Instant now);

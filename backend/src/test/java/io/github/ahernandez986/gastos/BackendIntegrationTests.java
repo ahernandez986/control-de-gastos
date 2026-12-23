@@ -119,7 +119,7 @@ class BackendIntegrationTests {
 				VALUES (?, ?, 'iPhone 15', now(), now(), now() + interval '1 day')
 				""", session, user);
 		String token = signer
-			.sign(AccessTokenClaims.forUser(user, session, LoginFlow.NOTICE, Instant.now()));
+			.sign(AccessTokenClaims.forUser(user, session, LoginFlow.NOTICE, Instant.now().plusSeconds(86_400), Instant.now()));
 
 		for (HttpResponse<String> response : List.of(flow.post(LoginFlow.REAUTH, flow.reauthenticationBody(), token),
 				flow.get(LoginFlow.REAUTH_START, Map.of("request_id", FakeGoogle.random())))) {

@@ -10,6 +10,9 @@ public enum RevocationReason {
 
 	REFRESH_REUSE(SecurityEventType.REFRESH_REUSE_DETECTED),
 
+	/** The login code that opened it was used again. For the user it is the same alert. */
+	CODE_REUSE(SecurityEventType.REFRESH_REUSE_DETECTED),
+
 	EMAIL_REMOVED(SecurityEventType.EMAIL_REMOVED);
 
 	private final SecurityEventType event;

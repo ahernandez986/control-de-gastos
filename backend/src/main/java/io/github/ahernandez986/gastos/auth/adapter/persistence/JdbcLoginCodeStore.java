@@ -51,4 +51,24 @@ class JdbcLoginCodeStore implements LoginCodeStore {
 			.optional();
 	}
 
+	@Override
+	public void opened(byte[] codeHash, UUID sessionId) {
+		jdbc.sql("UPDATE login_codes SET session_id = :sessionId WHERE code_hash = :hash AND purpose = 'LOGIN'")
+			.param("sessionId", sessionId)
+			.param("hash", codeHash)
+			.update();
+	}
+
+	@Override
+	public Optional<OpenedSession> findOpened(byte[] codeHash) {
+		return jdbc.sql("""
+				SELECT user_id, session_id, code_challenge FROM login_codes
+				WHERE code_hash = :hash AND purpose = 'LOGIN' AND session_id IS NOT NULL
+				""")
+			.param("hash", codeHash)
+			.query((row, index) -> new OpenedSession(row.getObject("user_id", UUID.class),
+					row.getObject("session_id", UUID.class), row.getString("code_challenge")))
+			.optional();
+	}
+
 }

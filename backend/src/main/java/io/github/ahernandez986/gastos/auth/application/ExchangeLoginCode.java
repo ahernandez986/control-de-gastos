@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.application.LoginCodeStore.UsedLoginCode;
 import io.github.ahernandez986.gastos.auth.domain.DeviceName;
+import io.github.ahernandez986.gastos.auth.domain.RevocationReason;
 import io.github.ahernandez986.gastos.auth.domain.SecurityEventType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,8 @@ public class ExchangeLoginCode {
 	private final LoginCodeStore codes;
 
 	private final SessionStore sessions;
+
+	private final SessionRevoker revoker;
 
 	private final UserStore users;
 
@@ -31,10 +34,11 @@ public class ExchangeLoginCode {
 
 	private final Clock clock;
 
-	ExchangeLoginCode(LoginCodeStore codes, SessionStore sessions, UserStore users, PrivacyNotice notice,
-			SecurityEvents events, SessionTokenIssuer tokens, Secrets secrets, Clock clock) {
+	ExchangeLoginCode(LoginCodeStore codes, SessionStore sessions, SessionRevoker revoker, UserStore users,
+			PrivacyNotice notice, SecurityEvents events, SessionTokenIssuer tokens, Secrets secrets, Clock clock) {
 		this.codes = codes;
 		this.sessions = sessions;
+		this.revoker = revoker;
 		this.users = users;
 		this.notice = notice;
 		this.events = events;
@@ -46,23 +50,34 @@ public class ExchangeLoginCode {
 	/**
 	 * Empty if the code or the verifier is not valid. It does not throw, because that would undo the
 	 * use of the code: a wrong verifier also spends it, so a stolen code allows a single attempt.
+	 * <p>
+	 * Using a code again with its verifier closes the session that it opened, because nobody can tell
+	 * which of the two is the thief. Without the verifier nothing closes: otherwise a stolen code would
+	 * be enough to throw its owner out.
 	 */
 	@Transactional
 	public Optional<SessionTokens> exchange(String code, String codeVerifier, DeviceName device) {
 		Instant now = clock.instant();
-		return codes.use(secrets.hash(code), now)
-			.filter(used -> secrets.matchesChallenge(codeVerifier, used.codeChallenge()))
-			.map(used -> openSession(used, device, now));
+		byte[] codeHash = secrets.hash(code);
+		Optional<UsedLoginCode> firstUse = codes.use(codeHash, now);
+		if (firstUse.isEmpty()) {
+			codes.findOpened(codeHash)
+				.filter(opened -> secrets.matchesChallenge(codeVerifier, opened.codeChallenge()))
+				.ifPresent(opened -> revoker.revoke(opened.userId(), opened.sessionId(), RevocationReason.CODE_REUSE));
+		}
+		return firstUse.filter(used -> secrets.matchesChallenge(codeVerifier, used.codeChallenge()))
+			.map(used -> openSession(codeHash, used, device, now));
 	}
 
-	private SessionTokens openSession(UsedLoginCode used, DeviceName device, Instant now) {
+	private SessionTokens openSession(byte[] codeHash, UsedLoginCode used, DeviceName device, Instant now) {
 		UUID userId = used.userId();
 		String accepted = acceptedNotice(used, now);
 		String refreshToken = tokens.newRefreshToken();
-		UUID sessionId = sessions.open(userId, device, secrets.hash(refreshToken), now,
-				now.plus(SessionTokenIssuer.SESSION_LIFETIME));
+		Instant endsAt = SessionTokenIssuer.endOfSession(now);
+		UUID sessionId = sessions.open(userId, device, secrets.hash(refreshToken), now, endsAt);
+		codes.opened(codeHash, sessionId);
 		events.write(SecurityEventType.SIGNED_IN, userId, sessionId, device, now);
-		return tokens.issue(userId, sessionId, accepted, refreshToken, now);
+		return tokens.issue(userId, sessionId, accepted, endsAt, refreshToken, now);
 	}
 
 	/**

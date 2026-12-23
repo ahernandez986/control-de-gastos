@@ -54,7 +54,7 @@ class AccessTokenTests {
 	@Test
 	void aUserTokenHasOnlyTheExpectedClaims() throws Exception {
 		String token = new JwtAccessTokenSigner(keys)
-			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		JWSObject parsed = JWSObject.parse(token);
 		assertThat(parsed.getHeader().toJSONObject()).containsOnly(Map.entry("alg", "ES256"),
@@ -67,7 +67,7 @@ class AccessTokenTests {
 
 	@Test
 	void aTokenWithoutAcceptedNoticeOmitsItsVersion() {
-		String token = new JwtAccessTokenSigner(keys).sign(AccessTokenClaims.forUser(USER, SESSION, null, NOW));
+		String token = new JwtAccessTokenSigner(keys).sign(AccessTokenClaims.forUser(USER, SESSION, null, NOW.plusSeconds(86_400), NOW));
 
 		assertThat(decode(token, 0).getClaims()).doesNotContainKey("pv").containsEntry("demo", false);
 	}
@@ -87,7 +87,7 @@ class AccessTokenTests {
 	@CsvSource({ "-31, false", "-30, true", "899, true", "929, true", "930, false" })
 	void aUserTokenHasThirtySecondsOfTolerance(long seconds, boolean valid) {
 		String token = new JwtAccessTokenSigner(keys)
-			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		assertThat(accepts(token, seconds)).isEqualTo(valid);
 	}
@@ -188,12 +188,12 @@ class AccessTokenTests {
 	@Test
 	void afterANormalRotationEarlierTokensWorkUntilTheyExpire() {
 		String earlier = new JwtAccessTokenSigner(keys)
-			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 		ECKey next = SigningKeys.temporary().active();
 		SigningKeys rotated = SigningKeys
 			.parse(new JWKSet(List.of(next, keys.active().toPublicJWK())).toString(false));
 		String later = new JwtAccessTokenSigner(rotated)
-			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		assertThat(accepts(rotated, earlier, 899)).isTrue();
 		assertThat(accepts(rotated, earlier, 930)).isFalse();
@@ -204,7 +204,7 @@ class AccessTokenTests {
 	@Test
 	void afterAnEmergencyRotationEarlierTokensStopWorking() {
 		String earlier = new JwtAccessTokenSigner(keys)
-			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 
 		assertThat(accepts(SigningKeys.temporary(), earlier, 0)).isFalse();
 	}
@@ -214,7 +214,7 @@ class AccessTokenTests {
 	void aRevokedSessionOrUserIsRejectedAlsoDuringTheTolerance() {
 		FakeGoogle.MovableClock clock = new FakeGoogle.MovableClock();
 		String token = new JwtAccessTokenSigner(keys)
-			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW));
+			.sign(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW));
 		for (UUID revoked : List.of(SESSION, USER, UUID.randomUUID())) {
 			RecentRevocations revocations = new RecentRevocations(clock);
 			clock.stopAt(NOW);
