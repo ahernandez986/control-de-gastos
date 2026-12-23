@@ -5,6 +5,7 @@ import java.time.Clock;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import io.github.ahernandez986.gastos.auth.application.AccessTokenSigner;
 import io.github.ahernandez986.gastos.auth.application.RecentRevocations;
+import io.github.ahernandez986.gastos.auth.application.RefreshTokenFormat;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -38,8 +39,19 @@ class AccessTokenConfiguration {
 	}
 
 	@Bean
-	AccessTokenSigner accessTokenSigner(SigningKeys keys) {
-		return new JwtAccessTokenSigner(keys);
+	TokenIdentity tokenIdentity(@Value("${auth.tokens.issuer}") String issuer,
+			@Value("${auth.tokens.audience}") String audience) {
+		return new TokenIdentity(issuer, audience);
+	}
+
+	@Bean
+	RefreshTokenFormat refreshTokenFormat(@Value("${auth.tokens.refresh-prefix}") String prefix) {
+		return new RefreshTokenFormat(prefix);
+	}
+
+	@Bean
+	AccessTokenSigner accessTokenSigner(SigningKeys keys, TokenIdentity identity) {
+		return new JwtAccessTokenSigner(keys, identity);
 	}
 
 	@Bean
@@ -48,16 +60,17 @@ class AccessTokenConfiguration {
 	}
 
 	@Bean
-	JwtDecoder accessTokenDecoder(SigningKeys keys, Clock clock, RecentRevocations revocations) {
-		return decoder(keys, clock, revocations);
+	JwtDecoder accessTokenDecoder(SigningKeys keys, TokenIdentity identity, Clock clock,
+			RecentRevocations revocations) {
+		return decoder(keys, identity, clock, revocations);
 	}
 
 	/** The kid only chooses between the configured keys; a key inside the token is ignored. */
-	static JwtDecoder decoder(SigningKeys keys, Clock clock, RecentRevocations revocations) {
+	static JwtDecoder decoder(SigningKeys keys, TokenIdentity identity, Clock clock, RecentRevocations revocations) {
 		NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(new ImmutableJWKSet<>(keys.verification()))
 			.jwsAlgorithm(SignatureAlgorithm.ES256)
 			.build();
-		decoder.setJwtValidator(new AccessTokenValidator(clock, revocations));
+		decoder.setJwtValidator(new AccessTokenValidator(identity, clock, revocations));
 		return decoder;
 	}
 

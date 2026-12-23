@@ -15,16 +15,16 @@ class SessionTokenIssuer {
 	/** From the login, used or not. Refreshing does not extend it (docs/adr/0004). */
 	private static final Duration SESSION_LIFETIME = Duration.ofDays(15);
 
-	/** gitleaks knows this prefix, so a leaked token is detected. */
-	private static final String REFRESH_TOKEN_PREFIX = "cdg_rt_";
-
 	private final AccessTokenSigner signer;
 
 	private final Secrets secrets;
 
-	SessionTokenIssuer(AccessTokenSigner signer, Secrets secrets) {
+	private final RefreshTokenFormat format;
+
+	SessionTokenIssuer(AccessTokenSigner signer, Secrets secrets, RefreshTokenFormat format) {
 		this.signer = signer;
 		this.secrets = secrets;
+		this.format = format;
 	}
 
 	/** Tokens hold whole seconds. With a fraction, the session would outlive its last token. */
@@ -33,7 +33,7 @@ class SessionTokenIssuer {
 	}
 
 	String newRefreshToken() {
-		return REFRESH_TOKEN_PREFIX + secrets.random();
+		return format.withRandom(secrets.random());
 	}
 
 	/** @param privacyNoticeVersion the accepted version, or null if the user accepted none */

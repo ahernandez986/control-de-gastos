@@ -22,7 +22,7 @@ class AttemptLimitsTests {
 
 	private final FakeGoogle.LimitsTime time = new FakeGoogle.LimitsTime();
 
-	private final AttemptLimits limits = new AttemptLimits(new ClientAddress(false), time);
+	private final AttemptLimits limits = new AttemptLimits(AuthSettingsTests.limits(), new ClientAddress(false), time);
 
 	@BeforeEach
 	void stopTime() {
@@ -31,7 +31,8 @@ class AttemptLimitsTests {
 
 	/** The numbers that the owner approved. */
 	@ParameterizedTest
-	@CsvSource({ "LOGIN_START, 10, 60", "LOGIN_EXCHANGE, 10, 60", "REFRESH, 30, 120", "DEMO, 3, 20" })
+	@CsvSource({ "LOGIN_START, 10, 60", "LOGIN_EXCHANGE, 10, 60", "REAUTHENTICATION_START, 10, 60",
+			"REFRESH, 30, 120", "DEMO, 3, 20" })
 	void everyPublicRouteHasItsLimits(PublicRoute route, int perAddress, int global) {
 		assertThat(accepted(() -> count(route, 1), 200)).isEqualTo(perAddress);
 		int[] address = { 1 };

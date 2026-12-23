@@ -45,6 +45,25 @@ auth:
   signing-keys: ${AUTH_SIGNING_KEYS:}
   # Never in production: signs with a key that is lost on every restart.
   temporary-key-allowed: ${AUTH_TEMPORARY_KEY_ALLOWED:false}
+  # What makes the tokens of this application its own (docs/adr/0013-valores-propios-de-cada-app.md).
+  # Changed here through a pull request, not with variables of the environment.
+  tokens:
+    issuer: control-de-gastos
+    audience: control-de-gastos-api
+    # Of refresh tokens, such as cdg_rt_. Changing it closes every open session.
+    refresh-prefix: cdg
+  # Attempts, approved by the owner (docs/adr/0007-limites-en-memoria.md). Always write the unit of a period.
+  limits:
+    routes:
+      login-start: { per-address: 10, global: 60, period: 10m }
+      login-exchange: { per-address: 10, global: 60, period: 10m }
+      reauthentication-start: { per-address: 10, global: 60, period: 10m }
+      refresh: { per-address: 30, global: 120, period: 10m }
+      demo: { per-address: 3, global: 20, period: 1h }
+    sessions:
+      refresh: { attempts: 10, period: 10m }
+      reauthentication: { attempts: 5, period: 10m }
+      requests: { attempts: 60, period: 1m }
   # Login with Google. All four together, or none to turn it off.
   google:
     client-id: ${AUTH_GOOGLE_CLIENT_ID:}
