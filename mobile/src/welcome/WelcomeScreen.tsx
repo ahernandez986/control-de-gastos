@@ -1,11 +1,7 @@
-import type { LucideIcon } from 'lucide-react-native';
-import Bell from 'lucide-react-native/icons/bell';
-import Calendar from 'lucide-react-native/icons/calendar';
-import CreditCard from 'lucide-react-native/icons/credit-card';
-import Shield from 'lucide-react-native/icons/shield';
 import { useEffect } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { identity } from '../identity';
 import { usePrivacyNotice } from '../privacy/PrivacyNoticeProvider';
 import type { Session } from '../session/session';
 import { useSessionState } from '../session/SessionProvider';
@@ -19,15 +15,7 @@ import { describeFailure } from './failures';
 import { GoogleButton } from './GoogleButton';
 import { useSignIn } from './useSignIn';
 
-const FEATURES: { icon: LucideIcon; title: string; detail: string }[] = [
-  { icon: Bell, title: 'Captura automática', detail: 'Desde las notificaciones de tu banco.' },
-  {
-    icon: Calendar,
-    title: 'Gasto por corte y meses sin intereses',
-    detail: 'Sabes cuánto llevas antes de que llegue el estado de cuenta.',
-  },
-  { icon: Shield, title: 'Sin claves del banco', detail: 'Solo guardamos la terminación de tus tarjetas.' },
-];
+const { name, logo: Logo, summary, features } = identity;
 
 const SIGNED_OUT_MESSAGES = {
   ended: 'Tu sesión terminó. Para continuar, entra de nuevo.',
@@ -136,16 +124,14 @@ function Welcome({ message: attempt, onGoogle, onDemo, onOpenNotice }: WelcomePr
         )}
         <View style={styles.presentation}>
           <View style={styles.logo}>
-            <CreditCard color={colors.onPrimary} size={28} strokeWidth={2} />
+            <Logo color={colors.onPrimary} size={28} strokeWidth={2} />
           </View>
           <Text accessibilityRole="header" style={styles.name}>
-            Control de Gastos
+            {name}
           </Text>
-          <Text style={styles.lead}>
-            Tus compras con tarjeta de crédito, registradas solas y organizadas por fecha de corte.
-          </Text>
+          <Text style={styles.lead}>{summary}</Text>
           <View style={styles.features}>
-            {FEATURES.map(({ icon: Icon, title, detail }) => (
+            {features.map(({ icon: Icon, title, detail }) => (
               <View accessible key={title} style={styles.feature}>
                 <View style={styles.featureIcon}>
                   <Icon color={colors.primary} size={18} strokeWidth={2} />

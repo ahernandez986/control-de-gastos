@@ -6,7 +6,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
-import { RETURN, ROUTES, googleReturns, noContent, notice, open, press, profile, storeSession } from './testing/app';
+import { HOME, RETURN, ROUTES, googleReturns, noContent, notice, open, press, profile, storeSession } from './testing/app';
 import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
 
 jest.mock('expo-font');
@@ -85,7 +85,7 @@ describe('delete account', () => {
     await confirmIdentity();
     await press('Conservar mi cuenta');
 
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
     expect(to(ROUTES.deleteMe)).toHaveLength(0);
     expect(keychain.items.size).toBe(1);
   });
@@ -209,7 +209,7 @@ describe('delete account', () => {
     start({ [ROUTES.reauth]: [request.answer] });
     await confirmIdentity();
     await press('Regresar');
-    expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+    expect(await screen.findByText(HOME)).toBeTruthy();
     await act(async () => request.send(json({ startPath: START })));
 
     expect(openBrowser).not.toHaveBeenCalled();

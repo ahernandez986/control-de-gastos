@@ -3,6 +3,7 @@ import { useFonts } from 'expo-font';
 import { Alert, AppState } from 'react-native';
 
 import { getBaseUrl } from './api/baseUrl';
+import { identity } from './identity';
 import { redirectSystemPath } from './app/+native-intent';
 import * as keychain from '../__mocks__/expo-secure-store';
 import {
@@ -14,6 +15,7 @@ import {
   noAnswer,
   problem,
 } from './testing/fakeServer';
+import { HOME } from './testing/app';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
@@ -47,11 +49,11 @@ describe('app', () => {
       fakeServer({ [NOTICE]: [notice()] });
       jest.mocked(useFonts).mockReturnValue([false, null]);
       await open();
-      expect(screen.queryByText('Control de Gastos')).toBeNull();
+      expect(screen.queryByText(identity.name)).toBeNull();
 
       jest.mocked(useFonts).mockReturnValue([false, new Error('font')]);
       await open();
-      expect(await screen.findByText('Control de Gastos')).toBeTruthy();
+      expect(await screen.findByText(identity.name)).toBeTruthy();
     });
 
     it('explains a missing address without sending requests', async () => {
@@ -67,7 +69,7 @@ describe('app', () => {
       fakeServer({ [NOTICE]: [notice()] });
       await open('/settings');
 
-      expect(await screen.findByText('Control de Gastos')).toBeTruthy();
+      expect(await screen.findByText(identity.name)).toBeTruthy();
       expect(screen.queryByText('Ajustes')).toBeNull();
       expect(screen).toHavePathname('/welcome');
     });
@@ -77,7 +79,7 @@ describe('app', () => {
       storeSession();
       await open('/welcome');
 
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(screen.queryByText('Continuar con Google')).toBeNull();
     });
   });
@@ -97,7 +99,7 @@ describe('app', () => {
       const server = fakeServer({ [NOTICE]: [notice()], [ME]: [profile] });
       storeSession();
       await open();
-      await screen.findByText('Aún no hay compras');
+      await screen.findByText(HOME);
       server.answer(ME, problem(401));
       server.answer('POST /api/v1/auth/refresh', problem(401));
       const changes = listen.mock.calls.filter(([type]) => type === 'change').map(([, listener]) => listener);
@@ -120,7 +122,7 @@ describe('app', () => {
       storeSession(0);
       await open();
 
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(to(HEALTH)).toHaveLength(1);
       expect(keychain.items.get('session')).toContain(REFRESH_1);
     });
@@ -136,7 +138,7 @@ describe('app', () => {
 
       const confirm = alert.mock.calls[0]![2]!.find(({ style }) => style === 'destructive')!;
       await act(async () => confirm.onPress?.());
-      expect(await screen.findByText('Control de Gastos')).toBeTruthy();
+      expect(await screen.findByText(identity.name)).toBeTruthy();
       expect(screen.queryByText(/Tu sesión terminó/)).toBeNull();
       expect(keychain.items.size).toBe(0);
     });

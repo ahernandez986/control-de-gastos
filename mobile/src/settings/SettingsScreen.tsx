@@ -6,6 +6,7 @@ import Shield from 'lucide-react-native/icons/shield';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Me } from '../api/generated';
+import { identity } from '../identity';
 import { DemoBanner } from '../session/DemoBanner';
 import { useDemo, useSession, useSessionState } from '../session/SessionProvider';
 import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
@@ -69,7 +70,7 @@ export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
           label="Cerrar sesión"
           onPress={confirm}
         />
-        <Text style={styles.version}>Control de Gastos · versión {appVersion()}</Text>
+        <Text style={styles.version}>{identity.name} · versión {appVersion()}</Text>
       </ScrollView>
     </Screen>
   );

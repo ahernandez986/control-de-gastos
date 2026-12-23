@@ -5,6 +5,7 @@ import { useFonts } from 'expo-font';
 import * as WebBrowser from 'expo-web-browser';
 
 import { getBaseUrl } from './api/baseUrl';
+import { identity } from './identity';
 import * as keychain from '../__mocks__/expo-secure-store';
 import {
   BASE_URL,
@@ -16,6 +17,7 @@ import {
   problem,
   tokens,
 } from './testing/fakeServer';
+import { HOME } from './testing/app';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
@@ -63,7 +65,7 @@ describe('sign in', () => {
       await open();
       expect(await screen.findByText('Al continuar con Google aceptas el')).toBeTruthy();
       await press('Continuar con Google');
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
 
       const [address, redirect] = openBrowser.mock.calls[0]!;
       const { origin, pathname, searchParams } = new URL(address);
@@ -89,14 +91,14 @@ describe('sign in', () => {
       fakeServer({ [NOTICE]: [notice('1'), notice('2')], [EXCHANGE]: [signedInAnswer], [ME]: [profile('2')] });
       googleReturns({ code: CODE });
       await open();
-      await screen.findByText('Control de Gastos');
+      await screen.findByText(identity.name);
       await act(async () => {});
       await press('Continuar con Google');
       expect(await screen.findByText(/El aviso de privacidad cambió/)).toBeTruthy();
       expect(openBrowser).not.toHaveBeenCalled();
 
       await press('Continuar con Google');
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(new URL(openBrowser.mock.calls[0]![0]).searchParams.get('privacy_notice_version')).toBe('2');
     });
 
@@ -104,16 +106,16 @@ describe('sign in', () => {
       const health = delayed();
       const server = fakeServer({ [NOTICE]: [notice()] });
       await open();
-      await screen.findByText('Control de Gastos');
+      await screen.findByText(identity.name);
       await act(async () => {});
       server.answer(HEALTH, health.answer);
       await press('Continuar con Google');
       await press('Cancelar');
-      expect(await screen.findByText('Control de Gastos')).toBeTruthy();
+      expect(await screen.findByText(identity.name)).toBeTruthy();
       await act(async () => health.send(json({ status: 'UP', groups: [] })));
 
       expect(openBrowser).not.toHaveBeenCalled();
-      expect(screen.getByText('Control de Gastos')).toBeTruthy();
+      expect(screen.getByText(identity.name)).toBeTruthy();
     });
 
     it('wakes up the server before opening the browser', async () => {
@@ -121,14 +123,14 @@ describe('sign in', () => {
       const server = fakeServer({ [NOTICE]: [notice()], [EXCHANGE]: [signedInAnswer], [ME]: [profile()] });
       googleReturns({ code: CODE });
       await open();
-      await screen.findByText('Control de Gastos');
+      await screen.findByText(identity.name);
       server.answer(HEALTH, health.answer);
       await press('Continuar con Google');
       expect(screen.getByText('Conectando con el servidor…')).toBeTruthy();
       expect(openBrowser).not.toHaveBeenCalled();
 
       await act(async () => health.send(json({ status: 'UP', groups: [] })));
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(openBrowser).toHaveBeenCalledTimes(1);
     });
 
@@ -159,7 +161,7 @@ describe('sign in', () => {
       expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
 
       await press('Probar demo sin cuenta');
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(to(DEMO)[0]?.body).toEqual({ deviceName: 'iPhone 15' });
     });
 
@@ -189,7 +191,7 @@ describe('sign in', () => {
       expect(await screen.findByText('El inicio de sesión venció')).toBeTruthy();
 
       await press('Reintentar');
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       const states = openBrowser.mock.calls.map(([url]) => new URL(url).searchParams.get('state'));
       expect(new Set(states).size).toBe(2);
     });
@@ -216,7 +218,7 @@ describe('sign in', () => {
         void fireEvent.press(button);
         void fireEvent.press(button);
       });
-      await screen.findByText('Aún no hay compras');
+      await screen.findByText(HOME);
 
       expect(openBrowser).toHaveBeenCalledTimes(1);
     });
@@ -231,7 +233,7 @@ describe('sign in', () => {
 
       server.answer(HEALTH, json({ status: 'UP', groups: [] }));
       await press('Reintentar');
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
     });
 
     it('explains that the exchange got no answer', async () => {
@@ -257,7 +259,7 @@ describe('sign in', () => {
       expect(screen.getByText(detail)).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
       await press('Volver al inicio');
-      expect(await screen.findByText('Control de Gastos')).toBeTruthy();
+      expect(await screen.findByText(identity.name)).toBeTruthy();
     });
 
     it('never opens the browser', async () => {
@@ -265,7 +267,7 @@ describe('sign in', () => {
       await open();
       await press('Probar demo sin cuenta');
 
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(openBrowser).not.toHaveBeenCalled();
     });
   });

@@ -4,7 +4,9 @@ import { Alert } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
+import { identity } from './identity';
 import {
+  HOME,
   ROUTES,
   chooseInAlert,
   demoProfile,
@@ -41,7 +43,7 @@ describe('settings', () => {
     expect(await screen.findByText('Mariana Ejemplo')).toBeTruthy();
     expect(screen.getByText('mariana@example.com')).toBeTruthy();
     expect(screen.getByText('Versión 1 · aceptado el 4 ene 2027')).toBeTruthy();
-    expect(screen.getByText('Control de Gastos · versión 1.2.3')).toBeTruthy();
+    expect(screen.getByText(`${identity.name} · versión 1.2.3`)).toBeTruthy();
     expect(screen.queryByText('Modo demo')).toBeNull();
   });
 
@@ -119,7 +121,7 @@ describe('settings', () => {
       storeSession({ demo: true });
       await open('/delete-account');
 
-      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(await screen.findByText(HOME)).toBeTruthy();
       expect(screen.queryByText('Borrar tu cuenta')).toBeNull();
     });
 
