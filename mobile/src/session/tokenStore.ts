@@ -5,6 +5,8 @@ export interface SessionTokens {
   refreshToken: string;
   /** Milliseconds since 1970, by the clock of the phone. */
   expiresAt: number;
+  /** Address of the server that issued them. No other one may ever receive them. */
+  server: string;
 }
 
 const KEY = 'session';
@@ -25,9 +27,9 @@ function inOrder<T>(work: () => Promise<T>): Promise<T> {
 
 function parse(value: string | null): SessionTokens | null {
   try {
-    const { accessToken, refreshToken, expiresAt } = JSON.parse(value ?? '{}') as Partial<SessionTokens>;
-    return accessToken && refreshToken && typeof expiresAt === 'number'
-      ? { accessToken, refreshToken, expiresAt }
+    const { accessToken, refreshToken, expiresAt, server } = JSON.parse(value ?? '{}') as Partial<SessionTokens>;
+    return accessToken && refreshToken && server && typeof expiresAt === 'number'
+      ? { accessToken, refreshToken, expiresAt, server }
       : null;
   } catch {
     return null;

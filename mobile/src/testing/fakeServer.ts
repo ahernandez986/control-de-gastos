@@ -37,6 +37,11 @@ export interface Sent {
   body: unknown;
 }
 
+const unexpected: string[] = [];
+
+// The app treats any error as a lack of network, so throwing is not enough to fail the test.
+afterEach(() => expect(unexpected.splice(0)).toEqual([]));
+
 /**
  * Replaces the network. Each route takes its answers in order and repeats the last one. A route that
  * nobody described fails the test, so no request goes unnoticed.
@@ -58,7 +63,8 @@ export function fakeServer(routes: Record<string, Answer[]>) {
     });
     const queue = answers[route];
     if (!queue?.[0]) {
-      throw new Error(`Unexpected request: ${route}`);
+      unexpected.push(route);
+      throw new Error('Unexpected request');
     }
     return (queue.length > 1 ? queue.shift()! : queue[0])();
   });

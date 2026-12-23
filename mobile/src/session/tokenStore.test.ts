@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import * as keychain from '../../__mocks__/expo-secure-store';
 import { tokenStore } from './tokenStore';
 
-const TOKENS = { accessToken: 'access', refreshToken: 'refresh', expiresAt: 1000 };
+const TOKENS = { accessToken: 'access', refreshToken: 'refresh', expiresAt: 1000, server: 'https://api.example.com' };
 const LOCKED = new Error('locked');
 
 describe('tokenStore', () => {
@@ -23,7 +23,7 @@ describe('tokenStore', () => {
     });
   });
 
-  it.each(['', 'not json', 'null', '{}', '{"accessToken":"a","refreshToken":"b"}'])(
+  it.each(['', 'not json', 'null', '{}', '{"accessToken":"a","refreshToken":"b","expiresAt":1}'])(
     'ignores a damaged item: %p',
     async (value) => {
       keychain.items.set('session', value);

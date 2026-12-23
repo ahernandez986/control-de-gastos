@@ -218,6 +218,46 @@ describe('Session', () => {
     expect(stored()?.refreshToken).toBe(REFRESH_2);
   });
 
+  it('never sends the tokens to another server', async () => {
+    const { sent } = fakeServer({});
+    await signedIn();
+    const other = new Session('http://192.0.2.10:8080');
+    await other.restore();
+    await other.check();
+
+    expect(other.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(sent).toHaveLength(0);
+    expect(keychain.items.size).toBe(0);
+  });
+
+  it('does not repeat a request of one account with the tokens of the next one', async () => {
+    const late = delayed();
+    const { to } = fakeServer({ [ME]: [late.answer, profile], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    const request = getMe({ client: session.client });
+    await settle();
+    await session.signOut();
+    await session.start(tokens('access-other', REFRESH_2), Date.now());
+    await late.send(problem(401));
+
+    expect((await request).response?.status).toBe(401);
+    expect(to(ME).map(({ authorization }) => authorization)).toEqual(['Bearer access-1']);
+  });
+
+  it('does not send a request that was waiting for a renewal when the person signed out', async () => {
+    const renewal = delayed();
+    const { to } = fakeServer({ [REFRESH]: [renewal.answer], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    later(900_000);
+    const request = getMe({ client: session.client });
+    await settle();
+    await session.signOut();
+    await renewal.send(json(tokens('access-2', REFRESH_2)));
+
+    expect((await request).response).toBeUndefined();
+    expect(to(ME)).toHaveLength(0);
+  });
+
   it('sends nothing without a session', async () => {
     const { sent } = fakeServer({});
     const session = new Session(BASE_URL);

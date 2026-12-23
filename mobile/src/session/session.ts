@@ -18,13 +18,6 @@ const CHECK_TIMEOUT_MS = 150_000;
 
 const REFRESH_TOKEN = /^cdg_rt_[A-Za-z0-9_-]{43}$/;
 
-function toSessionTokens(tokens: Tokens, requestedAt: number): SessionTokens | null {
-  const { accessToken, refreshToken, expiresIn } = tokens;
-  return accessToken && REFRESH_TOKEN.test(refreshToken ?? '') && expiresIn > 0
-    ? { accessToken, refreshToken, expiresAt: requestedAt + expiresIn * 1000 }
-    : null;
-}
-
 interface Renewal {
   from: SessionTokens;
   /** Null if the session goes on without new tokens, or if it ended. */
@@ -39,6 +32,8 @@ export class Session {
   private state: SessionState = { status: 'loading' };
   private tokens: SessionTokens | null = null;
   private renewal: Renewal | null = null;
+  /** Changes with each session, but not when its tokens are renewed. */
+  private opening = 0;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly baseUrl: string) {
@@ -54,7 +49,12 @@ export class Session {
 
   /** Reads the session of the phone. */
   async restore(): Promise<void> {
-    const tokens = await tokenStore.load();
+    let tokens = await tokenStore.load();
+    if (tokens && tokens.server !== this.baseUrl) {
+      // In development, the app can change from one server to another.
+      tokens = null;
+      await tokenStore.clear();
+    }
     if (this.state.status === 'loading') {
       this.tokens = tokens;
       this.setState(tokens ? { status: 'signedIn' } : { status: 'signedOut', ended: false });
@@ -63,10 +63,11 @@ export class Session {
 
   /** Returns false if the response does not hold valid tokens. */
   async start(response: Tokens, requestedAt: number): Promise<boolean> {
-    const tokens = toSessionTokens(response, requestedAt);
+    const tokens = this.toSessionTokens(response, requestedAt);
     if (!tokens) {
       return false;
     }
+    this.opening += 1;
     this.tokens = tokens;
     await tokenStore.save(tokens);
     this.setState({ status: 'signedIn' });
@@ -106,19 +107,25 @@ export class Session {
   }
 
   private async send(request: Request): Promise<Response> {
+    const { opening } = this;
     let tokens = this.tokens;
     if (tokens && this.expired(tokens)) {
       tokens = await this.renew(tokens);
     }
-    if (!tokens) {
+    if (!tokens || !this.isOpen(opening)) {
       throw new Error('There is no valid session');
     }
     const response = await fetch(authorized(request.clone(), tokens));
     if (response.status !== 401) {
       return response;
     }
-    const renewed = await this.renew(tokens);
-    return renewed ? fetch(authorized(request, renewed)) : response;
+    const renewed = this.isOpen(opening) ? await this.renew(tokens) : null;
+    // Never repeats the request of one account with the tokens of the next one.
+    return renewed && this.isOpen(opening) ? fetch(authorized(request, renewed)) : response;
+  }
+
+  private isOpen(opening: number): boolean {
+    return this.tokens !== null && this.opening === opening;
   }
 
   /**
@@ -178,9 +185,16 @@ export class Session {
       }),
     );
     return {
-      tokens: result.kind === 'ok' ? toSessionTokens(result.data, requestedAt) : null,
+      tokens: result.kind === 'ok' ? this.toSessionTokens(result.data, requestedAt) : null,
       rejected: result.kind === 'error' && result.status === 401,
     };
+  }
+
+  private toSessionTokens(tokens: Tokens, requestedAt: number): SessionTokens | null {
+    const { accessToken, refreshToken, expiresIn } = tokens;
+    return accessToken && REFRESH_TOKEN.test(refreshToken ?? '') && expiresIn > 0
+      ? { accessToken, refreshToken, expiresAt: requestedAt + expiresIn * 1000, server: this.baseUrl }
+      : null;
   }
 
   private expired({ expiresAt }: SessionTokens): boolean {

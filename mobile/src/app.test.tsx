@@ -31,7 +31,7 @@ const open = (initialUrl = '/') => renderRouter('src/app', { initialUrl });
 const openNotice = async () => fireEvent.press(await screen.findByRole('link', { name: 'Aviso de privacidad' }));
 const press = async (name: string) => fireEvent.press(await screen.findByRole('button', { name }));
 const storeSession = (expiresAt = Date.now() + 900_000) =>
-  keychain.items.set('session', JSON.stringify({ accessToken: 'access-1', refreshToken: REFRESH_1, expiresAt }));
+  keychain.items.set('session', JSON.stringify({ accessToken: 'access-1', refreshToken: REFRESH_1, expiresAt, server: BASE_URL }));
 
 describe('app', () => {
   beforeEach(() => {
@@ -104,6 +104,15 @@ describe('app', () => {
       await act(async () => changes.forEach((listener) => listener('active')));
 
       expect(await screen.findByText(/Tu sesión terminó/)).toBeTruthy();
+    });
+
+    it('names the tabs in Spanish for VoiceOver', async () => {
+      fakeServer({ [ME]: [profile] });
+      storeSession();
+      await open();
+
+      expect(await screen.findByLabelText('Inicio, pestaña 1 de 2')).toBeTruthy();
+      expect(screen.getByLabelText('Ajustes, pestaña 2 de 2')).toBeTruthy();
     });
 
     it('stays open without network', async () => {

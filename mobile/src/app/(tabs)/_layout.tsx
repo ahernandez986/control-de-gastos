@@ -21,6 +21,8 @@ export default function TabsLayout() {
         headerShown: false,
         sceneStyle: { backgroundColor: colors.background },
         tabBarActiveTintColor: colors.primary,
+        // On iOS the labels keep their size unless it says so.
+        tabBarAllowFontScaling: true,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: typography.tab,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height },
@@ -28,12 +30,17 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: 'Inicio', tabBarIcon: ({ color }) => <House color={color} size={22} strokeWidth={2} /> }}
+        options={{
+          title: 'Inicio',
+          tabBarAccessibilityLabel: 'Inicio, pestaña 1 de 2',
+          tabBarIcon: ({ color }) => <House color={color} size={22} strokeWidth={2} />,
+        }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
+          tabBarAccessibilityLabel: 'Ajustes, pestaña 2 de 2',
           tabBarIcon: ({ color }) => <Settings color={color} size={22} strokeWidth={2} />,
         }}
       />

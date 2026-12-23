@@ -55,7 +55,7 @@ describe('sign in', () => {
 
   describe('login with Google', () => {
     it('sends PKCE, the state and the notice that it showed, and exchanges the code', async () => {
-      const { sent } = fakeServer({ [NOTICE]: [notice('1'), notice('2')], [EXCHANGE]: [signedInAnswer] });
+      const { sent } = fakeServer({ [NOTICE]: [notice('1')], [EXCHANGE]: [signedInAnswer] });
       googleReturns({ code: CODE });
       await open();
       expect(await screen.findByText('Al continuar con Google aceptas el')).toBeTruthy();
@@ -80,6 +80,37 @@ describe('sign in', () => {
       expect(sent.map(({ route }) => route)).toEqual([HEALTH, NOTICE, HEALTH, NOTICE, EXCHANGE]);
       expect(sent.at(-1)?.body).toEqual({ code: CODE, codeVerifier, deviceName: 'iPhone 15' });
       expect(keychain.items.get('session')).toContain(REFRESH_1);
+    });
+
+    it('shows a notice that just changed before accepting it', async () => {
+      fakeServer({ [NOTICE]: [notice('1'), notice('2')], [EXCHANGE]: [signedInAnswer] });
+      googleReturns({ code: CODE });
+      await open();
+      await screen.findByText('Control de Gastos');
+      await act(async () => {});
+      await press('Continuar con Google');
+      expect(await screen.findByText(/El aviso de privacidad cambió/)).toBeTruthy();
+      expect(openBrowser).not.toHaveBeenCalled();
+
+      await press('Continuar con Google');
+      expect(await screen.findByText('Aún no hay compras')).toBeTruthy();
+      expect(new URL(openBrowser.mock.calls[0]![0]).searchParams.get('privacy_notice_version')).toBe('2');
+    });
+
+    it('can be cancelled while the server wakes up', async () => {
+      const health = delayed();
+      const server = fakeServer({ [NOTICE]: [notice()] });
+      await open();
+      await screen.findByText('Control de Gastos');
+      await act(async () => {});
+      server.answer(HEALTH, health.answer);
+      await press('Continuar con Google');
+      await press('Cancelar');
+      expect(await screen.findByText('Control de Gastos')).toBeTruthy();
+      await act(async () => health.send(json({ status: 'UP', groups: [] })));
+
+      expect(openBrowser).not.toHaveBeenCalled();
+      expect(screen.getByText('Control de Gastos')).toBeTruthy();
     });
 
     it('wakes up the server before opening the browser', async () => {

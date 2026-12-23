@@ -9,7 +9,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { usePrivacyNotice } from '../privacy/PrivacyNoticeProvider';
 import type { Session } from '../session/session';
 import { useSessionState } from '../session/SessionProvider';
-import { colors, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { colors, iconBox, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { ConnectingView } from '../ui/ConnectingView';
 import { Screen } from '../ui/Screen';
@@ -38,7 +38,7 @@ interface Props {
 }
 
 export function WelcomeScreen({ baseUrl, session, onOpenNotice }: Props) {
-  const { load } = usePrivacyNotice();
+  const { notice, load } = usePrivacyNotice();
   const { state, signIn, reset } = useSignIn(baseUrl, session);
 
   // Starts to wake up the server while the person reads.
@@ -47,7 +47,9 @@ export function WelcomeScreen({ baseUrl, session, onOpenNotice }: Props) {
   if (state.step === 'connecting') {
     return (
       <Screen>
-        <ConnectingView />
+        <ConnectingView>
+          <Button kind="secondary" label="Cancelar" onPress={reset} />
+        </ConnectingView>
       </Screen>
     );
   }
@@ -83,29 +85,38 @@ export function WelcomeScreen({ baseUrl, session, onOpenNotice }: Props) {
   }
   return (
     <Welcome
-      cancelled={state.step === 'failed'}
+      message={
+        state.step === 'failed'
+          ? 'No terminaste de entrar con Google. Puedes intentarlo cuando quieras.'
+          : state.step === 'noticeChanged'
+            ? 'El aviso de privacidad cambió. Puedes leerlo antes de continuar con Google.'
+            : null
+      }
       onDemo={() => void signIn('demo')}
       onGoogle={() => void signIn('google')}
-      onOpenNotice={onOpenNotice}
+      onOpenNotice={() => {
+        if (!notice) {
+          // Before the screen opens, so it does not start with the error of an earlier attempt.
+          void load();
+        }
+        onOpenNotice();
+      }}
     />
   );
 }
 
 interface WelcomeProps {
-  cancelled: boolean;
+  /** About the last attempt. */
+  message: string | null;
   onGoogle: () => void;
   onDemo: () => void;
   onOpenNotice: () => void;
 }
 
-function Welcome({ cancelled, onGoogle, onDemo, onOpenNotice }: WelcomeProps) {
+function Welcome({ message: attempt, onGoogle, onDemo, onOpenNotice }: WelcomeProps) {
   const state = useSessionState();
   const ended = state.status === 'signedOut' && state.ended;
-  const message = cancelled
-    ? 'No terminaste de entrar con Google. Puedes intentarlo cuando quieras.'
-    : ended
-      ? 'Tu sesión terminó. Para continuar, entra de nuevo.'
-      : null;
+  const message = attempt ?? (ended ? 'Tu sesión terminó. Para continuar, entra de nuevo.' : null);
   useAnnouncement(message);
 
   return (
@@ -170,10 +181,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.primary,
     borderRadius: radius.card,
-    height: 56,
+    height: iconBox.large,
     justifyContent: 'center',
     marginBottom: spacing.medium,
-    width: 56,
+    width: iconBox.large,
   },
   name: { ...typography.hero, color: colors.text },
   lead: { ...typography.lead, color: colors.textMuted },
@@ -183,15 +194,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.primarySoft,
     borderRadius: radius.control,
-    height: 36,
+    height: iconBox.medium,
     justifyContent: 'center',
-    width: 36,
+    width: iconBox.medium,
   },
   featureText: { flex: 1 },
   featureTitle: { ...typography.bodyStrong, color: colors.text },
   featureDetail: { ...typography.description, color: colors.textMuted },
   note: { ...typography.small, color: colors.textMuted, textAlign: 'center' },
-  consent: { alignItems: 'center', columnGap: 4, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+  consent: { alignItems: 'center', columnGap: spacing.tiny, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
   link: { justifyContent: 'center', minHeight: minTouchTarget },
   linkText: { ...typography.small, color: colors.primary, textDecorationLine: 'underline' },
   buttons: { gap: spacing.compact },

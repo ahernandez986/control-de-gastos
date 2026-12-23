@@ -1,18 +1,21 @@
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useAnnouncement } from '../ui/useAnnouncement';
 import { parseMarkdown, type Block } from './markdown';
 import { usePrivacyNotice } from './PrivacyNoticeProvider';
 
 export function PrivacyNoticeScreen({ onBack }: { onBack: () => void }) {
   const { notice, failure, load } = usePrivacyNotice();
+  const [waited] = useState(!notice);
+  useAnnouncement(waited && notice ? 'Aviso de privacidad cargado.' : null);
 
   useEffect(() => {
     if (!notice) {
@@ -103,11 +106,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderRadius: 23,
+    borderRadius: iconBox.back / 2,
     borderWidth: 1,
-    height: 46,
+    height: iconBox.back,
     justifyContent: 'center',
-    width: 46,
+    width: iconBox.back,
   },
   backPressed: { backgroundColor: colors.neutralSoft },
   content: { gap: spacing.small, padding: spacing.large },
