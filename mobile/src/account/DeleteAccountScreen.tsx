@@ -8,7 +8,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Session } from '../session/session';
 import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
 import { BackButton } from '../ui/BackButton';
-import { Banner } from '../ui/Banner';
+import { Banner, type Message } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
 import { ConnectingView } from '../ui/ConnectingView';
@@ -53,7 +53,7 @@ export function DeleteAccountScreen({ baseUrl, session, onBack }: Props) {
     case 'explain':
       return (
         <Explanation
-          message={state.message && MESSAGES[state.message]}
+          message={state.message && { text: MESSAGES[state.message] }}
           onBack={onBack}
           onConfirm={() => void confirmIdentity()}
         />
@@ -109,7 +109,7 @@ export function DeleteAccountScreen({ baseUrl, session, onBack }: Props) {
 }
 
 interface ExplanationProps {
-  message: string | null;
+  message: Message | null;
   onBack: () => void;
   onConfirm: () => void;
 }

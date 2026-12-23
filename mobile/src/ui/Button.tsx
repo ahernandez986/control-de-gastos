@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { buttonHeight, colors, radius, spacing, typography } from '../theme/tokens';
+import { buttonHeight, colors, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 
 interface Props {
   label: string;
@@ -10,9 +10,11 @@ interface Props {
   kind?: 'primary' | 'secondary' | 'danger' | 'secondaryDanger';
   icon?: ReactNode;
   disabled?: boolean;
+  /** Inside a card. */
+  compact?: boolean;
 }
 
-export function Button({ label, onPress, kind = 'primary', icon, disabled = false }: Props) {
+export function Button({ label, onPress, kind = 'primary', icon, disabled = false, compact = false }: Props) {
   const { button, pressed: pressedStyle, text } = KINDS[kind];
   return (
     <Pressable
@@ -20,7 +22,13 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled = fals
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, button, pressed && pressedStyle, disabled && styles.disabled]}
+      style={({ pressed }) => [
+        styles.button,
+        compact && styles.compact,
+        button,
+        pressed && pressedStyle,
+        disabled && styles.disabled,
+      ]}
     >
       {icon}
       <Text style={[styles.label, text]}>{label}</Text>
@@ -41,6 +49,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.large,
     paddingVertical: spacing.small,
   },
+  compact: { borderRadius: radius.control, minHeight: minTouchTarget },
   disabled: { opacity: 0.5 },
   primary: { backgroundColor: colors.primary, borderColor: colors.primary },
   primaryPressed: { backgroundColor: colors.primaryStrong, borderColor: colors.primaryStrong },

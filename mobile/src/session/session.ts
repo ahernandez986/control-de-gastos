@@ -71,7 +71,7 @@ export class Session {
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly baseUrl: string) {
-    this.client = createClient({ baseUrl, fetch: (input) => this.sendAndRead(input as Request) });
+    this.client = createClient({ baseUrl, fetch: (input) => this.send(input as Request) });
   }
 
   readonly getState = (): SessionState => this.state;
@@ -116,9 +116,14 @@ export class Session {
     }
     const { opening } = this;
     const number = ++this.checks;
+    const { deletionUnconfirmed } = this;
     this.update({ profileFailed: false });
     const result = await this.call((signal) => getMe({ client: this.client, signal }));
     if (this.isOpen(opening) && this.checks === number) {
+      if (deletionUnconfirmed && result.kind === 'ok') {
+        // The account still exists.
+        this.deletionUnconfirmed = false;
+      }
       this.update(
         result.kind === 'ok' ? { profile: result.data, demo: result.data.demo } : { profileFailed: true },
       );
@@ -152,6 +157,10 @@ export class Session {
   /** If the answer is lost, trying again tells whether the account still exists. */
   async deleteAccount(permission: string): Promise<DeleteResult> {
     const { opening } = this;
+    if (this.tokens && this.expired(this.tokens) && !(await this.renew(this.tokens))) {
+      // The request never left, so nothing was deleted by it.
+      return 'offline';
+    }
     const result = await this.call((signal) =>
       deleteMe({ client: this.client, headers: { 'Reauthentication-Permission': permission }, signal }),
     );
@@ -165,8 +174,14 @@ export class Session {
     }
     if (result.kind === 'no-answer' || result.status >= 500) {
       this.deletionUnconfirmed = true;
+      if (this.state.status === 'signedOut' && this.state.reason === 'ended') {
+        this.setState({ status: 'signedOut', reason: 'maybeDeleted' });
+      }
+    } else if (result.status === 403) {
+      this.deletionUnconfirmed = false;
+      return 'permissionExpired';
     }
-    return result.kind === 'error' && result.status === 403 ? 'permissionExpired' : failureOf(result);
+    return failureOf(result);
   }
 
   /** Signs out on the phone first, so it also works without network. */
@@ -198,16 +213,6 @@ export class Session {
     return callApi(operation, SESSION_TIMEOUT_MS);
   }
 
-  /** Any request can find out that the privacy notice changed. */
-  private async sendAndRead(request: Request): Promise<Response> {
-    const { opening } = this;
-    const response = await this.send(request);
-    if (response.status === 403 && (await problemType(response)) === NOTICE_OUTDATED && this.isOpen(opening)) {
-      this.update({ noticeOutdated: true });
-    }
-    return response;
-  }
-
   private async send(request: Request): Promise<Response> {
     const { opening } = this;
     let tokens = this.tokens;
@@ -218,12 +223,20 @@ export class Session {
       throw new Error('There is no valid session');
     }
     const response = await fetch(authorized(request.clone(), tokens));
-    if (response.status !== 401) {
+    // The notice may have been accepted in another device, and only a new token knows it.
+    if (response.status !== 401 && !(await rejectsNotice(response))) {
       return response;
     }
     const renewed = this.isOpen(opening) ? await this.renew(tokens) : null;
     // Never repeats the request of one account with the tokens of the next one.
-    return renewed && this.isOpen(opening) ? fetch(authorized(request, renewed)) : response;
+    if (!renewed || !this.isOpen(opening)) {
+      return response;
+    }
+    const repeated = await fetch(authorized(request, renewed));
+    if ((await rejectsNotice(repeated)) && this.isOpen(opening)) {
+      this.update({ noticeOutdated: true });
+    }
+    return repeated;
   }
 
   private isOpen(opening: number): boolean {
@@ -332,11 +345,14 @@ function failureOf(result: ApiResult<unknown>): 'offline' | 'unavailable' {
 }
 
 /** Leaves the body for whoever reads the response afterwards. */
-async function problemType(response: Response): Promise<unknown> {
+async function rejectsNotice(response: Response): Promise<boolean> {
+  if (response.status !== 403) {
+    return false;
+  }
   try {
-    return ((await response.clone().json()) as { type?: unknown }).type;
+    return ((await response.clone().json()) as { type?: unknown }).type === NOTICE_OUTDATED;
   } catch {
-    return undefined;
+    return false;
   }
 }
 

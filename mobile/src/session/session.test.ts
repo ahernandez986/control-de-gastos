@@ -372,4 +372,56 @@ describe('Session', () => {
     expect(session.getState()).toMatchObject({ status: 'signedIn' });
     expect(stored()?.refreshToken).toBe(REFRESH_2);
   });
+
+  describe('deletion without an answer', () => {
+    const PERMISSION = 'p'.repeat(43);
+    const ended = { [REFRESH]: [problem(401)] };
+
+    it('explains it even if another request noticed the end first', async () => {
+      const deletion = delayed();
+      fakeServer({ [DELETE]: [deletion.answer], [ME]: [problem(401)], ...ended });
+      const session = await signedIn();
+      const deleted = session.deleteAccount(PERMISSION);
+      await settle();
+      await session.check();
+      await deletion.send(problem(500));
+      await deleted;
+
+      expect(session.getState()).toEqual({ status: 'signedOut', reason: 'maybeDeleted' });
+    });
+
+    it.each([
+      ['the permission expired', [problem(401)], async (session: Session) => void (await session.deleteAccount(PERMISSION))],
+      ['the profile is still there', [profile, problem(401)], (session: Session) => session.check()],
+    ])('is forgotten when %s, because the account exists', async (_, me, proof) => {
+      fakeServer({ [DELETE]: [noAnswer, problem(403)], [ME]: me, ...ended });
+      const session = await signedIn();
+      await session.deleteAccount(PERMISSION);
+      await proof(session);
+      while (session.getState().status === 'signedIn') {
+        await session.check();
+      }
+
+      expect(session.getState()).toEqual({ status: 'signedOut', reason: 'ended' });
+    });
+
+    it('does not count a request that the server refused', async () => {
+      fakeServer({ [DELETE]: [problem(429)], [ME]: [problem(401)], ...ended });
+      const session = await signedIn();
+      await session.deleteAccount(PERMISSION);
+      await session.check();
+
+      expect(session.getState()).toEqual({ status: 'signedOut', reason: 'ended' });
+    });
+
+    it('does not count a request that never left', async () => {
+      const { to } = fakeServer({ ...ended });
+      const session = await signedIn();
+      later(900_000);
+      await session.deleteAccount(PERMISSION);
+
+      expect(to(DELETE)).toHaveLength(0);
+      expect(session.getState()).toEqual({ status: 'signedOut', reason: 'ended' });
+    });
+  });
 });

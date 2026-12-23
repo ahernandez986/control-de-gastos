@@ -28,6 +28,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Borrar cuenta` | No aparece "Tus tarjetas, compras y categorías" | Todavía no existen. Vuelve en la Fase 3 |
 | `Vacio` | La franja dice que la cuenta de prueba "deja de funcionar a las 24 horas", no que se borra | Se borra después, en la siguiente limpieza ([ADR 0009](../adr/0009-purga-sin-sondeo.md)) |
 | `Seguridad` | La actividad muestra 10 eventos y "Ver más actividad" | Pueden ser hasta 100, y "Borrar mi cuenta" va al final |
+| `Seguridad` | Lo de ayer lleva también la hora: "Ayer 23:59" | Ayuda a reconocer si fuiste tú |
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |
 | `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |

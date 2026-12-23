@@ -69,7 +69,8 @@ function Navigation() {
         </Stack.Protected>
         {/* Also for whoever does not accept the notice. */}
         <Stack.Protected guard={!demo} redirectTo="(tabs)">
-          <Stack.Screen name="delete-account" />
+          {/* Without the gesture: nobody should leave without knowing how the deletion ended. */}
+          <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
         </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={!signedIn} redirectTo="(tabs)">

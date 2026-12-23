@@ -18,6 +18,8 @@ import { DangerTextButton } from '../ui/DangerTextButton';
 import { recentDate, timeAgo } from '../ui/dates';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useLargeText } from '../ui/useLargeText';
+import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { describeEvent } from './events';
 import { useSecurity } from './useSecurity';
 
@@ -32,6 +34,7 @@ interface Props {
 export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
   const demo = useDemo();
   const { data, failure, message, closing, retry, close } = useSecurity(session);
+  const slow = useSlow(closing !== null);
 
   const confirmOne = ({ id, deviceName }: DeviceSession) =>
     confirm(`¿Cerrar la sesión de ${deviceName}?`, 'Para volver a usar la app ahí, habrá que entrar de nuevo.', () =>
@@ -49,7 +52,7 @@ export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
           <Text accessibilityRole="header" style={styles.title}>
             Seguridad
           </Text>
-          <Banner message={message} />
+          <Banner message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} />
           <Sessions
             closing={closing}
             onClose={confirmOne}
@@ -80,18 +83,20 @@ function confirm(title: string, detail: string, action: () => Promise<void>) {
 
 interface SessionsProps {
   sessions: DeviceSession[];
-  closing: boolean;
+  closing: string | null;
   onClose: (session: DeviceSession) => void;
   onCloseOthers: () => void;
 }
 
 function Sessions({ sessions, closing, onClose, onCloseOthers }: SessionsProps) {
+  const largeText = useLargeText();
+  const disabled = closing !== null;
   return (
     <Card title="Sesiones activas">
       {sessions.map((session, index) => (
-        <View key={session.id} style={[styles.row, index > 0 && cardDivider]}>
+        <View key={session.id} style={[styles.row, largeText && styles.stacked, index > 0 && cardDivider]}>
           <Smartphone color={session.current ? colors.primary : colors.textMuted} size={22} strokeWidth={2} />
-          <View accessible style={styles.rowText}>
+          <View accessible style={!largeText && styles.rowText}>
             <Text style={styles.device}>{session.deviceName}</Text>
             <Text style={styles.detail}>
               {session.current ? 'Este dispositivo · activo ahora' : `Último uso ${timeAgo(session.lastUsedAt)}`}
@@ -101,13 +106,13 @@ function Sessions({ sessions, closing, onClose, onCloseOthers }: SessionsProps) 
             <Pressable
               accessibilityLabel={`Cerrar la sesión de ${session.deviceName}`}
               accessibilityRole="button"
-              accessibilityState={{ disabled: closing }}
-              disabled={closing}
+              accessibilityState={{ disabled }}
+              disabled={disabled}
               hitSlop={(minTouchTarget - iconBox.medium) / 2}
               onPress={() => onClose(session)}
-              style={({ pressed }) => [styles.close, pressed && styles.closePressed, closing && styles.disabled]}
+              style={({ pressed }) => [styles.close, pressed && styles.closePressed, disabled && styles.disabled]}
             >
-              <Text style={styles.closeText}>Cerrar</Text>
+              <Text style={styles.closeText}>{closing === session.id ? 'Cerrando…' : 'Cerrar'}</Text>
             </Pressable>
           )}
         </View>
@@ -115,9 +120,10 @@ function Sessions({ sessions, closing, onClose, onCloseOthers }: SessionsProps) 
       {sessions.some(({ current }) => !current) && (
         <View style={styles.cardAction}>
           <Button
-            disabled={closing}
+            compact
+            disabled={disabled}
             kind="secondaryDanger"
-            label="Cerrar las demás sesiones"
+            label={closing === 'others' ? 'Cerrando…' : 'Cerrar las demás sesiones'}
             onPress={onCloseOthers}
           />
         </View>
@@ -127,6 +133,7 @@ function Sessions({ sessions, closing, onClose, onCloseOthers }: SessionsProps) 
 }
 
 function Activity({ events }: { events: SecurityEvent[] }) {
+  const largeText = useLargeText();
   const [all, setAll] = useState(false);
   const shown = all ? events : events.slice(0, FIRST_EVENTS);
   return (
@@ -135,16 +142,16 @@ function Activity({ events }: { events: SecurityEvent[] }) {
       {shown.map((event, index) => {
         const { text, alert } = describeEvent(event);
         return (
-          <View accessible key={event.id} style={[styles.row, index > 0 && cardDivider]}>
+          <View accessible key={event.id} style={[styles.row, largeText && styles.stacked, index > 0 && cardDivider]}>
             {alert && <CircleAlert color={colors.danger} size={18} strokeWidth={2} />}
-            <Text style={[styles.event, alert && styles.alert]}>{text}</Text>
+            <Text style={[styles.event, !largeText && styles.rowText, alert && styles.alert]}>{text}</Text>
             <Text style={styles.date}>{recentDate(event.occurredAt)}</Text>
           </View>
         );
       })}
       {shown.length < events.length && (
         <View style={styles.cardAction}>
-          <Button kind="secondary" label="Ver más actividad" onPress={() => setAll(true)} />
+          <Button compact kind="secondary" label="Ver más actividad" onPress={() => setAll(true)} />
         </View>
       )}
     </Card>
@@ -155,6 +162,7 @@ const styles = StyleSheet.create({
   content: { gap: spacing.medium, padding: spacing.large },
   title: { ...typography.title, color: colors.text },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.compact, paddingVertical: spacing.compact },
+  stacked: { alignItems: 'flex-start', flexDirection: 'column', gap: spacing.tiny },
   rowText: { flex: 1 },
   device: { ...typography.bodyStrong, color: colors.text },
   detail: { ...typography.small, color: colors.textMuted },
@@ -172,7 +180,7 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   closeText: { ...typography.label, color: colors.danger },
   cardAction: { paddingBottom: spacing.compact, paddingTop: spacing.tiny },
-  event: { ...typography.description, color: colors.text, flex: 1 },
+  event: { ...typography.description, color: colors.text },
   alert: { color: colors.danger, fontWeight: '600' },
   date: { ...typography.small, color: colors.textMuted },
 });
