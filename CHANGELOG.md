@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.16.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.15.1...v0.16.0) (2026-12-23)
+
+
+### Features
+
+* **app:** ask for the passcode before closing other sessions ([c36035a](https://github.com/ahernandez986/control-de-gastos/commit/c36035a526435200f89e7ee838db9fc1d070d425))
+* **app:** explain too many login attempts instead of showing JSON ([b0880a2](https://github.com/ahernandez986/control-de-gastos/commit/b0880a2c7c3f6ce58410c9fd6bf443c55ac547fd))
+* **auth:** end sessions after 15 days and when a login code is reused ([7b792eb](https://github.com/ahernandez986/control-de-gastos/commit/7b792ebb67f1c4480cdb437de1834426e3cac262))
+
+
+### Bug fixes
+
+* **app:** keep the result of closing a session in view ([4852a61](https://github.com/ahernandez986/control-de-gastos/commit/4852a6120b4ae5fb96c5676e3d131f465050241f))
+* **auth:** count the rejections on the way back from Google ([077fa55](https://github.com/ahernandez986/control-de-gastos/commit/077fa55f5e8297bd451ee0c09c7bc6f3984e5684))
+
+
+### Documentation
+
+* accept the decisions of phase 2 ([3902cf1](https://github.com/ahernandez986/control-de-gastos/commit/3902cf124824fac58bb9dc1324259d942dfda129))
+* close phase 2 ([02d7206](https://github.com/ahernandez986/control-de-gastos/commit/02d7206730eda39c857408a4279e5cb45eca978a))
+* record the reviews of task 2.18 ([e8736c9](https://github.com/ahernandez986/control-de-gastos/commit/e8736c97b0901e220af4a8386cfcc1c353d1f500))
+
 ## [0.15.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.15.0...v0.15.1) (2026-12-23)
 
 
