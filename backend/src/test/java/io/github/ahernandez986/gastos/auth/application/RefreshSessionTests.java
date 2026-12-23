@@ -53,6 +53,15 @@ class RefreshSessionTests {
 	}
 
 	@Test
+	void aReusedTokenClosesTheSessionAlsoWithTheLoginOff() {
+		found(true, "persona_inventada@gmail.com");
+
+		assertThat(refreshSession.refresh("invented", false)).isEmpty();
+
+		verify(revoker).revoke(user, session, RevocationReason.REFRESH_REUSE);
+	}
+
+	@Test
 	void overTheLimitNothingChanges() {
 		found(false, "persona_inventada@gmail.com");
 
