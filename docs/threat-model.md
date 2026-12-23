@@ -161,7 +161,7 @@ flowchart LR
   - La reautenticación deja un evento de seguridad. Si después se borra la cuenta, ese evento se va con ella y solo queda el de cuenta borrada, sin identificador.
 - **Riesgo restante:** quien tenga el teléfono desbloqueado y pueda usar su Llavero puede reautenticar. Quien robe solo un token de esta app no puede, porque le falta la cuenta de Google.
 - **Se elimina cuando:** Google entregue `auth_time` y el backend lo exija.
-- **Verificación:** `AccountDeletionTests` cubre otro `sub`, `nonce` distinto, `iat` de 5 minutos, permiso vencido, permiso reutilizado y código canjeado desde otra sesión o sin su verificador. El comportamiento de iOS se probó a mano en la 2.1 y se repite en la 2.17.
+- **Verificación:** `AccountDeletionTests` cubre otro `sub`, `nonce` distinto, `iat` de 5 minutos, permiso vencido, permiso reutilizado y código canjeado desde otra sesión o sin su verificador. El comportamiento de iOS se probó a mano en la 2.1 y otra vez en la 2.17, contra Render, con el mismo resultado.
 
 ### RA-05: filas demo vencidas que tardan en borrarse
 

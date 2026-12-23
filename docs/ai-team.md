@@ -436,3 +436,27 @@ La app muestra el perfil, las sesiones y la actividad, borra la cuenta y pide ac
 **Revisiones.** Ninguna encontró fallas altas. `qa` halló que un aviso aceptado en otro dispositivo se volvía a pedir en este, porque su token conserva la versión anterior; ahora se renueva antes de preguntar. También vio que el aviso podía cambiar en pantalla sin decirlo. Las tres notaron que, tras un borrado sin respuesta, la bienvenida podía sugerir un borrado que no ocurrió, y que se podía salir con el gesto mientras se borraba. `designer` pidió distinguir un error de un éxito, adaptar las filas al texto grande y explicar una espera larga. Todo se corrigió.
 
 **Hallazgo descartado, con su razón.** El mockup muestra "Ayer" sin hora. Se conserva la hora, porque ayuda a reconocer un acceso ajeno.
+
+### Aislamiento entre usuarios de punta a punta (tarea 2.17)
+
+Una clase de pruebas, `IsolationTests`, ataca cada operación con token desde otro usuario, y falla si el contrato gana una operación o la base una tabla sin su comprobación. No cambiaron la app, la API, la base ni las dependencias. El dueño aprobó el enfoque y borrar de verdad su cuenta en producción. La lista de operaciones sin construir ya estaba vacía.
+
+**Prueba en el iPhone.** El 22 de diciembre de 2026, con Expo Go contra Render, el dueño entró con Google. Después, con su sesión de Google abierta en Safari, la reautenticación le pidió correo y contraseña, igual que en la 2.1. Borró su cuenta y la app regresó a la bienvenida con su mensaje. En la base quedaron cero filas suyas y un evento de cuenta borrada, sin usuario, sesión ni dispositivo.
+
+**Demo en producción.** Recibió 403 al pedir la reautenticación y al borrar la cuenta, y siguió funcionando.
+
+**Arranque en frío en Render**, versión 0.15.0, tres despertares tras 18 minutos sin peticiones:
+
+| Despertar | Arranque de Spring, según el log | Respuesta con el servidor dormido |
+|---|---|---|
+| 1 | 26.7 s | 37.6 s |
+| 2 | 30.8 s | 57.4 s |
+| 3 | 27.1 s | 37.2 s |
+
+En la Fase 1 fueron 24.0 y 39.7 s. El login agregó unos 3 s a Spring, pero la espera normal sigue cerca de 40 s. En el segundo, Render tardó 23 s en levantar el contenedor, contra unos 9 del primero; eso no depende del código.
+
+**Memoria.** En local, con 0.1 CPU, 512 MB, sin swap y el login configurado con valores inventados: 168 MB al arrancar, 172 MB tras tres demos con doce renovaciones y 177 MB tras 200 peticiones, 20 a la vez. El máximo fue de 180 MB, un 35 % del límite. En la Fase 1 eran 135 MB. No se midió un regreso de Google, que necesita una cuenta real.
+
+**Reglas rotas a propósito.** Quince, en copias del código. Todas hicieron fallar alguna prueba.
+
+**Revisiones.** Ni `qa` ni `security` hallaron fugas en la app, pero sí ataques que habrían pasado sin ver una falla: varios no enviaban los datos de la víctima, los dos usuarios se llamaban igual y un caso con demos no enviaba nada. `security` también notó que una tabla sin `user_id` se omitía en silencio. Todo se corrigió, y cinco de las quince reglas rotas salen de esos hallazgos.
