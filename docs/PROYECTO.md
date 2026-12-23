@@ -377,8 +377,8 @@ Una cuenta de crédito puede tener varias tarjetas con terminación distinta. En
 
 ### Desde cuándo cuenta [Decidido]
 
-- La app registra compras desde su instalación. No importa movimientos anteriores ni pide saldo inicial.
-- El primer periodo se muestra como "corte parcial", con la fecha de inicio, para no confundirlo con el total del banco.
+- Al agregar una cuenta, el usuario elige desde cuándo cuenta: entre el inicio del corte actual y hoy. Las compras anteriores a hoy las captura a mano. La app no importa movimientos ni pide saldo inicial.
+- Si la cuenta empieza después del inicio del corte, el primer periodo se muestra como "corte parcial", con la fecha de inicio, para no confundirlo con el total del banco.
 
 ### Compras por revisar [Decidido]
 
@@ -386,12 +386,19 @@ No se suman al gasto. La pantalla principal muestra aparte cuántas hay y su mon
 
 ### Fecha de corte variable [Decidido]
 
-Banamex corta un día fijo. Banorte tiene un día nominal y lo recorre: **confirmado por el dueño** (los datos no se guardan en el repo).
+Los dos bancos tienen un día de corte nominal y lo mueven si cae en día inhábil bancario (sábado, domingo o festivo), en sentidos opuestos: **confirmado por el dueño** (los datos no se guardan en el repo).
 
-- **Regla de Banorte:** si el día de corte cae en día inhábil bancario (sábado, domingo o festivo), el corte se recorre al **siguiente día hábil**. Para un día de corte N: si N cae en sábado, corta el lunes N+2; si cae en domingo y el lunes es festivo, corta el martes N+2. En día hábil corta ese mismo día. Usar días inventados en ejemplos y datos de prueba.
-- **Fecha límite de pago:** corte real + 20 días naturales; si cae en inhábil, se recorre al siguiente día hábil (por ejemplo, de domingo a lunes). **[Por validar]** si Banamex también la recorre.
+| | Banamex: `DIA_HABIL_ANTERIOR` | Banorte: `SIGUIENTE_DIA_HABIL` |
+|---|---|---|
+| Corte en día inhábil | Se adelanta al día hábil anterior | Se recorre al siguiente día hábil |
+| Fecha límite de pago | **Día nominal** + 20 días naturales | **Corte real** + 20 días naturales |
+| Pago en día inhábil | Siguiente día hábil | Siguiente día hábil |
+
+- **Ejemplo de Banamex:** si el día N cae en sábado, corta el viernes N-1 y el pago cuenta desde N. **[Por validar]** El dueño lo vio en un sábado; falta confirmar domingo y festivo.
+- **Ejemplo de Banorte:** si N cae en sábado, corta el lunes N+2; si cae en domingo y el lunes es festivo, corta el martes N+2. En día hábil corta ese mismo día. Usar días inventados en ejemplos y datos de prueba.
 - El periodo va del día siguiente al corte anterior real hasta el corte real, inclusive; su duración varía.
-- Cada cuenta tiene tipo de corte: `FIJO` o `SIGUIENTE_DIA_HABIL`, con días de pago configurables (20 por omisión).
+- Cada cuenta tiene tipo de corte: `DIA_HABIL_ANTERIOR` o `SIGUIENTE_DIA_HABIL`, con días de pago configurables (20 por omisión). La app propone el del banco.
+- Al cambiar el día o el tipo de corte, los periodos cerrados no cambian. El abierto termina en el primer corte de la regla nueva que sea hoy o después.
 - Calendario de días inhábiles bancarios de México (sábados, domingos y los que publica la CNBV), versionado como datos y actualizable cada año.
 - El corte calculado se muestra como **estimado** hasta que el usuario confirme el real con su estado de cuenta; al confirmarlo, la app reasigna compras y avisa qué cambió.
 - Pruebas obligatorias: corte en sábado, en domingo, en domingo seguido de festivo, en 1 de enero, y pago que cae en domingo.
@@ -417,7 +424,8 @@ En Banorte, la terminación que aparece en la notificación corresponde a la **c
 - Zona horaria: `America/Mexico_City`.
 - El periodo inicia el día siguiente al corte anterior (real si está confirmado, si no el estimado) y termina el día de corte, inclusive.
 - Si el mes no tiene ese día, usar el último del mes.
-- La fecha límite de pago es el corte más los días configurados; si cae en día inhábil, se recorre al siguiente día hábil.
+- El corte y la fecha límite de pago se mueven según el tipo de corte de la cuenta. Un periodo no se guarda: se calcula, con un número que no cambia ([ADR 0014](adr/0014-periodos-calculados.md)).
+- Si la CNBV aún no publica los días inhábiles de un año, solo se saltan sábados y domingos, y la app avisa que la fecha puede cambiar.
 - Dinero con `NUMERIC(12,2)` y `BigDecimal`. Nunca `float` ni `double`.
 
 ### Categorías [Decidido]
@@ -450,7 +458,7 @@ Se pueden cambiar comercio, categoría, fecha y monto. El valor original y cada 
 | $1,000 a 3 meses | $333.33, $333.33 y $333.34 |
 | Cambiar de 12 a 6 meses | Se recalcula sin duplicar mensualidades |
 | Volver a pago único | Todo el monto en el corte de la compra |
-| Corte el día 31, en febrero | Último día de febrero |
+| Corte el día 31, en febrero | Último día de febrero, o el día hábil que corresponda al banco |
 | Devolución total tras 3 de 12 mensualidades | Cancela 9 y acredita 3 |
 | $1,000.00 a 6 meses | 5 de $166.67 y la última de $166.65 |
 
@@ -513,18 +521,19 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `reauthentication_permissions` | Hash, usuario, sesión, vencimiento y uso |
 | `security_events` | Usuario, sesión, tipo, dispositivo y fecha; sin IP, correo ni tokens |
 | `ingestion_tokens` | Hash, nombre, último uso y revocación |
-| `credit_accounts` | Banco, alias, terminación de notificación (Banorte), día de corte, tipo de corte, días para pagar y límite |
+| `credit_accounts` | Banco, alias, terminación de notificación (Banorte), fecha de inicio y límite |
+| `cutoff_rules` | Día de corte, tipo de corte y días para pagar, y desde qué periodo aplican |
 | `statement_cutoffs` | Corte real confirmado por periodo |
-| `bank_holidays` | Días inhábiles bancarios por año |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
 | `ingestion_events` | Origen, texto temporal, movimiento asociado, HMAC, estado y fecha de borrado |
 | `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado y compra original |
 | `transaction_changes` | Historial de ediciones |
 | `installment_plans` | Plazo y primer corte |
 | `installments` | Número, monto, corte y estado |
-| `categories` | Categorías disponibles |
 | `merchant_rules` | Categoría elegida por el usuario para cada comercio |
 | `ai_runs` | Métricas de ejecución, sin datos personales |
+
+Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
 
 **Faltantes por diseñar en su fase [Propuesto]:** errores de proceso, registro de publicación de eventos y periodo asignado manualmente a una compra.
 
@@ -550,7 +559,6 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | CRUD | `/api/v1/transactions` | Movimientos y captura manual |
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
 | POST | `/api/v1/transactions/{id}/review` | Resolver pendientes |
-| GET | `/api/v1/categories` | Categorías |
 
 Las rutas de `auth` ya construidas, con el callback de Google, JWKS, sesiones, reautenticación y aviso, están en `api/openapi.yaml`.
 

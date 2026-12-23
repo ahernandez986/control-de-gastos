@@ -104,6 +104,11 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Plantilla (#85): `iss`, `aud`, el prefijo y los límites se leen de `application.yml`, sin variables en Render y con los mismos valores. Cambia dónde se escriben desde la 2.6 ([ADR 0013](adr/0013-valores-propios-de-cada-app.md)) |
 | 23 dic 2026 | Plantilla (#85): repositorio público `expo-spring-login-template`, sin historial de git y sin el demo, que aquí no cambia |
 | 23 dic 2026 | Plantilla (#85): probarla con un repositorio privado temporal y un login real en local, sin crear nada en Render ni Neon |
+| 23 dic 2026 | Fase 3: Banamex también mueve su corte, al día hábil anterior, y su pago cuenta desde el día nominal. Antes decía que cortaba un día fijo |
+| 23 dic 2026 | Fase 3: una cuenta nueva cuenta desde la fecha que elija el usuario, entre el inicio del corte actual y hoy |
+| 23 dic 2026 | Fase 3: eliminar un movimiento lo borra para siempre, con su historial |
+| 23 dic 2026 | Fase 3: Movimientos muestra una cuenta a la vez, sin buscador de comercio |
+| 23 dic 2026 | Fase 3: hasta la Fase 4, las compras a meses se registran completas |
 
 ## Revisiones y hallazgos
 
