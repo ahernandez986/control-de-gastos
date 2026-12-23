@@ -27,8 +27,9 @@ class PrivacyNoticeTextTests {
 	 * The SHA-256 of every version. People accepted these exact words, so never change a line: a new
 	 * text needs a new version, and a new line here.
 	 */
-	private static final Map<String, String> VERSIONS = Map.of("1",
-			"918586ced240e0e5292ffd36695c6b8a551215a2f0de8418a31732be34038a52");
+	private static final Map<String, String> VERSIONS = Map.of( //
+			"1", "918586ced240e0e5292ffd36695c6b8a551215a2f0de8418a31732be34038a52", //
+			"2", "0b146374b8262d7317a078d5a632ae2326a60e3119c4e1945f17015e8a496ace");
 
 	@Test
 	void theServedTextIsTheDocument() throws Exception {

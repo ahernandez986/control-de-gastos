@@ -1,6 +1,7 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
 import java.io.Serializable;
+import java.time.Duration;
 import java.util.UUID;
 
 /** Where the browser goes when it comes back from Google, and what it was sent there for. */
@@ -27,7 +28,13 @@ record PendingLogin(String redirectUri, String state, Purpose purpose) implement
 		return redirectUri + "?error=" + error.value() + "&state=" + state;
 	}
 
-	/** The LoginError values of the contract. */
+	/** Before going to Google. The app says how long to wait, because the browser would show only the error. */
+	static String tooManyAttempts(String redirectUri, String state, Duration wait) {
+		return redirectUri + "?error=too_many_attempts&retry_after=" + AttemptLimitsConfiguration.retryAfter(wait)
+				+ "&state=" + state;
+	}
+
+	/** The LoginError values of the contract for whoever comes back from Google. */
 	enum LoginError {
 
 		UNAUTHORIZED_ACCOUNT("unauthorized_account"), CANCELLED("cancelled"), FAILED("failed");

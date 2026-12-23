@@ -427,7 +427,7 @@ class ContractTests {
 	}
 
 	private String token(Instant issuedAt) {
-		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), LoginFlow.NOTICE, issuedAt));
+		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), LoginFlow.NOTICE, issuedAt.plusSeconds(86_400), issuedAt));
 	}
 
 	private static String concrete(String path) {

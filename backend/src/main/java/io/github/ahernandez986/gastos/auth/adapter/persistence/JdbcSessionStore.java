@@ -72,21 +72,20 @@ class JdbcSessionStore implements SessionStore {
 
 	/** The old token first, because the database allows a single active one per session. */
 	@Override
-	public void rotate(UUID userId, UUID sessionId, byte[] newRefreshTokenHash, Instant now, Instant expiresAt) {
-		int extended = jdbc.sql("""
-				UPDATE sessions SET last_used_at = :now, expires_at = :expiresAt
+	public void rotate(UUID userId, UUID sessionId, byte[] newRefreshTokenHash, Instant now, Instant tokenExpiresAt) {
+		int used = jdbc.sql("""
+				UPDATE sessions SET last_used_at = :now
 				WHERE id = :id AND user_id = :userId AND revoked_at IS NULL
 				""")
 			.param("now", now.atOffset(ZoneOffset.UTC))
-			.param("expiresAt", expiresAt.atOffset(ZoneOffset.UTC))
 			.param("id", sessionId)
 			.param("userId", userId)
 			.update();
-		if (extended != 1) {
+		if (used != 1) {
 			throw new IllegalStateException("Only an open session can be refreshed");
 		}
 		retireActiveToken(sessionId, "ROTATED");
-		insertActiveToken(sessionId, newRefreshTokenHash, expiresAt);
+		insertActiveToken(sessionId, newRefreshTokenHash, tokenExpiresAt);
 	}
 
 	@Override

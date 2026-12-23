@@ -1,6 +1,7 @@
 package io.github.ahernandez986.gastos;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.io.ByteArrayInputStream;
 import java.net.Socket;
@@ -13,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
@@ -20,6 +22,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -87,10 +90,15 @@ class LimitTests {
 	void oneAddressCannotStartManyLogins() throws Exception {
 		assertThat(acceptedStarts(CLIENT, 10)).isEqualTo(10);
 
-		HttpResponse<String> rejected = start(from(CLIENT));
-		assertRejected(rejected, "60");
-		assertThat(rejected.headers().map()).doesNotContainKeys("set-cookie", "location");
-		assertThat(start(from("198.51.100.8")).statusCode()).isEqualTo(302);
+		// The browser is waiting, so it returns to the app, which explains it.
+		LoginFlow flow = from(CLIENT);
+		double before = rejections("TOO_MANY_ATTEMPTS");
+		HttpResponse<String> rejected = start(flow);
+		assertThat(LoginFlow.returned(rejected)).isEqualTo(
+				Map.of("error", "too_many_attempts", "retry_after", "60", "state", flow.state));
+		assertThat(rejected.headers().map()).doesNotContainKey("set-cookie");
+		assertThat(rejections("TOO_MANY_ATTEMPTS")).isEqualTo(before + 1);
+		assertThat(reachesGoogle(start(from("198.51.100.8")))).isTrue();
 
 		time.advance(Duration.ofSeconds(60));
 		assertThat(acceptedStarts(CLIENT, 3)).isEqualTo(1);
@@ -99,11 +107,11 @@ class LimitTests {
 	@Test
 	void anIpv6NetworkSharesItsLimit() throws Exception {
 		for (int i = 1; i <= 10; i++) {
-			assertThat(start(from("2001:db8:0:1::" + i)).statusCode()).isEqualTo(302);
+			assertThat(reachesGoogle(start(from("2001:db8:0:1::" + i)))).isTrue();
 		}
 
-		assertThat(start(from("2001:db8:0:1:aaaa::1")).statusCode()).isEqualTo(429);
-		assertThat(start(from("2001:db8:0:2::1")).statusCode()).isEqualTo(302);
+		assertThat(reachesGoogle(start(from("2001:db8:0:1:aaaa::1")))).isFalse();
+		assertThat(reachesGoogle(start(from("2001:db8:0:2::1")))).isTrue();
 	}
 
 	/** RA-03. The client writes the beginning of this header. */
@@ -114,7 +122,7 @@ class LimitTests {
 			LoginFlow flow = from(CLIENT).with("X-Forwarded-For", "203.0.113." + i)
 				.with("True-Client-IP", "203.0.113." + i)
 				.with("Forwarded", "for=203.0.113." + i);
-			accepted += start(flow).statusCode() == 302 ? 1 : 0;
+			accepted += reachesGoogle(start(flow)) ? 1 : 0;
 		}
 		assertThat(accepted).isEqualTo(10);
 	}
@@ -124,17 +132,17 @@ class LimitTests {
 	void manyAddressesDoNotAvoidTheGlobalLimit() throws Exception {
 		int accepted = 0;
 		for (int i = 1; i <= 70; i++) {
-			accepted += start(fromAnyone().with("X-Forwarded-For", "203.0.113." + i)).statusCode() == 302 ? 1 : 0;
+			accepted += reachesGoogle(start(fromAnyone().with("X-Forwarded-For", "203.0.113." + i))) ? 1 : 0;
 		}
 		assertThat(accepted).isEqualTo(60);
-		assertRejected(start(fromAnyone()), "10");
+		assertThat(LoginFlow.returned(start(fromAnyone()))).containsEntry("retry_after", "10");
 	}
 
 	@Test
 	void anAddressOverItsLimitDoesNotSpendTheGlobalOne() throws Exception {
 		assertThat(acceptedStarts(CLIENT, 80)).isEqualTo(10);
 
-		assertThat(start(fromAnyone()).statusCode()).isEqualTo(302);
+		assertThat(reachesGoogle(start(fromAnyone()))).isTrue();
 	}
 
 	@Test
@@ -318,6 +326,43 @@ class LimitTests {
 		assertThat(statusOf(LoginFlow.REFRESH, "Transfer-Encoding: chunked", "invented\r\n")).contains(" 400");
 	}
 
+	/** Whoever decides them: a filter, Spring Security or a controller. Nothing says who sent them. */
+	@Test
+	void everyRejectionIsCountedByItsKind(CapturedOutput output) throws Exception {
+		Phone phone = signIn();
+		Phone demo = Phone.of(fromAnyone().startDemo("iPhone 15"));
+		String unknown = unknownToken();
+		String code = FakeGoogle.random();
+
+		assertCounts("LOGIN", 400, () -> fromAnyone().exchange(code, code));
+		assertCounts("LOGIN", 400, () -> fromAnyone().callback(Map.of("state", code, "code", code)));
+		assertCounts("REFRESH", 401, () -> refresh(fromAnyone(), unknown));
+		assertCounts("REFRESH", 400, () -> refresh(fromAnyone(), "invented"));
+		assertCounts("REAUTHENTICATION", 400,
+				() -> fromAnyone().get(LoginFlow.REAUTH_START, Map.of("request_id", code)));
+		assertCounts("REAUTHENTICATION", 400, () -> fromAnyone().exchangeReauthentication(phone, code, code));
+		assertCounts("UNAUTHENTICATED", 401, () -> fromAnyone().call("GET", SESSIONS, "", null));
+		assertCounts("UNAUTHENTICATED", 401, () -> fromAnyone().call("GET", SESSIONS, "", "invented"));
+		assertCounts("FORBIDDEN", 403, () -> fromAnyone().deleteAccount(demo, null));
+
+		assertThat(output.getAll()).contains("Rejected REFRESH: ")
+			.doesNotContain(unknown, code, phone.accessToken(), demo.accessToken(), phone.user().toString(),
+					phone.session().toString(), demo.user().toString());
+	}
+
+	private void assertCounts(String kind, int status, Callable<HttpResponse<String>> request) throws Exception {
+		double before = totalRejections();
+		double beforeKind = rejections(kind);
+		assertThat(request.call().statusCode()).isEqualTo(status);
+		// The counter changes after the answer leaves.
+		await().untilAsserted(() -> assertThat(rejections(kind)).isEqualTo(beforeKind + 1));
+		assertThat(totalRejections()).isEqualTo(before + 1);
+	}
+
+	private double totalRejections() {
+		return metrics.get("auth.rejections").counters().stream().mapToDouble(Counter::count).sum();
+	}
+
 	@Test
 	void noAddressReachesTheLogs(CapturedOutput output) throws Exception {
 		acceptedStarts(CLIENT, 12);
@@ -350,9 +395,19 @@ class LimitTests {
 	private int acceptedStarts(String address, int times) throws Exception {
 		int accepted = 0;
 		for (int i = 0; i < times; i++) {
-			accepted += start(from(address)).statusCode() == 302 ? 1 : 0;
+			accepted += reachesGoogle(start(from(address))) ? 1 : 0;
 		}
 		return accepted;
+	}
+
+	/** Over the limit, the start also redirects, but to the app. */
+	private static boolean reachesGoogle(HttpResponse<String> response) {
+		assertThat(response.statusCode()).isEqualTo(302);
+		return !LoginFlow.location(response).startsWith(FakeGoogle.APP);
+	}
+
+	private double rejections(String kind) {
+		return metrics.get("auth.rejections").tag("kind", kind).counter().count();
 	}
 
 	private static HttpResponse<String> start(LoginFlow flow) throws Exception {

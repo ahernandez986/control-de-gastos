@@ -421,7 +421,7 @@ class PrivacyNoticeTests {
 	}
 
 	private String token(String version) {
-		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), version, NOW));
+		return signer.sign(AccessTokenClaims.forUser(UUID.randomUUID(), UUID.randomUUID(), version, NOW.plusSeconds(86_400), NOW));
 	}
 
 	private Map<String, Object> me(Phone phone) throws Exception {

@@ -115,7 +115,7 @@ class SessionTests {
 	}
 
 	@Test
-	void aRefreshReplacesTheTokenAndExtendsTheSession() throws Exception {
+	void aRefreshReplacesTheTokenButDoesNotExtendTheSession() throws Exception {
 		clock.stopAt(NOW);
 		Phone phone = signIn();
 		Instant later = NOW.plus(Duration.ofDays(3));
@@ -134,22 +134,27 @@ class SessionTests {
 		assertThat(state(renewed)).isEqualTo("ACTIVE");
 		assertThat(instant("SELECT started_at FROM sessions")).isEqualTo(NOW);
 		assertThat(instant("SELECT last_used_at FROM sessions")).isEqualTo(later);
-		assertThat(instant("SELECT expires_at FROM sessions")).isEqualTo(later.plus(Duration.ofDays(30)));
+		assertThat(instant("SELECT expires_at FROM sessions")).isEqualTo(NOW.plus(Duration.ofDays(15)));
+		assertThat(jdbc.queryForList("SELECT DISTINCT expires_at FROM refresh_tokens", OffsetDateTime.class))
+			.singleElement()
+			.satisfies(end -> assertThat(end.toInstant()).isEqualTo(NOW.plus(Duration.ofDays(15))));
 		assertThat(eventTypes()).containsExactly("SIGNED_IN");
 	}
 
 	@Test
-	void aTokenLastsThirtyDaysFromItsLastUseWithoutAnAbsoluteLimit() throws Exception {
-		Instant time = NOW;
-		clock.stopAt(time);
+	void aSessionEndsFifteenDaysAfterTheLoginEvenIfItIsUsed() throws Exception {
+		clock.stopAt(NOW.plusMillis(900));
 		Phone phone = signIn();
-		for (int i = 0; i < 4; i++) {
-			time = time.plus(Duration.ofDays(30)).minusMillis(1);
-			clock.stopAt(time);
+		for (int day = 5; day < 15; day += 5) {
+			clock.stopAt(NOW.plus(Duration.ofDays(day)));
 			phone = Phone.of(refresh(phone));
 		}
+		Instant end = NOW.plus(Duration.ofDays(15));
+		clock.stopAt(end.minusMillis(1));
+		phone = Phone.of(refresh(phone));
+		assertThat(phone.claims().getExpirationTime()).isEqualTo(end);
 
-		clock.stopAt(time.plus(Duration.ofDays(30)));
+		clock.stopAt(end);
 		assertRejected(refresh(phone));
 
 		// It is not a reuse, so the session only expired.
@@ -169,13 +174,13 @@ class SessionTests {
 		assertThat(instant("SELECT last_used_at FROM sessions")).isEqualTo(NOW);
 	}
 
-	/** The rotated token expires on day 30, and its session lives until day 50. */
+	/** Also after the session ended, on day 15, while its rows exist. */
 	@ParameterizedTest
-	@ValueSource(ints = { 21, 31, 60 })
+	@ValueSource(ints = { 11, 14, 16 })
 	void aReusedTokenClosesTheWholeSessionEvenIfItExpired(int day) throws Exception {
 		clock.stopAt(NOW);
 		Phone stolen = signIn();
-		clock.stopAt(NOW.plus(Duration.ofDays(20)));
+		clock.stopAt(NOW.plus(Duration.ofDays(10)));
 		Phone renewed = Phone.of(refresh(stolen));
 		clock.stopAt(NOW.plus(Duration.ofDays(day)));
 
@@ -310,7 +315,7 @@ class SessionTests {
 
 	@Test
 	void theListShowsOnlyOpenSessionsAndMarksTheCurrentOne() throws Exception {
-		clock.stopAt(NOW.minus(Duration.ofDays(30)));
+		clock.stopAt(NOW.minus(Duration.ofDays(15)));
 		signIn("Vencido");
 		clock.stopAt(NOW.minusSeconds(120));
 		Phone current = signIn("iPhone 15");

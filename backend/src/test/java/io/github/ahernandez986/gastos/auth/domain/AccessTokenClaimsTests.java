@@ -23,8 +23,15 @@ class AccessTokenClaimsTests {
 
 	@Test
 	void aUserTokenLastsFifteenMinutes() {
-		assertThat(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW)).isEqualTo(new AccessTokenClaims(USER,
+		assertThat(AccessTokenClaims.forUser(USER, SESSION, "invented-1", NOW.plusSeconds(86_400), NOW)).isEqualTo(new AccessTokenClaims(USER,
 				SESSION, "invented-1", false, SECOND, SECOND.plus(Duration.ofMinutes(15))));
+	}
+
+	@ParameterizedTest
+	@CsvSource({ "2030-01-01T00:14:59.999Z, 2030-01-01T00:14:59Z", "2030-01-01T00:00:01Z, 2030-01-01T00:00:01Z" })
+	void aUserTokenNeverOutlivesTheSession(Instant sessionEndsAt, Instant expiresAt) {
+		assertThat(AccessTokenClaims.forUser(USER, SESSION, "invented-1", sessionEndsAt, NOW))
+			.isEqualTo(new AccessTokenClaims(USER, SESSION, "invented-1", false, SECOND, expiresAt));
 	}
 
 	@ParameterizedTest
@@ -42,6 +49,8 @@ class AccessTokenClaimsTests {
 	void anEndedDemoGetsNoToken(Instant demoEndsAt) {
 		assertThatIllegalArgumentException()
 			.isThrownBy(() -> AccessTokenClaims.forDemo(USER, SESSION, demoEndsAt, NOW));
+		assertThatIllegalArgumentException()
+			.isThrownBy(() -> AccessTokenClaims.forUser(USER, SESSION, null, demoEndsAt, NOW));
 	}
 
 }

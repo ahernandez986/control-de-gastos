@@ -1,7 +1,9 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
+import java.net.URI;
 import java.util.regex.Pattern;
 
+import io.github.ahernandez986.gastos.auth.application.TooManyAttemptsException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
@@ -25,10 +27,14 @@ class GoogleLoginController {
 
 	private final AttemptLimits limits;
 
-	GoogleLoginController(GoogleLogin google, GoogleRedirect redirect, AttemptLimits limits) {
+	private final RejectionLog rejections;
+
+	GoogleLoginController(GoogleLogin google, GoogleRedirect redirect, AttemptLimits limits,
+			RejectionLog rejections) {
 		this.google = google;
 		this.redirect = redirect;
 		this.limits = limits;
+		this.rejections = rejections;
 	}
 
 	@GetMapping(GoogleLogin.START_PATH)
@@ -42,7 +48,16 @@ class GoogleLoginController {
 				|| !UserAccountController.PRIVACY_NOTICE_VERSION.matcher(privacyNoticeVersion).matches()) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		limits.count(PublicRoute.LOGIN_START, request);
+		try {
+			limits.count(PublicRoute.LOGIN_START, request);
+		}
+		catch (TooManyAttemptsException ex) {
+			// A browser is waiting, not the app, and the address was already checked against the list.
+			rejections.count(RejectionLog.Rejection.TOO_MANY_ATTEMPTS);
+			return ResponseEntity.status(HttpStatus.FOUND)
+				.location(URI.create(PendingLogin.tooManyAttempts(redirectUri, state, ex.retryAfter())))
+				.build();
+		}
 		return redirect.send(redirect.prepare(request), new PendingLogin(redirectUri, state,
 				new PendingLogin.Purpose.SignIn(codeChallenge, privacyNoticeVersion)), request, response);
 	}

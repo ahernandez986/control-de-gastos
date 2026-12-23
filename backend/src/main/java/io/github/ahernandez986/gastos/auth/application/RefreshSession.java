@@ -76,12 +76,12 @@ public class RefreshSession {
 		// Last, so that a session over the limit is still revoked. Nothing has changed yet.
 		limit.count(stored.sessionId());
 		String refreshToken = tokens.newRefreshToken();
-		// Refreshing never extends a demo.
-		sessions.rotate(stored.userId(), stored.sessionId(), secrets.hash(refreshToken), now,
-				stored.demo() ? stored.demoEndsAt() : now.plus(SessionTokenIssuer.SESSION_LIFETIME));
+		// The new token ends with the session, which refreshing never extends.
+		sessions.rotate(stored.userId(), stored.sessionId(), secrets.hash(refreshToken), now, stored.expiresAt());
 		return Optional.of(stored.demo()
 				? tokens.issueForDemo(stored.userId(), stored.sessionId(), stored.demoEndsAt(), refreshToken, now)
-				: tokens.issue(stored.userId(), stored.sessionId(), stored.privacyNoticeVersion(), refreshToken, now));
+				: tokens.issue(stored.userId(), stored.sessionId(), stored.privacyNoticeVersion(), stored.expiresAt(),
+						refreshToken, now));
 	}
 
 }

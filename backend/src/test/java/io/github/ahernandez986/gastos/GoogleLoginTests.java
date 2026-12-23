@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
@@ -24,6 +25,7 @@ import java.util.function.Consumer;
 import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
 import io.github.ahernandez986.gastos.auth.application.UserStore;
@@ -150,7 +152,9 @@ class GoogleLoginTests {
 				Map.of("user_id", user.get("id"), "provider", "GOOGLE", "sub", SUB, "email", EMAIL));
 		Map<String, Object> session = jdbc.queryForMap("SELECT * FROM sessions");
 		assertThat(session).containsEntry("user_id", user.get("id")).containsEntry("device_name", "iPhone 15");
-		assertThat(days("SELECT expires_at - started_at FROM sessions")).isEqualTo(30);
+		assertThat(jdbc.queryForObject("SELECT expires_at = date_trunc('second', started_at) + interval '15 days' FROM sessions",
+				Boolean.class))
+			.isTrue();
 
 		JWTClaimsSet claims = SignedJWT.parse((String) tokens.get("accessToken")).getJWTClaimsSet();
 		assertThat(claims.getSubject()).isEqualTo(user.get("id").toString()).isNotEqualTo(SUB);
@@ -194,16 +198,16 @@ class GoogleLoginTests {
 	@Test
 	void outsideRenderAFalseAddressDoesNotAvoidTheLimit() throws Exception {
 		limitsTime.stop();
-		List<Integer> statuses = new ArrayList<>();
+		List<String> destinations = new ArrayList<>();
 		for (int i = 1; i <= 11; i++) {
 			LoginFlow flow = new LoginFlow(port, google).with("CF-Connecting-IP", "203.0.113." + i)
 				.with("X-Forwarded-For", "203.0.113." + i)
 				.with("Forwarded", "for=203.0.113." + i);
-			statuses.add(flow.get(LoginFlow.START, flow.startParameters()).statusCode());
+			destinations.add(LoginFlow.location(flow.get(LoginFlow.START, flow.startParameters())));
 		}
 
-		assertThat(statuses.subList(0, 10)).containsOnly(302);
-		assertThat(statuses.getLast()).isEqualTo(429);
+		assertThat(destinations.subList(0, 10)).allMatch(address -> address.startsWith("https://accounts.google.com/"));
+		assertThat(destinations.getLast()).startsWith(FakeGoogle.APP + "?error=too_many_attempts&");
 	}
 
 	@Test
@@ -271,25 +275,67 @@ class GoogleLoginTests {
 	}
 
 	@Test
-	void aCodeWorksOnlyOnce() throws Exception {
+	void aCodeWorksOnlyOnceAndUsingItAgainClosesItsSession() throws Exception {
+		Phone other = new LoginFlow(port, google).signIn(person(SUB, EMAIL), "iPad");
 		LoginFlow flow = new LoginFlow(port, google);
 		String code = flow.code(person(SUB, EMAIL));
-		assertThat(flow.exchange(code, flow.verifier).statusCode()).isEqualTo(200);
+		Phone phone = Phone.of(flow.exchange(code, flow.verifier));
+		assertThat(sessionsAnswer(phone)).isEqualTo(200);
 
 		HttpResponse<String> again = flow.exchange(code, flow.verifier);
 
 		assertThat(again.statusCode()).isEqualTo(400);
-		assertThat(count("sessions")).isEqualTo(1);
+		assertThat(count("sessions")).isEqualTo(2);
+		assertThat(sessionsAnswer(phone)).isEqualTo(401);
+		assertThat(flow.post(LoginFlow.REFRESH, LoginFlow.refreshBody(phone.refreshToken()), null).statusCode())
+			.isEqualTo(401);
+		assertThat(sessionsAnswer(other)).isEqualTo(200);
+		assertThat(jdbc.queryForObject("SELECT revocation_reason FROM sessions WHERE revoked_at IS NOT NULL",
+				String.class))
+			.isEqualTo("CODE_REUSE");
+		// A third time leaves no other event.
+		flow.exchange(code, flow.verifier);
+		assertThat(jdbc.queryForList("SELECT session_id FROM security_events WHERE type = 'REFRESH_REUSE_DETECTED'",
+				UUID.class))
+			.containsExactly(phone.session());
+	}
+
+	/** Also after the 60 seconds, while the row exists. */
+	@Test
+	void anExpiredCodeThatWasUsedStillGivesTheThiefAway() throws Exception {
+		Instant now = Instant.parse("2030-01-15T12:00:00Z");
+		clock.stopAt(now);
+		LoginFlow flow = new LoginFlow(port, google);
+		String code = flow.code(person(SUB, EMAIL));
+		Phone phone = Phone.of(flow.exchange(code, flow.verifier));
+		clock.stopAt(now.plusSeconds(120));
+
+		assertThat(flow.exchange(code, flow.verifier).statusCode()).isEqualTo(400);
+
+		assertThat(sessionsAnswer(phone)).isEqualTo(401);
+	}
+
+	/** Otherwise a stolen code would be enough to throw its owner out. */
+	@Test
+	void withoutTheVerifierAUsedCodeClosesNothing() throws Exception {
+		LoginFlow flow = new LoginFlow(port, google);
+		String code = flow.code(person(SUB, EMAIL));
+		Phone phone = Phone.of(flow.exchange(code, flow.verifier));
+
+		assertThat(flow.exchange(code, FakeGoogle.random()).statusCode()).isEqualTo(400);
+
+		assertThat(sessionsAnswer(phone)).isEqualTo(200);
 	}
 
 	@Test
-	void simultaneousExchangesOpenOneSession() throws Exception {
+	void simultaneousExchangesOpenOneSessionThatDoesNotSurvive() throws Exception {
 		LoginFlow flow = new LoginFlow(port, google);
 		String code = flow.code(person(SUB, EMAIL));
 		Callable<Integer> exchange = () -> flow.exchange(code, flow.verifier).statusCode();
 
 		assertThat(together(exchange, 5)).containsOnlyOnce(200).containsOnly(200, 400);
 		assertThat(count("sessions")).isEqualTo(1);
+		assertThat(count("sessions WHERE revocation_reason = 'CODE_REUSE'")).isEqualTo(1);
 	}
 
 	@Test
@@ -524,6 +570,10 @@ class GoogleLoginTests {
 			.isEqualTo("NoAuthorizedClients");
 	}
 
+	private int sessionsAnswer(Phone phone) throws Exception {
+		return new LoginFlow(port, google).call("GET", "/api/v1/sessions", "", phone.accessToken()).statusCode();
+	}
+
 	private void assertUnauthorized(Consumer<JWTClaimsSet.Builder> person, CapturedOutput output, String email)
 			throws Exception {
 		LoginFlow flow = new LoginFlow(port, google).start();
@@ -573,10 +623,6 @@ class GoogleLoginTests {
 
 	private int count(String table) {
 		return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
-	}
-
-	private int days(String interval) {
-		return jdbc.queryForObject("SELECT extract(day FROM (" + interval + "))::int", Integer.class);
 	}
 
 	private static <T> List<T> together(Callable<T> action, int times) throws Exception {

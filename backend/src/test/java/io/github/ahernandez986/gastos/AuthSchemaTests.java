@@ -205,9 +205,11 @@ class AuthSchemaTests {
 		insertCode(user, null, "LOGIN", hash(), "1.0");
 		insertCode(user, session, "REAUTH", hash(), null);
 
-		assertViolates("login_codes_only_reauth_has_session", () -> insertCode(user, null, "REAUTH", hash(), null));
-		assertViolates("login_codes_only_reauth_has_session",
+		assertViolates("login_codes_reauth_has_session", () -> insertCode(user, null, "REAUTH", hash(), null));
+		assertViolates("login_codes_unused_login_has_no_session",
 				() -> insertCode(user, session, "LOGIN", hash(), "1.0"));
+		// Once used, it remembers the session that it opened.
+		jdbc.update("UPDATE login_codes SET used_at = ?, session_id = ? WHERE purpose = 'LOGIN'", NOW, session);
 		assertViolates("login_codes_only_login_has_notice", () -> insertCode(user, null, "LOGIN", hash(), null));
 		assertViolates("login_codes_only_login_has_notice",
 				() -> insertCode(user, session, "REAUTH", hash(), "1.0"));
@@ -325,6 +327,42 @@ class AuthSchemaTests {
 		assertThat(count("reauthentication_permissions")).isZero();
 		assertThat(count("security_events WHERE session_id IS NOT NULL")).isEqualTo(1);
 		assertThat(count("users")).isEqualTo(1);
+	}
+
+	/** Version 4 shortens the sessions that were open before it. */
+	@Test
+	void olderSessionsAlsoEndFifteenDaysAfterTheirLogin() {
+		jdbc.execute("CREATE DATABASE before_v4");
+		DriverManagerDataSource before = new DriverManagerDataSource(
+				POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/before_v4"), POSTGRES.getUsername(),
+				POSTGRES.getPassword());
+		var flyway = Flyway.configure().dataSource(before).placeholders(Map.of("app_role", ""));
+		flyway.target("3").load().migrate();
+		JdbcTemplate old = new JdbcTemplate(before);
+		UUID user = UUID.randomUUID();
+		old.update("INSERT INTO users (id, is_demo, created_at) VALUES (?, FALSE, ?)", user, NOW);
+		OffsetDateTime login = NOW.plusNanos(900_000_000);
+		UUID session = oldSession(old, user, login, NOW.plusDays(40));
+		UUID demo = oldSession(old, user, login, NOW.plusHours(24));
+
+		flyway.target("4").load().migrate();
+
+		for (String ends : List.of("SELECT expires_at FROM sessions WHERE id = ?",
+				"SELECT expires_at FROM refresh_tokens WHERE session_id = ?")) {
+			assertThat(old.queryForObject(ends, OffsetDateTime.class, session)).isEqualTo(NOW.plusDays(15));
+			assertThat(old.queryForObject(ends, OffsetDateTime.class, demo)).isEqualTo(NOW.plusHours(24));
+		}
+	}
+
+	private static UUID oldSession(JdbcTemplate old, UUID user, OffsetDateTime login, OffsetDateTime end) {
+		UUID id = UUID.randomUUID();
+		old.update("""
+				INSERT INTO sessions (id, user_id, device_name, started_at, last_used_at, expires_at)
+				VALUES (?, ?, 'iPhone 15', ?, ?, ?)
+				""", id, user, login, login, end);
+		old.update("INSERT INTO refresh_tokens (id, session_id, token_hash, state, expires_at) VALUES (?, ?, ?, 'ACTIVE', ?)",
+				UUID.randomUUID(), id, hash(), end);
+		return id;
 	}
 
 	/** Exact lists, so that a review sees any new column. Those that accept null end in "?". */

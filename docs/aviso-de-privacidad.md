@@ -1,6 +1,6 @@
 # Aviso de privacidad
 
-Versión 1 · Vigente desde el 23 de diciembre de 2026
+Versión 2 · Vigente desde el 23 de diciembre de 2026
 
 ## Responsable y contacto
 
@@ -36,7 +36,7 @@ Para darte acceso, calcular tus gastos y proteger tu cuenta. No vendemos tus dat
 - Tu perfil, tus tarjetas y tus compras se conservan mientras tengas tu cuenta.
 - El texto original de cada notificación deja de estar disponible a los 30 días.
 - La actividad de seguridad deja de estar disponible a los 90 días.
-- Una sesión vence después de 30 días sin uso.
+- Una sesión termina 15 días después de entrar, la uses o no.
 - Si no terminas de entrar o nunca aceptas este aviso, borramos tu nombre, tu correo y tu actividad cuando ya no tengas sesiones, a partir de las 24 horas de tu primer ingreso.
 
 Lo que vence deja de usarse en ese momento y se borra después, en una limpieza que ocurre cuando la app está en uso. Por eso no podemos prometer la hora exacta.
