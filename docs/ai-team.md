@@ -525,3 +525,24 @@ Al comparar cada requisito que faltaba de ASVS 5.0.0 con su texto oficial, algun
 El nombre, el logo y los textos de Bienvenida pasan a `mobile/src/identity.ts`. Los colores ya estaban solo en el tema. Se comparó el contenido completo de Bienvenida y Ajustes antes y después: muestran lo mismo. Las pruebas usan esos valores en lugar de repetirlos, así que otra app no tendrá que editarlas.
 
 **Revisiones.** `qa` y `designer` coincidieron en que otra app todavía tendría que editar pruebas: una buscaba los textos como parte de cualquier línea, y habría fallado con un título como "Seguridad"; otra repetía el rojo del tema. También faltaba comprobar que Bienvenida muestra su resumen y sus funciones, y el logo solo admitía iconos de Lucide. Todo se corrigió. El icono de la app y la pantalla de inicio quedan pendientes, para cuando haya una compilación nativa.
+
+### Repositorio plantilla y app de prueba
+
+El login vive ahora también en [expo-spring-login-template](https://github.com/ahernandez986/expo-spring-login-template), público y marcado como plantilla. Se decidió:
+
+- **Plantilla y no librería.** Cada app recibe una copia y la cambia sin romper a otras. A cambio, una corrección de seguridad se copia a mano en cada una, y la guía lo dice.
+- **Sin historial de git,** para que cada app empiece limpia.
+- **Sin el demo ni los módulos de gastos.** Este repositorio conserva los dos.
+
+Un script cambia los nombres, y un check de CI renombra una copia, corre sus pruebas y la arranca. Así la plantilla no puede romper el script sin que se note.
+
+**App de prueba.** Se creó una app privada y temporal siguiendo solo la guía, con login real desde el iPhone y sin tocar Render ni Neon. El dueño comprobó el rechazo de una cuenta no autorizada, la entrada, la sesión tras cerrar la app y el borrado de la cuenta. La base quedó sin usuarios ni tokens. Todas las pruebas pasaban desde antes, y aun así el login falló dos veces:
+
+- La dirección de la app en `.env` no coincidía, y el backend respondió 400.
+- `.env.example` no tenía `AUTH_GOOGLE_CALLBACK_URI`. Docker Compose usó la de `localhost` sin avisar y Google respondió `redirect_uri_mismatch`. **El error venía de este repositorio,** donde no se notó porque el iPhone se probó contra Render. Se corrigió en los dos, con una prueba.
+
+También faltaba explicar para qué sirve el túnel, cómo saber la IP de la computadora y qué no permite GitHub en un repositorio privado gratuito.
+
+**Revisiones.** `qa` encontró antes de la prueba dos fallas altas en el script y la guía: un prefijo como `no`, que YAML lee como falso, rompía el login, y el comando para deshacer podía borrar cambios sin guardar. `security` pidió crear el servicio antes que los secretos, para no guardarlos en una nota. Todo se corrigió.
+
+**Lección.** Las pruebas y las revisiones no sustituyen a una persona que sigue la guía por primera vez. Lo que aún no se ha comprobado así es publicar una app nueva en Render y Neon.

@@ -13,6 +13,8 @@ Personal app that records credit card purchases from bank notifications and show
 
 **Phase 1, the foundation, and phase 2, the login, are complete.** The app signs in with Google or a demo, keeps the session, and shows and closes the open ones. There are no expenses to record yet: they come in phase 3. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
 
+The login is also a [template repository](https://github.com/ahernandez986/expo-spring-login-template), to start other apps with Expo and Spring Boot.
+
 ## Architecture
 
 ```mermaid
