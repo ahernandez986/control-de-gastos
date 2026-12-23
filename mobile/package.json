@@ -1,6 +1,6 @@
 {
   "name": "control-de-gastos-app",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "private": true,
   "main": "expo-router/entry",
   "engines": {

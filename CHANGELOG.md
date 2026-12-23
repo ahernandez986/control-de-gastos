@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.17.2](https://github.com/ahernandez986/control-de-gastos/compare/v0.17.1...v0.17.2) (2026-12-23)
+
+
+### Bug fixes
+
+* list the return address of Google in the example of .env ([7dd6380](https://github.com/ahernandez986/control-de-gastos/commit/7dd6380edb02c49b1905653d1bb771b6f6db29be))
+
+
+### Documentation
+
+* accept ADR 0013 ([d31d9ce](https://github.com/ahernandez986/control-de-gastos/commit/d31d9ce716d5c3828f0672b6f85f9bfcf1b108fe))
+* close the login template and record its trial ([82c0e7e](https://github.com/ahernandez986/control-de-gastos/commit/82c0e7e5b67ecfd8e960d5d758b40f1b89c1aa47))
+
 ## [0.17.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.17.0...v0.17.1) (2026-12-23)
 
 
