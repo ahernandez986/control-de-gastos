@@ -24,6 +24,7 @@ import { describeEvent } from './events';
 import { useSecurity } from './useSecurity';
 
 const FIRST_EVENTS = 10;
+const PASSCODE = 'Si tu dispositivo tiene código, te lo pediremos.';
 
 interface Props {
   session: Session;
@@ -37,11 +38,11 @@ export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
   const slow = useSlow(closing !== null);
 
   const confirmOne = ({ id, deviceName }: DeviceSession) =>
-    confirm(`¿Cerrar la sesión de ${deviceName}?`, 'Para volver a usar la app ahí, habrá que entrar de nuevo.', () =>
+    confirm(`¿Cerrar la sesión de ${deviceName}?`, `Para volver a usar la app ahí, habrá que entrar de nuevo. ${PASSCODE}`, () =>
       close(id),
     );
   const confirmOthers = () =>
-    confirm('¿Cerrar las demás sesiones?', 'Solo quedará abierta la de este dispositivo.', () => close());
+    confirm('¿Cerrar las demás sesiones?', `Solo quedará abierta la de este dispositivo. ${PASSCODE}`, () => close());
 
   return (
     <Screen>
