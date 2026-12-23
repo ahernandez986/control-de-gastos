@@ -10,7 +10,7 @@ Los mockups miden 390 pt de ancho y están al doble de tamaño. **Todos los nomb
 |---|---|
 | `Bienvenida`, `Inicio`, `Movimientos`, `Detalle y MSI`, `Por revisar`, `Tarjetas`, `Nueva cuenta`, `Seguridad` | Mockups del dueño |
 | `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2: la barra lleva Inicio y Ajustes. Movimientos, "+" y Tarjetas llegan en la Fase 3, como en `Inicio` |
-| `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo se escribe en la tarea 2.12. "Borrar mi cuenta" abre `Borrar cuenta`, con la misma reautenticación |
+| `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo está en [`aviso-de-privacidad.md`](../aviso-de-privacidad.md). "Borrar mi cuenta" abre `Borrar cuenta`, con la misma reautenticación |
 | `Borrar cuenta`, `Confirmar borrado` | Propuesta. Entre una y otra, Google pide entrar de nuevo. El permiso vence 5 minutos después de ese login: si vence, la app lo anuncia y regresa a `Borrar cuenta` |
 | `Carga`, `Vacio`, `Error` | Propuesta de los tres estados. `Vacio` muestra también la franja del modo demo |
 
@@ -22,7 +22,12 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 |---|---|---|
 | `Bienvenida` | La "G" del botón de Google va con sus colores oficiales sobre fondo blanco | Lo exigen las [reglas de marca de Google](https://developers.google.com/identity/branding-guidelines). También fijan su letra, Google Sans, y sus colores: los tokens `google…` solo se usan en ese botón |
 | `Bienvenida` | El texto dice "Al continuar con Google aceptas el Aviso de privacidad", antes del botón | El demo no requiere aceptación. Debajo de su botón se explica qué guarda |
-| `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo vale para quien ya había aceptado una versión. A quien nunca aceptó ninguna se le borra desde las 24 horas. La tarea 2.16 ajusta la frase | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
+| `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo se muestra a quien ya había aceptado una versión. Quien nunca aceptó ninguna ve otro título y se le dice que su cuenta se borrará desde las 24 horas de su primer ingreso | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
+| `Aviso actualizado` | No lleva el resumen "Qué cambió", solo el enlace al texto completo | La API no tiene ese dato. Se agrega al escribir la versión 2 |
+| `Aviso actualizado` | "No acepto" abre una confirmación con cerrar sesión, borrar la cuenta o cancelar | Sin sesión ya no se puede borrar la cuenta |
+| `Borrar cuenta` | No aparece "Tus tarjetas, compras y categorías" | Todavía no existen. Vuelve en la Fase 3 |
+| `Vacio` | La franja dice que la cuenta de prueba "deja de funcionar a las 24 horas", no que se borra | Se borra después, en la siguiente limpieza ([ADR 0009](../adr/0009-purga-sin-sondeo.md)) |
+| `Seguridad` | La actividad muestra 10 eventos y "Ver más actividad" | Pueden ser hasta 100, y "Borrar mi cuenta" va al final |
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |
 | `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |
@@ -40,6 +45,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `primaryStrong` | Botón presionado y texto sobre `primarySoft` |
 | `primarySoft`, `neutralSoft` | Fondo de iconos, etiquetas y avisos que no son alertas |
 | `border`, `buttonBorder`, `inputBorder` | Borde de tarjetas, de botones secundarios y de campos |
+| `dangerStrong` | Botón `danger` presionado |
 | `danger` | Alertas graves y errores, y acciones destructivas: cerrar otra sesión, revocar o borrar |
 | `warning`, `warningSoft` | Alertas que piden atención, como "Por revisar" o "Cerca del límite" |
 

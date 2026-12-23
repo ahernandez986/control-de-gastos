@@ -91,6 +91,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 22 dic 2026 | Fase 2: la pantalla para leer el aviso y el botón de cerrar sesión se adelantan de la 2.16 a la 2.15 |
 | 22 dic 2026 | Fase 2: el botón de Google sigue sus reglas de marca, con la letra Google Sans solo ahí |
 | 22 dic 2026 | Fase 2: el token de acceso se guarda en SecureStore junto al de renovación, para no renovar en cada apertura |
+| 22 dic 2026 | Fase 2: la pantalla del aviso actualizado no lleva un resumen de los cambios hasta que exista la versión 2 |
+| 22 dic 2026 | Fase 2: "No acepto" ofrece cerrar sesión o borrar la cuenta antes de cerrar nada |
+| 22 dic 2026 | Fase 2: "Borrar cuenta" no menciona tarjetas ni compras hasta la Fase 3 |
 
 ## Revisiones y hallazgos
 
@@ -415,3 +418,15 @@ La app entra con Google o con el demo, conserva la sesión y separa las pantalla
 **Alertas después de fusionar.** `react-native-svg` trajo 9 alertas de Dependabot, 2 altas, en `domutils` y `css-what`. No se revisaron las vulnerabilidades de las dependencias nuevas antes de fusionar. Ese código no llega al paquete de iOS. Se corrigió en un PR aparte, forzando `css-select` 7 dentro de esa librería; aplicar estilos a un SVG de prueba dio el mismo resultado antes y después.
 
 **Limitación conocida.** Si el inicio del login responde un error, como demasiados intentos, el navegador muestra la respuesta del servidor sin formato. Al cerrarlo, la app regresa a la bienvenida.
+
+### Aviso, ajustes y seguridad (tarea 2.16)
+
+La app muestra el perfil, las sesiones y la actividad, borra la cuenta y pide aceptar un aviso nuevo. No cambiaron el backend, el contrato, la base ni las dependencias. El dueño aprobó el enfoque y las tres decisiones que están en la tabla de arriba.
+
+**Cómo sabe la app que el aviso cambió.** Compara la versión aceptada con la vigente al abrir y al volver a la app. Si una petición recibe el 403 del aviso, también lo muestra. El servidor es quien lo exige.
+
+**Un borrado sin respuesta.** La app no afirma que la cuenta se borró. Al reintentar, un 401 regresa a la bienvenida, que avisa que es probable que ya no exista.
+
+**Comprobación visual.** Se compararon los mockups con capturas de una copia web temporal, que no está en el repositorio.
+
+**Vulnerabilidades.** `npm audit` marca `parse5` como alta. Solo la usa Jest y no llega a la app.
