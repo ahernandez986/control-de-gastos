@@ -5,6 +5,7 @@ import { Alert } from 'react-native';
 import * as passcode from '../__mocks__/expo-local-authentication';
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
+import { colors } from './theme/tokens';
 import { ROUTES, chooseInAlert, noContent, notice, open, press, profile, storeSession } from './testing/app';
 import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
 
@@ -197,7 +198,7 @@ describe('security', () => {
     expect(screen.getByText('Cerrando…')).toBeTruthy();
     await act(async () => revoke.send(problem(503)));
 
-    expect(await screen.findByText(/El servidor no pudo cerrar la sesión/)).toHaveStyle({ color: '#A63A32' });
+    expect(await screen.findByText(/El servidor no pudo cerrar la sesión/)).toHaveStyle({ color: colors.danger });
     expect(await screen.findByRole('button', { name: 'Cerrar la sesión de iPad' })).toBeEnabled();
   });
 
@@ -257,8 +258,8 @@ describe('security', () => {
     expect(screen.getByText('Identidad confirmada · iPhone 17')).toBeTruthy();
     expect(screen.getByText('Otra actividad')).toBeTruthy();
     expect(screen.getAllByText('12 dic 2025')).toHaveLength(6);
-    expect(screen.getByText('Sesión revocada por reúso · iPhone 17')).toHaveStyle({ color: '#A63A32' });
-    expect(screen.getByText('Inicio de sesión · iPhone 17')).not.toHaveStyle({ color: '#A63A32' });
+    expect(screen.getByText('Sesión revocada por reúso · iPhone 17')).toHaveStyle({ color: colors.danger });
+    expect(screen.getByText('Inicio de sesión · iPhone 17')).not.toHaveStyle({ color: colors.danger });
   });
 
   it('shows ten events until the person asks for more', async () => {

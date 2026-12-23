@@ -523,3 +523,5 @@ Al comparar cada requisito que faltaba de ASVS 5.0.0 con su texto oficial, algun
 ### Identidad de la app en un solo archivo (segundo PR)
 
 El nombre, el logo y los textos de Bienvenida pasan a `mobile/src/identity.ts`. Los colores ya estaban solo en el tema. Se comparó el contenido completo de Bienvenida y Ajustes antes y después: muestran lo mismo. Las pruebas usan esos valores en lugar de repetirlos, así que otra app no tendrá que editarlas.
+
+**Revisiones.** `qa` y `designer` coincidieron en que otra app todavía tendría que editar pruebas: una buscaba los textos como parte de cualquier línea, y habría fallado con un título como "Seguridad"; otra repetía el rojo del tema. También faltaba comprobar que Bienvenida muestra su resumen y sus funciones, y el logo solo admitía iconos de Lucide. Todo se corrigió. El icono de la app y la pantalla de inicio quedan pendientes, para cuando haya una compilación nativa.
