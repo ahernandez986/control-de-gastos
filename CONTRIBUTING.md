@@ -38,6 +38,12 @@ CI then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/ove
 
 The gate only sees `domain` and `application`. The architecture rules keep classes in known layers, but logic placed in the public API of a module is not measured: keep it out in review.
 
+## Bank holidays
+
+`backend/src/main/resources/bank-holidays.txt` lists the days when Mexican banks close. The CNBV publishes the next year in the Diario Oficial de la Federación, between November and December: search for *días del año 2028 en que las entidades financieras deberán cerrar*. Add its dates, with the link to the official text, and the year to `BankHolidaysTests`. Some holidays are written as a weekday, such as the first Monday of February.
+
+Until then the application only skips the weekends of that year, and marks those dates as not final.
+
 ## Dependencies and security scans
 
 Dependabot proposes updates every Monday, a week after each release, and security updates as soon as an advisory exists. In `mobile/` it only proposes patches, and none for the packages that the Expo SDK pins: change those with `npx expo install --fix` when upgrading the SDK. In `api/` it skips TypeScript 7, which the client generator does not support yet. Dependabot pull requests skip the SonarQube Cloud analysis because they receive no secrets. Nothing merges automatically: read the diff, and take extra care with changes to `pom.xml`, `.mvn/`, `package-lock.json` or `.github/`.
