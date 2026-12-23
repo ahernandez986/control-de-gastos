@@ -1,9 +1,11 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
 import java.time.Duration;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.convert.DurationUnit;
 
 /**
  * The numbers of the attempt limits, from application.yml. The owner approved them
@@ -22,7 +24,7 @@ record AttemptLimitSettings(Map<PublicRoute, RouteLimit> routes, SessionLimits s
 	}
 
 	/** Attempts during a period on a route that needs no access token. */
-	record RouteLimit(int perAddress, int global, Duration period) {
+	record RouteLimit(int perAddress, int global, @DurationUnit(ChronoUnit.MINUTES) Duration period) {
 
 		RouteLimit {
 			requirePeriod(period);
@@ -42,7 +44,7 @@ record AttemptLimitSettings(Map<PublicRoute, RouteLimit> routes, SessionLimits s
 
 	}
 
-	record SessionLimit(int attempts, Duration period) {
+	record SessionLimit(int attempts, @DurationUnit(ChronoUnit.MINUTES) Duration period) {
 
 		SessionLimit {
 			requirePeriod(period);
@@ -51,10 +53,13 @@ record AttemptLimitSettings(Map<PublicRoute, RouteLimit> routes, SessionLimits s
 
 	}
 
-	/** A number without a unit means milliseconds, which would leave almost no limit. */
+	/**
+	 * Without a unit Spring would read milliseconds, which leaves almost no limit, so here it reads
+	 * minutes. The maximum catches the seconds that someone wrote without their unit.
+	 */
 	private static void requirePeriod(Duration period) {
-		require(period != null && period.compareTo(Duration.ofMinutes(1)) >= 0,
-				"every period must be at least one minute, with its unit, such as 10m");
+		require(period != null && period.compareTo(Duration.ofMinutes(1)) >= 0 && period.compareTo(Duration.ofDays(1)) <= 0,
+				"every period must be between one minute and one day, such as 10m");
 	}
 
 	private static void require(boolean valid, String reason) {

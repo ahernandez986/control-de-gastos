@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -75,13 +76,25 @@ class AuthSettingsTests {
 
 	@ParameterizedTest
 	@CsvSource({ "routes.login-start.per-address, 0, per-address must be", "routes.refresh.global, 29, global cannot",
-			"routes.demo.period, 10, every period", "routes.demo.period, 59s, every period",
+			"routes.demo.period, 86400, every period", "routes.demo.period, 10ms, every period",
+			"routes.demo.period, 59s, every period", "routes.demo.period, 25h, every period",
 			"routes.demo.period, '', every period", "sessions.refresh.attempts, 0, attempts must be",
 			"sessions.requests.period, 0, every period", "sessions.reauthentication.period, -10m, every period" })
 	void aWrongLimitStopsTheStart(String setting, String value, String reason) {
 		with(Map.of("auth.limits." + setting, value)).run(context -> assertThat(context).getFailure()
 			.rootCause()
 			.hasMessageStartingWith("auth.limits is invalid: " + reason));
+	}
+
+	/** Spring would read milliseconds, which leaves almost no limit. */
+	@Test
+	void aPeriodWithoutAUnitIsInMinutes() {
+		with(Map.of("auth.limits.routes.demo.period", "10", "auth.limits.sessions.refresh.period", "20"))
+			.run(context -> {
+				AttemptLimitSettings limits = context.getBean(AttemptLimitSettings.class);
+				assertThat(limits.routes().get(PublicRoute.DEMO).period()).isEqualTo(Duration.ofMinutes(10));
+				assertThat(limits.sessions().refresh().period()).isEqualTo(Duration.ofMinutes(20));
+			});
 	}
 
 	/** Spring would otherwise ignore a name with a typing error, and the limit with it. */
@@ -92,17 +105,22 @@ class AuthSettingsTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "issuer", "audience", "refresh-prefix", "login-start", "login-exchange",
-			"reauthentication-start", "refresh", "demo", "reauthentication", "requests" })
-	void aMissingValueStopsTheStart(String setting) throws Exception {
+	@CsvSource({ "issuer: control, auth.tokens.issuer", "audience: control, auth.tokens.audience",
+			"refresh-prefix: cdg, auth.tokens.refresh-prefix", "login-start: { per, routes needs LOGIN_START",
+			"login-exchange: { per, routes needs LOGIN_EXCHANGE",
+			"reauthentication-start: { per, routes needs REAUTHENTICATION_START",
+			"refresh: { per, routes needs REFRESH", "demo: { per, routes needs DEMO",
+			"refresh: { attempts, sessions needs refresh", "reauthentication: { attempts, sessions needs refresh",
+			"requests: { attempts, sessions needs refresh" })
+	void aMissingValueStopsTheStart(String line, String reason) throws Exception {
 		String complete = Files.readString(MAIN);
-		String without = complete.replaceAll("(?m)^ +" + setting + ": .*\\R", "");
+		String without = complete.replaceAll("(?m)^ +" + Pattern.quote(line) + ".*\\R", "");
 		assertThat(without).isNotEqualTo(complete);
 		Path file = Files.createTempFile("application", ".yml");
 		try {
 			Files.writeString(file, without);
 
-			with(file, Map.of()).run(context -> assertThat(context).hasFailed());
+			with(file, Map.of()).run(context -> assertThat(context).getFailure().rootCause().hasMessageContaining(reason));
 		}
 		finally {
 			Files.delete(file);

@@ -50,9 +50,9 @@ auth:
   tokens:
     issuer: control-de-gastos
     audience: control-de-gastos-api
-    # Of refresh tokens, such as cdg_rt_. Changing it closes every open session.
+    # Of refresh tokens, such as cdg_rt_. With another one no open session can be renewed, but none is revoked.
     refresh-prefix: cdg
-  # Attempts, approved by the owner (docs/adr/0007-limites-en-memoria.md). Always write the unit of a period.
+  # Attempts, approved by the owner (docs/adr/0007-limites-en-memoria.md). A period without a unit is in minutes.
   limits:
     routes:
       login-start: { per-address: 10, global: 60, period: 10m }
