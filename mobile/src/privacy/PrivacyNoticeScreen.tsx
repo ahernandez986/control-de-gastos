@@ -1,8 +1,9 @@
-import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
+import { colors, radius, spacing, typography } from '../theme/tokens';
+import { DemoBanner } from '../session/DemoBanner';
+import { BackButton } from '../ui/BackButton';
 import { Button } from '../ui/Button';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
@@ -27,16 +28,8 @@ export function PrivacyNoticeScreen({ onBack }: { onBack: () => void }) {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Pressable
-          accessibilityLabel="Regresar"
-          accessibilityRole="button"
-          onPress={onBack}
-          style={({ pressed }) => [styles.back, pressed && styles.backPressed]}
-        >
-          <ChevronLeft color={colors.text} size={20} strokeWidth={2} />
-        </Pressable>
-      </View>
+      <DemoBanner />
+      <BackButton onPress={onBack} />
       {notice ? (
         <Notice blocks={parseMarkdown(notice.content)} />
       ) : failure ? (
@@ -101,18 +94,6 @@ function NoticeBlock({ block, first = false }: { block: Block; first?: boolean }
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.large, paddingTop: spacing.small },
-  back: {
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: iconBox.back / 2,
-    borderWidth: 1,
-    height: iconBox.back,
-    justifyContent: 'center',
-    width: iconBox.back,
-  },
-  backPressed: { backgroundColor: colors.neutralSoft },
   content: { gap: spacing.small, padding: spacing.large },
   title: { ...typography.title, color: colors.text },
   card: {

@@ -37,6 +37,7 @@ describe('theme', () => {
     ['onPrimary', 'primary'],
     ['onPrimary', 'primaryStrong'],
     ['onPrimary', 'danger'],
+    ['onPrimary', 'dangerStrong'],
     ['onPrimary', 'text'],
     ['danger', 'background'],
     ['danger', 'surface'],

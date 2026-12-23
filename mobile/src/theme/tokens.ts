@@ -19,6 +19,8 @@ export const colors = {
   inputBorder: '#7A8784',
   /** For alerts and destructive actions only, always with text or an icon. */
   danger: '#A63A32',
+  /** Pressed state of a `danger` button. */
+  dangerStrong: '#7F2B25',
   /** For alerts only, always with text or an icon. */
   warning: '#6E4709',
   warningSoft: '#FBF0DC',
