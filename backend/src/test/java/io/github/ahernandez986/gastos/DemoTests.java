@@ -32,7 +32,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -45,7 +44,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** The demo over HTTP, with a real database. LimitTests covers its attempts and PurgeTests its deletion. */
+/**
+ * The demo over HTTP, with a real database. LimitTests covers its attempts, PurgeTests its deletion
+ * and IsolationTests what it cannot reach.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({ BackendIntegrationTests.Database.class, FakeGoogle.Setup.class })
 @ExtendWith(OutputCaptureExtension.class)
@@ -221,34 +223,6 @@ class DemoTests {
 		assertThat(app().startDemo("iPhone 15").statusCode()).isEqualTo(503);
 	}
 
-	// Isolation between users.
-
-	/** A demo against another demo, and against a real user, in both directions. */
-	@ParameterizedTest
-	@CsvSource({ "true, true", "true, false", "false, true" })
-	void nobodyReachesTheDataOfAnother(boolean attackerIsDemo, boolean victimIsDemo) throws Exception {
-		Phone victim = victimIsDemo ? start("Victima") : signIn("Victima");
-		Phone attacker = attackerIsDemo ? start("Atacante") : signIn("Atacante");
-
-		assertThat(call("DELETE", SESSIONS + "/" + victim.session(), attacker).statusCode()).isEqualTo(404);
-		assertThat(call("POST", SESSIONS + "/revoke-others", attacker).statusCode()).isEqualTo(204);
-		for (String path : List.of(SESSIONS, EVENTS, ME)) {
-			HttpResponse<String> response = call("GET", path + "?userId=" + victim.user(), attacker);
-			assertThat(response.statusCode()).as(path).isEqualTo(200);
-			assertThat(response.body()).as(path).doesNotContain("Victima", victim.user().toString(),
-					victim.session().toString());
-			assertThat(JSONObjectUtils.parse(call("GET", ME, attacker).body())).containsEntry("demo", attackerIsDemo)
-				.satisfies(me -> assertThat(me.containsKey("email")).isEqualTo(!attackerIsDemo));
-		}
-		assertThat(call("GET", SESSIONS, attacker).body()).contains("Atacante");
-
-		assertThat(call("GET", ME, victim).statusCode()).isEqualTo(200);
-		assertThat(refresh(victim).statusCode()).isEqualTo(200);
-		assertThat(jdbc.queryForObject("SELECT count(*) FROM security_events WHERE user_id = ?", Integer.class,
-				victim.user()))
-			.isEqualTo(1);
-	}
-
 	@Test
 	void noTokenReachesTheLogs(CapturedOutput output) throws Exception {
 		Phone demo = start();
@@ -263,19 +237,11 @@ class DemoTests {
 	}
 
 	private Phone start() throws Exception {
-		return start("iPhone 15");
-	}
-
-	private Phone start(String device) throws Exception {
-		return Phone.of(app().startDemo(device));
+		return Phone.of(app().startDemo("iPhone 15"));
 	}
 
 	private Phone signIn() throws Exception {
-		return signIn("iPhone 15");
-	}
-
-	private Phone signIn(String device) throws Exception {
-		return app().signIn(LoginFlow.person("100000000000000000001", FakeGoogle.EMAIL), device);
+		return app().signIn(LoginFlow.person("100000000000000000001", FakeGoogle.EMAIL), "iPhone 15");
 	}
 
 	private HttpResponse<String> refresh(Phone phone) throws Exception {
