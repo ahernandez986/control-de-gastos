@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.17.1](https://github.com/ahernandez986/control-de-gastos/compare/v0.17.0...v0.17.1) (2026-12-23)
+
+
+### Bug fixes
+
+* **app:** let another app change its identity without editing the tests ([507fe15](https://github.com/ahernandez986/control-de-gastos/commit/507fe15f4a3afccf8bde60815844be8d1593902b)), closes [#85](https://github.com/ahernandez986/control-de-gastos/issues/85)
+
+
+### Refactoring
+
+* **app:** keep the name, the logo and the welcome texts in one file ([5d63041](https://github.com/ahernandez986/control-de-gastos/commit/5d630414892080e494e141a399e9903995bd707d)), closes [#85](https://github.com/ahernandez986/control-de-gastos/issues/85)
+
 ## [0.17.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.16.0...v0.17.0) (2026-12-23)
 
 
