@@ -59,6 +59,7 @@ La letra es Manrope, con pesos 400, 600 y 700. La única excepción es el botón
 | `description` | Texto largo o explicación debajo de un título |
 | `button`, `label` | Botones, y etiquetas de campos o botones pequeños |
 | `small`, `caption` | Texto de apoyo |
+| `tab`, `google` | Etiquetas de la barra, y el botón de Google |
 
 En columnas de montos, usar `fontVariant: ['tabular-nums']` para que las cifras se alineen.
 
