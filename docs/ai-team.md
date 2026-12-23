@@ -371,3 +371,13 @@ El backend sirve el aviso, registra qué versión aceptó cada usuario y, sin la
 **Revisiones.** Ninguna encontró fallas altas. `product` halló cuatro problemas en el texto del aviso: no decía cuánto duran el perfil y las compras, daba a entender que las notificaciones se eligen una por una, omitía datos de las tarjetas y contradecía la regla de las 24 horas. `qa` pidió probar el canje durante una purga y no responder como aceptado si el usuario ya no existe. `security` señaló que un token robado puede aceptar el aviso por la víctima, y tres líneas desactualizadas del modelo de amenazas. Se corrigió todo antes de publicar la versión 1.
 
 **Hallazgo descartado, con su razón.** `qa` notó que la API podría aceptar la versión como número y no como texto. Significa lo mismo y no abre ningún acceso.
+
+### Modo demo (tarea 2.13)
+
+Cualquiera obtiene un usuario temporal sin cuenta de Google, que deja de funcionar a las 24 horas exactas. No cambiaron el contrato, el esquema ni las dependencias. El dueño aprobó el enfoque y las tres decisiones del 22 de diciembre de 2026 que están en la tabla de arriba.
+
+**Hallazgo al planear:** borrar al demo antes que sus sesiones podía terminar en un interbloqueo con un cierre simultáneo. Se borran las sesiones primero.
+
+**Reglas rotas a propósito.** Quince, en copias del código. Todas hicieron fallar alguna prueba; una de ellas exigió antes una prueba más estricta, la que calcula cuánto esperar cuando no hay lugar.
+
+**Revisiones.** Ni `qa` ni `security` encontraron fallas en el código. `qa` pidió probar que un token reutilizado cierra la sesión también con el login apagado. `security` corrigió tres textos que prometían de más: una sola IP, con paciencia, puede llenar los 50 lugares; el demo sí guarda el modelo del dispositivo y las fechas de uso; y sus eventos no duran 90 días.
