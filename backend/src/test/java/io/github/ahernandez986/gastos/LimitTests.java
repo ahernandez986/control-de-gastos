@@ -12,6 +12,8 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -344,6 +346,48 @@ class LimitTests {
 		assertCounts("UNAUTHENTICATED", 401, () -> fromAnyone().call("GET", SESSIONS, "", null));
 		assertCounts("UNAUTHENTICATED", 401, () -> fromAnyone().call("GET", SESSIONS, "", "invented"));
 		assertCounts("FORBIDDEN", 403, () -> fromAnyone().deleteAccount(demo, null));
+		for (int i = 0; i < 30; i++) {
+			refresh(from(CLIENT), unknown);
+		}
+		await().untilAsserted(() -> assertThat(rejections("REFRESH")).isGreaterThanOrEqualTo(32));
+		assertCounts("TOO_MANY_ATTEMPTS", 429, () -> refresh(from(CLIENT), unknown));
+	}
+
+	/** They return to the app with a 302, so the status says nothing. */
+	@Test
+	void whatIsRejectedOnTheWayBackFromGoogleAlsoCounts() throws Exception {
+		Phone phone = signIn();
+		assertCounts("OTHER_ACCOUNT", 302, () -> comesBack(phone,
+				LoginFlow.person("100000000000000000002", FakeGoogle.OTHER_EMAIL)));
+		assertCounts("REAUTHENTICATION", 302, () -> comesBack(phone,
+				PERSON.andThen(claims -> claims.issueTime(Date.from(Instant.now().minusSeconds(400))))));
+		assertCounts("GOOGLE_FAILURE", 302,
+				() -> comesBack(phone, PERSON.andThen(claims -> claims.claim("nonce", "of-another-login"))));
+		assertCounts("UNAUTHORIZED_ACCOUNT", 302, () -> {
+			LoginFlow flow = fromAnyone().start();
+			return flow.callback(flow.approved(LoginFlow.person("100000000000000000003", "ajena_inventada@gmail.com")));
+		});
+		LoginFlow flow = fromAnyone().start();
+		double before = totalRejections();
+		flow.callback(Map.of("state", flow.request.get("state"), "error", "access_denied"));
+		assertThat(totalRejections()).as("a cancelled login rejects nobody").isEqualTo(before);
+	}
+
+	private HttpResponse<String> comesBack(Phone phone, Consumer<JWTClaimsSet.Builder> person) throws Exception {
+		LoginFlow flow = fromAnyone();
+		return flow.openReauthentication(flow.requestReauthentication(phone)).callback(flow.approved(person));
+	}
+
+	@Test
+	void theLinesOfTheRejectionsSayNothingAboutThePerson(CapturedOutput output) throws Exception {
+		Phone phone = signIn();
+		Phone demo = Phone.of(fromAnyone().startDemo("iPhone 15"));
+		String unknown = unknownToken();
+		String code = FakeGoogle.random();
+		refresh(fromAnyone(), unknown);
+		fromAnyone().exchange(code, code);
+		fromAnyone().call("GET", SESSIONS, "", "invented");
+		fromAnyone().deleteAccount(demo, null);
 
 		assertThat(output.getAll()).contains("Rejected REFRESH: ")
 			.doesNotContain(unknown, code, phone.accessToken(), demo.accessToken(), phone.user().toString(),

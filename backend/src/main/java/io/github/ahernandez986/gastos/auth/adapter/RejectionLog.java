@@ -25,7 +25,16 @@ class RejectionLog {
 
 	enum Rejection {
 
-		LOGIN, REFRESH, REAUTHENTICATION, UNAUTHENTICATED, FORBIDDEN, TOO_MANY_ATTEMPTS
+		LOGIN, REFRESH, REAUTHENTICATION, UNAUTHENTICATED, FORBIDDEN, TOO_MANY_ATTEMPTS,
+
+		/** Google confirmed who it is, but the email is not in the list. */
+		UNAUTHORIZED_ACCOUNT,
+
+		/** Someone with an open session tried to reauthenticate as another person. */
+		OTHER_ACCOUNT,
+
+		/** Google answered with an error or with an identity that is not valid. Also a wrong secret. */
+		GOOGLE_FAILURE
 
 	}
 
