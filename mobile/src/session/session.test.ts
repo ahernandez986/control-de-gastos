@@ -244,6 +244,19 @@ describe('Session', () => {
     expect(to(ME).map(({ authorization }) => authorization)).toEqual(['Bearer access-1']);
   });
 
+  it('does not repeat a rejected request if the person signs out during the renewal', async () => {
+    const renewal = delayed();
+    const { to } = fakeServer({ [ME]: [problem(401), profile], [REFRESH]: [renewal.answer], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    const request = getMe({ client: session.client });
+    await settle();
+    await session.signOut();
+    await renewal.send(json(tokens('access-2', REFRESH_2)));
+
+    expect((await request).response?.status).toBe(401);
+    expect(to(ME)).toHaveLength(1);
+  });
+
   it('does not send a request that was waiting for a renewal when the person signed out', async () => {
     const renewal = delayed();
     const { to } = fakeServer({ [REFRESH]: [renewal.answer], [LOGOUT]: [noContent] });
