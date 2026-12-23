@@ -172,7 +172,7 @@ Del 21 al 23 de diciembre de 2026, 18 tareas.
 | Commits en los PR del equipo | 119 sin contar los del cierre, de los cuales 12 son correcciones (`fix:`) |
 | Revisiones publicadas en los PR | 54 de agentes: 24 de `qa`, 23 de `security`, 4 de `designer` y 3 de `product` |
 | Checks obligatorios en `main` | 12 |
-| Pruebas | 565 del backend y 241 de la app |
+| Pruebas | 567 del backend y 243 de la app |
 | Arranque en frío en Render | Unos 40 s, igual que en la Fase 1 |
 | Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
 
@@ -500,3 +500,7 @@ Al comparar cada requisito que faltaba de ASVS 5.0.0 con su texto oficial, algun
 **Se deja para después:** rechazar tokens inventados sin consultar la base ([RA-03](threat-model.md#ra-03-límites-por-ip-que-dependen-del-proxy-de-render)), un permiso ligado a una sola acción y el token `cdg_ing_` (Fase 5), DPoP (Fase 8), y la plantilla (#85).
 
 **Reglas rotas a propósito.** Quince, en copias del código o restauradas al terminar. Una no hizo fallar nada, la validación de los segundos de espera que recibe la app, y se agregaron sus casos.
+
+**Revisiones.** Ninguna encontró fallas altas. `qa` y `security` hallaron lo mismo: los rechazos al volver de Google no se contaban y escribían una línea por intento, incluso el de quien reautentica con otra cuenta. Ahora cada uno tiene su tipo, y la métrica `auth.login.unauthorized` pasó a ser uno de ellos. `security` corrigió además una fila de `SECURITY.md` que afirmaba de más. `designer` vio que el error podía quedar fuera de la vista y que "tu dispositivo" se podía entender como el que se cierra; la franja quedó fija arriba y los textos se aclararon.
+
+**Hallazgo aceptado sin código.** Durante el despliegue, la versión anterior todavía podría renovar una sesión con los 30 días de antes. Se comprueba una vez en la base tras el despliegue, porque hoy la app tiene una sola persona usuaria además del demo.
