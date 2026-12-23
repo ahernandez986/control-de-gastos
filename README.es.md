@@ -13,6 +13,8 @@ App personal que registra las compras con tarjeta de crédito a partir de las no
 
 **La Fase 1, la base del proyecto, y la Fase 2, el login, están terminadas.** La app entra con Google o con un demo, conserva la sesión, y muestra y cierra las que están abiertas. Aún no se pueden registrar gastos: llegan en la Fase 3. Consulta las [fases](docs/PROYECTO.md#13-fases).
 
+El login es también un [repositorio plantilla](https://github.com/ahernandez986/expo-spring-login-template), para empezar otras apps con Expo y Spring Boot.
+
 ## Arquitectura
 
 ```mermaid
