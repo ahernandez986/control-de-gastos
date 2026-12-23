@@ -34,6 +34,8 @@ export function delayed() {
 export interface Sent {
   route: string;
   authorization: string | null;
+  /** Only for the deletion of the account. */
+  permission?: string;
   body: unknown;
 }
 
@@ -59,6 +61,7 @@ export function fakeServer(routes: Record<string, Answer[]>) {
     sent.push({
       route,
       authorization: request.headers.get('Authorization'),
+      permission: request.headers.get('Reauthentication-Permission') ?? undefined,
       body: text ? (JSON.parse(text) as unknown) : null,
     });
     const queue = answers[route];

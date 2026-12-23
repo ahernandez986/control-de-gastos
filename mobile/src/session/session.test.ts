@@ -16,6 +16,8 @@ import { Session } from './session';
 const ME = 'GET /api/v1/me';
 const REFRESH = 'POST /api/v1/auth/refresh';
 const LOGOUT = 'POST /api/v1/auth/logout';
+const ACCEPT = 'POST /api/v1/me/privacy-acceptance';
+const DELETE = 'DELETE /api/v1/me';
 const noContent = () => new Response(null, { status: 204 });
 const profile = json({ demo: true });
 const later = (ms: number) => jest.spyOn(Date, 'now').mockReturnValue(Date.now() + ms);
@@ -24,7 +26,7 @@ const stored = () => JSON.parse(keychain.items.get('session') ?? 'null') as { re
 
 async function signedIn(expiresIn = 900): Promise<Session> {
   const session = new Session(BASE_URL);
-  await session.start(tokens('access-1', REFRESH_1, expiresIn), Date.now());
+  await session.start(tokens('access-1', REFRESH_1, expiresIn), Date.now(), false);
   return session;
 }
 
@@ -40,7 +42,7 @@ describe('Session', () => {
     expect(session.getState()).toEqual({ status: 'loading' });
     await session.restore();
 
-    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: null });
   });
 
   it('continues after the app closes', async () => {
@@ -50,7 +52,7 @@ describe('Session', () => {
     await reopened.restore();
     await reopened.check();
 
-    expect(reopened.getState()).toEqual({ status: 'signedIn' });
+    expect(reopened.getState()).toMatchObject({ status: 'signedIn' });
     expect(to(ME)).toEqual([{ route: ME, authorization: 'Bearer access-1', body: null }]);
     expect(to(REFRESH)).toHaveLength(0);
   });
@@ -63,7 +65,7 @@ describe('Session', () => {
   ])('rejects tokens that are not valid: %j', async (response) => {
     const session = new Session(BASE_URL);
 
-    await expect(session.start(response, Date.now())).resolves.toBe(false);
+    await expect(session.start(response, Date.now(), false)).resolves.toBe(false);
     expect(keychain.items.size).toBe(0);
   });
 
@@ -84,7 +86,7 @@ describe('Session', () => {
     expect(to(REFRESH).map(({ body }) => body)).toEqual([{ refreshToken: REFRESH_1 }]);
     expect(to(ME).map(({ authorization }) => authorization)).toEqual(['Bearer access-2', 'Bearer access-2']);
     expect(stored()?.refreshToken).toBe(REFRESH_2);
-    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(session.getState()).toMatchObject({ status: 'signedIn' });
   });
 
   it('renews once when the server rejects a token, also for an answer that arrives late', async () => {
@@ -118,7 +120,7 @@ describe('Session', () => {
     const session = await signedIn();
     await session.check();
 
-    expect(session.getState()).toEqual({ status: 'signedOut', ended: true });
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: 'ended' });
     expect(keychain.items.size).toBe(0);
   });
 
@@ -127,10 +129,10 @@ describe('Session', () => {
     const session = await signedIn();
     later(900_000);
     await session.check();
-    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(session.getState()).toMatchObject({ status: 'signedIn' });
 
     await session.check();
-    expect(session.getState()).toEqual({ status: 'signedOut', ended: true });
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: 'ended' });
     expect(to(REFRESH)).toHaveLength(2);
     expect(to(ME)).toHaveLength(0);
   });
@@ -147,7 +149,7 @@ describe('Session', () => {
     later(900_000);
     await session.check();
 
-    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(session.getState()).toMatchObject({ status: 'signedIn' });
     expect(stored()?.refreshToken).toBe(REFRESH_1);
   });
 
@@ -158,7 +160,7 @@ describe('Session', () => {
     await session.check();
 
     expect(to(REFRESH)).toHaveLength(0);
-    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(session.getState()).toMatchObject({ status: 'signedIn' });
   });
 
   it('signs out without network', async () => {
@@ -166,7 +168,7 @@ describe('Session', () => {
     const session = await signedIn();
     await session.signOut();
 
-    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: null });
     expect(keychain.items.size).toBe(0);
     await settle();
     expect(sent.map(({ route, authorization }) => [route, authorization])).toEqual([[LOGOUT, 'Bearer access-1']]);
@@ -180,7 +182,7 @@ describe('Session', () => {
     await settle();
 
     expect(to(LOGOUT).map(({ authorization }) => authorization)).toEqual(['Bearer access-2']);
-    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: null });
     expect(keychain.items.size).toBe(0);
   });
 
@@ -196,7 +198,7 @@ describe('Session', () => {
     await check;
     await settle();
 
-    expect(session.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: null });
     expect(keychain.items.size).toBe(0);
     expect(to(LOGOUT).map(({ authorization }) => authorization)).toEqual(['Bearer access-2']);
     expect(to(REFRESH)).toHaveLength(1);
@@ -210,11 +212,11 @@ describe('Session', () => {
     const check = session.check();
     await settle();
     await session.signOut();
-    await session.start(tokens('access-new', REFRESH_2), Date.now());
+    await session.start(tokens('access-new', REFRESH_2), Date.now(), false);
     await renewal.send(problem(401));
     await check;
 
-    expect(session.getState()).toEqual({ status: 'signedIn' });
+    expect(session.getState()).toMatchObject({ status: 'signedIn' });
     expect(stored()?.refreshToken).toBe(REFRESH_2);
   });
 
@@ -225,7 +227,7 @@ describe('Session', () => {
     await other.restore();
     await other.check();
 
-    expect(other.getState()).toEqual({ status: 'signedOut', ended: false });
+    expect(other.getState()).toEqual({ status: 'signedOut', reason: null });
     expect(sent).toHaveLength(0);
     expect(keychain.items.size).toBe(0);
   });
@@ -237,7 +239,7 @@ describe('Session', () => {
     const request = getMe({ client: session.client });
     await settle();
     await session.signOut();
-    await session.start(tokens('access-other', REFRESH_2), Date.now());
+    await session.start(tokens('access-other', REFRESH_2), Date.now(), false);
     await late.send(problem(401));
 
     expect((await request).response?.status).toBe(401);
@@ -280,5 +282,94 @@ describe('Session', () => {
 
     expect(response).toBeUndefined();
     expect(sent).toHaveLength(0);
+  });
+
+  it('remembers the demo after a renewal and after the app closes', async () => {
+    fakeServer({ [REFRESH]: [json(tokens('access-2', REFRESH_2))], [ME]: [noAnswer] });
+    const session = new Session(BASE_URL);
+    await session.start(tokens('access-1', REFRESH_1), Date.now(), true);
+    later(900_000);
+    await session.check();
+    const reopened = new Session(BASE_URL);
+    await reopened.restore();
+
+    expect(stored()?.refreshToken).toBe(REFRESH_2);
+    expect(reopened.getState()).toMatchObject({ status: 'signedIn', demo: true, profile: null });
+  });
+
+  it('keeps the newest profile when an older answer arrives late', async () => {
+    const late = delayed();
+    fakeServer({ [ME]: [late.answer, json({ demo: false, name: 'New' })] });
+    const session = await signedIn();
+    const first = session.check();
+    await session.check();
+    await late.send(json({ demo: false, name: 'Old' }));
+    await first;
+
+    expect(session.getState()).toMatchObject({ profile: { name: 'New' } });
+  });
+
+  it('does not give the profile of one account to the next one', async () => {
+    const late = delayed();
+    fakeServer({ [ME]: [late.answer], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    const check = session.check();
+    await settle();
+    await session.signOut();
+    await session.start(tokens('access-other', REFRESH_2), Date.now(), false);
+    await late.send(json({ demo: false, name: 'Previous' }));
+    await check;
+
+    expect(session.getState()).toMatchObject({ status: 'signedIn', profile: null });
+  });
+
+  it('accepts the notice with tokens newer than the acceptance', async () => {
+    const old = delayed();
+    const REFRESH_3 = `cdg_rt_${'3'.repeat(43)}`;
+    const { to } = fakeServer({
+      [ME]: [problem(401), profile],
+      [REFRESH]: [old.answer, json(tokens('access-3', REFRESH_3))],
+      [ACCEPT]: [noContent],
+    });
+    const session = await signedIn();
+    const check = session.check();
+    await settle();
+    const accepted = session.acceptNotice('2');
+    await settle();
+    await old.send(json(tokens('access-2', REFRESH_2)));
+
+    await expect(accepted).resolves.toBe('accepted');
+    await check;
+    expect(to(REFRESH).map(({ body }) => body)).toEqual([{ refreshToken: REFRESH_1 }, { refreshToken: REFRESH_2 }]);
+    expect(stored()?.refreshToken).toBe(REFRESH_3);
+  });
+
+  it('says that the account was deleted even if another request noticed the end first', async () => {
+    const deletion = delayed();
+    fakeServer({ [DELETE]: [deletion.answer], [ME]: [problem(401)], [REFRESH]: [problem(401)] });
+    const session = await signedIn();
+    const deleted = session.deleteAccount('p'.repeat(43));
+    await settle();
+    await session.check();
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: 'ended' });
+    await deletion.send(noContent);
+
+    await expect(deleted).resolves.toBe('deleted');
+    expect(session.getState()).toEqual({ status: 'signedOut', reason: 'deleted' });
+  });
+
+  it('does not close the next session when an old deletion ends', async () => {
+    const deletion = delayed();
+    fakeServer({ [DELETE]: [deletion.answer], [LOGOUT]: [noContent] });
+    const session = await signedIn();
+    const deleted = session.deleteAccount('p'.repeat(43));
+    await settle();
+    await session.signOut();
+    await session.start(tokens('access-other', REFRESH_2), Date.now(), false);
+    await deletion.send(noContent);
+    await deleted;
+
+    expect(session.getState()).toMatchObject({ status: 'signedIn' });
+    expect(stored()?.refreshToken).toBe(REFRESH_2);
   });
 });
