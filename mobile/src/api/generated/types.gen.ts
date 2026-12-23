@@ -515,9 +515,17 @@ export type RequestReauthenticationErrors = {
      */
     403: Problem;
     /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
      * Too many attempts
      */
     429: Problem;
+    /**
+     * Not available now, such as a login that is turned off or a full demo
+     */
+    503: Problem;
     /**
      * Error
      */
@@ -597,6 +605,10 @@ export type ExchangeReauthenticationCodeErrors = {
      * Not available for demo users
      */
     403: Problem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
     /**
      * Too many attempts
      */
