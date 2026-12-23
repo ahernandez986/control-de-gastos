@@ -37,14 +37,16 @@ class SecurityConfiguration {
 
 	/** Render checks the liveness route; if it asked for a token, no deployment would succeed. */
 	private static final String[] PUBLIC_GET_ROUTES = { "/actuator/health", "/actuator/health/liveness",
-			"/.well-known/jwks.json", PrivacyNoticeController.PATH, GoogleLogin.START_PATH };
+			"/.well-known/jwks.json", PrivacyNoticeController.PATH, GoogleLogin.START_PATH,
+			ReauthenticationController.START_PATH };
 
 	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
 			DemoController.PATH };
 
-	/** Small bodies too, although it needs a token. */
+	/** Small bodies too on the routes that need a token. */
 	private static final String[] LIMITED_BODY_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
-			DemoController.PATH, UserAccountController.ACCEPTANCE_PATH };
+			DemoController.PATH, UserAccountController.ACCEPTANCE_PATH, ReauthenticationController.PATH,
+			ReauthenticationController.EXCHANGE_PATH };
 
 	/**
 	 * What a user can do without accepting the current privacy notice: read their profile, accept it,
@@ -54,7 +56,7 @@ class SecurityConfiguration {
 			matcher(HttpMethod.GET, UserAccountController.PATH),
 			matcher(HttpMethod.DELETE, UserAccountController.PATH),
 			matcher(HttpMethod.POST, UserAccountController.ACCEPTANCE_PATH, "/api/v1/auth/logout",
-					"/api/v1/auth/reauth", "/api/v1/auth/reauth/exchange"));
+					ReauthenticationController.PATH, ReauthenticationController.EXCHANGE_PATH));
 
 	@Bean
 	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits, BackgroundPurge purge,

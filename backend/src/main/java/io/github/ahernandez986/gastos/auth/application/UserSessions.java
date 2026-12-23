@@ -2,10 +2,12 @@ package io.github.ahernandez986.gastos.auth.application;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
 
 import io.github.ahernandez986.gastos.auth.application.SessionStore.OpenSession;
+import io.github.ahernandez986.gastos.auth.domain.DeviceName;
 import io.github.ahernandez986.gastos.auth.domain.RevocationReason;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +63,27 @@ public class UserSessions {
 		closeMatching(userId, currentSessionId, id -> !id.equals(currentSessionId));
 	}
 
+	/**
+	 * Locks the current session until the transaction ends, and returns its device.
+	 * @throws SessionClosedException if the current session is not open
+	 */
+	DeviceName lockCurrent(UUID userId, UUID currentSessionId) {
+		return lockIfOpen(userId, currentSessionId).orElseThrow(() -> closed(currentSessionId));
+	}
+
+	Optional<DeviceName> lockIfOpen(UUID userId, UUID sessionId) {
+		return sessions.lockIfOpen(userId, sessionId, clock.instant());
+	}
+
+	/**
+	 * Locks every session of the user, also the closed ones, because deleting the user deletes them.
+	 * @throws SessionClosedException if the current session is not open
+	 */
+	void lockAll(UUID userId, UUID currentSessionId) {
+		sessions.lockAll(userId);
+		lockCurrent(userId, currentSessionId);
+	}
+
 	private boolean closeMatching(UUID userId, UUID currentSessionId, Predicate<UUID> chosen) {
 		// Locks them all, so two sessions cannot close each other at the same time.
 		List<UUID> open = sessions.lockOpen(userId, clock.instant());
@@ -72,9 +95,13 @@ public class UserSessions {
 
 	private void requireOpen(UUID currentSessionId, List<UUID> open) {
 		if (!open.contains(currentSessionId)) {
-			recentRevocations.add(currentSessionId);
-			throw new SessionClosedException();
+			throw closed(currentSessionId);
 		}
+	}
+
+	private SessionClosedException closed(UUID sessionId) {
+		recentRevocations.add(sessionId);
+		return new SessionClosedException();
 	}
 
 }

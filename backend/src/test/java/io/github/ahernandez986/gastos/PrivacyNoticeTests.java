@@ -225,7 +225,9 @@ class PrivacyNoticeTests {
 					assertOutdated(response);
 				}
 				else {
-					assertThat(response.statusCode()).as(name).isNotEqualTo(403);
+					// Deleting the account has a refusal of its own.
+					assertThat(response.statusCode()).as(name).isIn(200, 204, 400, 401, 403);
+					assertThat(response.body()).as(name).doesNotContain("privacy-notice-outdated");
 				}
 			}
 		}

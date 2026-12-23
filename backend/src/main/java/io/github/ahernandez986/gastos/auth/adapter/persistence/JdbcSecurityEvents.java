@@ -29,6 +29,15 @@ class JdbcSecurityEvents implements SecurityEvents {
 
 	@Override
 	public void write(SecurityEventType type, UUID userId, UUID sessionId, DeviceName device, Instant now) {
+		insert(type, userId, sessionId, device.value(), now);
+	}
+
+	@Override
+	public void writeAccountDeleted(Instant now) {
+		insert(SecurityEventType.ACCOUNT_DELETED, null, null, null, now);
+	}
+
+	private void insert(SecurityEventType type, UUID userId, UUID sessionId, String device, Instant now) {
 		jdbc.sql("""
 				INSERT INTO security_events (id, user_id, session_id, type, device_name, occurred_at)
 				VALUES (:id, :userId, :sessionId, :type, :device, :now)
@@ -37,7 +46,7 @@ class JdbcSecurityEvents implements SecurityEvents {
 			.param("userId", userId)
 			.param("sessionId", sessionId)
 			.param("type", type.name())
-			.param("device", device.value())
+			.param("device", device)
 			.param("now", now.atOffset(ZoneOffset.UTC))
 			.update();
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

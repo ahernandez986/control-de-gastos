@@ -12,6 +12,9 @@ enum PublicRoute {
 
 	LOGIN_EXCHANGE(10, 60),
 
+	/** Apart from the login, so that neither can use up the attempts of the other. */
+	REAUTHENTICATION_START(10, 60),
+
 	/** The app refreshes every 15 minutes, and people on one network share the address. */
 	REFRESH(30, 120),
 

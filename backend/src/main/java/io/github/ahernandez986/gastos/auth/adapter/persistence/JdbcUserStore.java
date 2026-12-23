@@ -59,6 +59,32 @@ class JdbcUserStore implements UserStore {
 			.update() == 1;
 	}
 
+	@Override
+	public boolean hasGoogleAccount(UUID userId, String sub) {
+		return jdbc.sql("""
+				SELECT EXISTS (SELECT FROM user_identities
+				               WHERE user_id = :userId AND provider = 'GOOGLE' AND sub = :sub)
+				""").param("userId", userId).param("sub", sub).query(Boolean.class).single();
+	}
+
+	/**
+	 * First locks what others lock before they need the user: a login updates the identity and then
+	 * inserts a code, and an exchange uses the code and then inserts a session. With the identity
+	 * locked, no login can add another code.
+	 */
+	@Override
+	public void delete(UUID userId) {
+		jdbc.sql("SELECT id FROM user_identities WHERE user_id = :id ORDER BY id FOR UPDATE")
+			.param("id", userId)
+			.query(UUID.class)
+			.list();
+		jdbc.sql("SELECT id FROM login_codes WHERE user_id = :id ORDER BY id FOR UPDATE")
+			.param("id", userId)
+			.query(UUID.class)
+			.list();
+		jdbc.sql("DELETE FROM users WHERE id = :id").param("id", userId).update();
+	}
+
 	private static Instant instant(ResultSet row, String column) throws SQLException {
 		OffsetDateTime date = row.getObject(column, OffsetDateTime.class);
 		return date == null ? null : date.toInstant();

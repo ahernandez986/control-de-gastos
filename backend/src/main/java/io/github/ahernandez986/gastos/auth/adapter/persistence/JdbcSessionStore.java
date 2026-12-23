@@ -116,6 +116,29 @@ class JdbcSessionStore implements SessionStore {
 	}
 
 	@Override
+	public Optional<DeviceName> lockIfOpen(UUID userId, UUID sessionId, Instant now) {
+		return jdbc.sql("""
+				SELECT device_name FROM sessions
+				WHERE id = :id AND user_id = :userId AND revoked_at IS NULL AND expires_at > :now
+				FOR UPDATE
+				""")
+			.param("id", sessionId)
+			.param("userId", userId)
+			.param("now", now.atOffset(ZoneOffset.UTC))
+			.query((row, index) -> new DeviceName(row.getString("device_name")))
+			.optional();
+	}
+
+	/** In the same order as lockOpen. */
+	@Override
+	public void lockAll(UUID userId) {
+		jdbc.sql("SELECT id FROM sessions WHERE user_id = :userId ORDER BY id FOR UPDATE")
+			.param("userId", userId)
+			.query(UUID.class)
+			.list();
+	}
+
+	@Override
 	public Optional<DeviceName> revoke(UUID userId, UUID sessionId, RevocationReason reason, Instant now) {
 		Optional<DeviceName> device = jdbc.sql("""
 				UPDATE sessions SET revoked_at = :now, revocation_reason = :reason

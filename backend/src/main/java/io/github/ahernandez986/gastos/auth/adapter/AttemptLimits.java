@@ -40,6 +40,8 @@ class AttemptLimits implements RefreshLimit {
 
 	private final Counters<UUID> requests;
 
+	private final Counters<UUID> reauthentications;
+
 	/** The time only moves forward, unlike the clock of the system. */
 	AttemptLimits(ClientAddress clientAddress, Ticker ticker) {
 		this.clientAddress = clientAddress;
@@ -61,6 +63,7 @@ class AttemptLimits implements RefreshLimit {
 			global.put(route, bucket(route.global, route.period, false));
 		}
 		this.refreshes = new Counters<>(10, REFRESH_PERIOD, false, ticker);
+		this.reauthentications = new Counters<>(5, Duration.ofMinutes(10), false, ticker);
 		this.requests = new Counters<>(60, Duration.ofMinutes(1), false, ticker);
 	}
 
@@ -82,6 +85,11 @@ class AttemptLimits implements RefreshLimit {
 	 */
 	void countRequest(UUID sessionId) {
 		requests.count(sessionId);
+	}
+
+	/** Besides the previous one. */
+	void countReauthentication(UUID sessionId) {
+		reauthentications.count(sessionId);
 	}
 
 	/** Addresses remembered for a route. */
