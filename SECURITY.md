@@ -58,7 +58,15 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | API9 | Every route matches the OpenAPI contract, and the contract has no route the API lacks | `ContractTests` |
 | ASVS V9.1.1, V9.1.2, V9.2.1, V9.2.3 | Access tokens need a known key, ES256, and a valid issuer, audience and dates | `AccessTokenTests`, `ContractTests` |
 | ASVS V8.2.1 | Only authorized and verified emails can sign in, and a rejected one leaves no data in the database or the logs | `GoogleLoginTests`, `AuthorizedEmailsTests` |
+| ASVS V6.8.2, V10.5.1, V10.5.2, V10.5.4 | An ID token needs the signature of Google, this client as audience and the nonce of that login. The user is the `sub`, never the email | `GoogleLoginTests` |
+| ASVS V10.1.2, V10.2.1 | Every login has its own `state`, nonce and PKCE verifier, and the app checks its own `state` before exchanging a code | `GoogleLoginTests`, `login.test.tsx` |
+| ASVS V10.4.1, V10.4.2, V10.4.3, V10.4.6 | Exact return addresses, and a 60-second code that works once, only with its S256 verifier. Using it again with the verifier closes the session that it opened, while the purge has not deleted the code | `GoogleLoginTests` |
 | ASVS V7.2.4, V7.4.1, V10.4.5 | New session on login, logout ends it, refresh tokens rotate, and reuse closes the session | `SessionTests`, `GoogleLoginTests` |
+| ASVS V7.3.2, V10.4.8 | A session and its tokens end 15 days after the login, used or not. There is no shorter limit for inactivity | `SessionTests`, `AccessTokenClaimsTests` |
+| ASVS V7.4.2 | Deleting the account rejects every token of the user at once | `AccountDeletionTests` |
+| ASVS V10.4.9 | The user sees their open sessions in the app and closes one or all the others | `SessionTests`, `security.test.tsx` |
+| ASVS V14.2.1 | No token, email or name in an address. A token in the URL is ignored | `GoogleLoginTests`, `ContractTests` |
+| ASVS V16.3.1, V16.3.2 | Successful logins, sign-outs and reauthentications leave a security event. Rejected logins, exchanges, refreshes, reauthentications and requests (401, 403 and 429) are counted by kind, with at most one log line per minute and kind, and no personal data. Successful refreshes only update the last use of the session | `LimitTests`, `RejectionLogTests`, `SessionTests`, `GoogleLoginTests` |
 | ASVS V6.1.1, V2.4.1, API4 | Login, exchange, refresh, demo, reauthentication and session routes limit their attempts, and public routes, reauthentication and the acceptance of the privacy notice reject large bodies. The [threat model](docs/threat-model.md) explains what the limits do not prevent | `LimitTests`, `DemoTests`, `AttemptLimitsTests`, `ClientAddressTests` |
 | ASVS V8.2.2, API1 | A user, also a demo, reads and changes only their own data. Every operation with a token has an attack between two users, and one without it fails the build | `IsolationTests`, `SessionTests`, `PurgeTests` |
 | ASVS V8.2.1, V8.2.2, API1, API5 | Without the current privacy notice the API refuses every operation except a closed list, and a user reads and changes only their own profile and acceptance | `PrivacyNoticeTests` |
@@ -71,18 +79,14 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 
 | Requirement | Control | Phase |
 |---|---|---|
-| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 2 and 3 |
+| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 3 |
 | ASVS V8.2.1, API5 | The capture token can only register notifications | 5 |
-| ASVS V10.4.1, V10.4.2, V10.4.3, V10.4.6 | Exact return addresses, single-use 60-second code, PKCE | 2 |
-| ASVS V10.4.9 | The user closes sessions from the app. The API already does it | 2 |
 | ASVS V6.8.4, V10.3.4 | Recent Google login to create a capture token | 5 |
 | ASVS V6.1.1, V2.4.1, API4 | Rate limits on capture | 5 |
-| ASVS V14.2.1 | No token or personal data in URLs | 2 |
-| ASVS V16.3.1, V16.3.2 | Login events and failed authorization attempts are logged | 2 |
 | API3, ASVS V15.3.1 | Responses only return documented fields | 3 |
 | API10 | Output from Gemini is validated before it is used | 6 |
 | ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Today Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM | Partly in place |
 
-**Not met by decision:** ASVS V10.4.8 asks for an absolute expiration of refresh tokens. Here a session lasts 30 days from its last use, without an absolute limit. The [threat model](docs/threat-model.md) explains the remaining risk.
+**Met in part, by decision:** ASVS V7.5.2 asks for authentication before closing sessions. The app asks for the passcode of the iPhone, but only the phone checks it, so the API does not require it from someone with a stolen token. Asking Google instead would slow down whoever is throwing an intruder out. The [threat model](docs/threat-model.md) explains the remaining risk.
 
 This table grows with each phase. A row moves to the first table only when a test proves it.
