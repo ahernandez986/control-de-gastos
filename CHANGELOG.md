@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.17.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.16.0...v0.17.0) (2026-12-23)
+
+
+### Features
+
+* **auth:** read the token names and the attempt limits from the configuration ([e79d82e](https://github.com/ahernandez986/control-de-gastos/commit/e79d82ed98f3dc115fcbdb61133aa30251d1005a)), closes [#85](https://github.com/ahernandez986/control-de-gastos/issues/85)
+
+
+### Bug fixes
+
+* **auth:** read a limit period without a unit in minutes ([6d9385b](https://github.com/ahernandez986/control-de-gastos/commit/6d9385bf3c4ea95f2022f45386e5b1ca549b8083)), closes [#85](https://github.com/ahernandez986/control-de-gastos/issues/85)
+
+
+### Documentation
+
+* propose reading the values of each app from the configuration ([59116fb](https://github.com/ahernandez986/control-de-gastos/commit/59116fb27748a0ad00e0bf2ff460e682c90fae3a)), closes [#85](https://github.com/ahernandez986/control-de-gastos/issues/85)
+* record the reviews of the login configuration ([e8a2c9c](https://github.com/ahernandez986/control-de-gastos/commit/e8a2c9c0d5bd11c1d97d10068271ef853bd36a0f)), closes [#85](https://github.com/ahernandez986/control-de-gastos/issues/85)
+
 ## [0.16.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.15.1...v0.16.0) (2026-12-23)
 
 
