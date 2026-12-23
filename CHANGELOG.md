@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.14.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.13.0...v0.14.0) (2026-12-23)
+
+
+### Features
+
+* **mobile:** add navigation, sign-in and the welcome screen ([f8ccf66](https://github.com/ahernandez986/control-de-gastos/commit/f8ccf66429ed6bf8932488195f6d1dde955b0f7a))
+
+
+### Bug fixes
+
+* **mobile:** bind the session to its server and apply the reviews ([064b556](https://github.com/ahernandez986/control-de-gastos/commit/064b55679c6b4503f96037875cdc5f88d5874901))
+* **mobile:** keep the labels of the bar whole ([8abfa0a](https://github.com/ahernandez986/control-de-gastos/commit/8abfa0a8d5660afd9358798fe59634fe531a066f))
+
+
+### Documentation
+
+* describe the app session and record task 2.15 ([361a360](https://github.com/ahernandez986/control-de-gastos/commit/361a360ea61385f13030219c10b6b4ccb2ab5e04))
+* describe the remaining risks of the app session ([7a32bcd](https://github.com/ahernandez986/control-de-gastos/commit/7a32bcd021f4b4ce8865bc4432a7af2533305b4e))
+* explain the forced versions of the app ([0333fb9](https://github.com/ahernandez986/control-de-gastos/commit/0333fb9c35aae2e103c4e39b6451416f549e8e5c))
+* record the reviews of task 2.15 ([5baaf61](https://github.com/ahernandez986/control-de-gastos/commit/5baaf61b9dc0429ace489d807d88d1569397afda))
+
+
+### Tests
+
+* **mobile:** sign out while a rejected request renews the session ([c3d89ff](https://github.com/ahernandez986/control-de-gastos/commit/c3d89ffb8fd852c7358297b0dcb2267e87e001b5))
+
+
+### Build and dependencies
+
+* **mobile:** use the patched css-what and domutils ([41e124c](https://github.com/ahernandez986/control-de-gastos/commit/41e124cf32dfa1fc9df9334becd4694e9ba43549))
+
 ## [0.13.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.12.0...v0.13.0) (2026-12-23)
 
 
