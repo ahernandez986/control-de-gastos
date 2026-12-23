@@ -1,8 +1,6 @@
 package io.github.ahernandez986.gastos;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 
 import java.net.http.HttpResponse;
 import java.sql.Connection;
@@ -30,7 +28,6 @@ import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.UserDeletedEvent;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
-import io.github.ahernandez986.gastos.auth.application.SecurityEvents;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +44,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -74,15 +71,22 @@ class AccountDeletionTests {
 		/** Static, because Spring wraps this class. */
 		static final List<UUID> USERS = new CopyOnWriteArrayList<>();
 
+		static volatile boolean failing;
+
 		@TransactionalEventListener
 		void on(UserDeletedEvent event) {
 			USERS.add(event.userId());
 		}
 
-	}
+		/** The last moment when the transaction can fail, after every step of the deletion. */
+		@TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+		void beforeCommit(UserDeletedEvent event) {
+			if (failing) {
+				throw new IllegalStateException("invented private text");
+			}
+		}
 
-	@MockitoSpyBean
-	SecurityEvents events;
+	}
 
 	/** It would delete the expired rows while these tests look at them. */
 	@MockitoBean
@@ -110,6 +114,7 @@ class AccountDeletionTests {
 	void emptyTables() {
 		jdbc.execute("TRUNCATE users, security_events CASCADE");
 		Deletions.USERS.clear();
+		Deletions.failing = false;
 		now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
 		clock.stopAt(now);
 	}
@@ -309,9 +314,21 @@ class AccountDeletionTests {
 		assertInvalid(app.exchangeReauthentication(phone, code, FakeGoogle.random()));
 		assertInvalid(app.exchangeReauthentication(phone, code, app.verifier));
 
-		assertInvalid(app.post(LoginFlow.REAUTH_EXCHANGE, "{\"code\":\"" + code + "\"}", phone.accessToken()));
 		assertThat(count("reauthentication_permissions")).isZero();
 		assertThat(eventTypes()).containsExactly("SIGNED_IN");
+	}
+
+	/** Rejected by its format, so the code still works. */
+	@Test
+	void anExchangeWithoutAVerifierDoesNotSpendTheCode() throws Exception {
+		Phone phone = signIn();
+		LoginFlow app = app();
+		String code = app.reauthenticationCode(phone, PERSON);
+
+		assertInvalid(app.post(LoginFlow.REAUTH_EXCHANGE, "{\"code\":\"" + code + "\"}", phone.accessToken()));
+		assertInvalid(app.exchangeReauthentication(phone, code, "short"));
+
+		assertThat(app.exchangeReauthentication(phone, code, app.verifier).statusCode()).isEqualTo(200);
 	}
 
 	@Test
@@ -465,12 +482,11 @@ class AccountDeletionTests {
 		Phone phone = signIn();
 		String permission = app().permission(phone, PERSON);
 		String before = everything();
-		doThrow(new IllegalStateException("invented private text")).doCallRealMethod()
-			.when(events)
-			.writeAccountDeleted(any());
+		Deletions.failing = true;
 
 		assertThat(app().deleteAccount(phone, permission).statusCode()).isEqualTo(500);
 
+		Deletions.failing = false;
 		assertThat(everything()).isEqualTo(before);
 		assertThat(Deletions.USERS).isEmpty();
 		assertThat(me(phone)).isEqualTo(200);
