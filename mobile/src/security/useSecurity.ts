@@ -22,10 +22,19 @@ type Failure = 'offline' | 'unavailable';
 
 const NOT_CLOSED = {
   'no-answer': 'El servidor no respondió, así que no sabemos si se cerró. Revisa la lista e inténtalo de nuevo.',
-  error: 'El servidor no pudo cerrarla. Inténtalo de nuevo en unos minutos.',
+  error: 'El servidor no pudo cerrar la sesión. Inténtalo de nuevo en unos minutos.',
 };
 
-const NOT_CONFIRMED = 'No pudimos confirmar que eres tú, así que no cerramos nada. Inténtalo de nuevo.';
+const OTHERS_NOT_CLOSED = {
+  'no-answer': 'El servidor no respondió, así que no sabemos si se cerraron. Revisa la lista e inténtalo de nuevo.',
+  error: 'El servidor no pudo cerrar las demás sesiones. Inténtalo de nuevo en unos minutos.',
+};
+
+const NOT_CONFIRMED: Record<'cancelled' | 'interrupted' | 'failed', Message | null> = {
+  cancelled: null,
+  interrupted: { text: 'La confirmación se interrumpió, así que no cerramos nada.' },
+  failed: { text: 'No pudimos confirmar que eres tú, así que no cerramos nada. Inténtalo de nuevo.', failed: true },
+};
 
 async function request({ client }: Session): Promise<SecurityData | Failure> {
   const [sessions, events] = await Promise.all([
@@ -65,19 +74,20 @@ export function useSecurity(session: Session) {
     void load();
   }, [load]);
 
-  /** Closes the session with that id, or all the others without one, if the phone confirms who asks. */
+  /** Closes that session, or all the others without one, if the phone confirms who asks. */
   const close = useCallback(
-    async (id?: string) => {
+    async (one?: DeviceSession) => {
+      const id = one?.id;
       if (busy.current) {
         return;
       }
       busy.current = true;
       setMessage(null);
-      const owner = await confirmOwner();
+      const owner = await confirmOwner(
+        `Confirma que eres tú para cerrar ${one ? `la sesión de ${one.deviceName}` : 'las demás sesiones'}.`,
+      );
       if (owner !== 'confirmed') {
-        if (owner === 'failed') {
-          setMessage({ text: NOT_CONFIRMED, failed: true });
-        }
+        setMessage(NOT_CONFIRMED[owner]);
         busy.current = false;
         return;
       }
@@ -100,7 +110,8 @@ export function useSecurity(session: Session) {
         );
         setMessage({ text: id ? 'La sesión se cerró.' : 'Las demás sesiones se cerraron.' });
       } else {
-        setMessage({ text: NOT_CLOSED[result.kind === 'error' ? 'error' : 'no-answer'], failed: true });
+        const texts = id ? NOT_CLOSED : OTHERS_NOT_CLOSED;
+        setMessage({ text: texts[result.kind === 'error' ? 'error' : 'no-answer'], failed: true });
       }
       await load();
       setClosing(null);

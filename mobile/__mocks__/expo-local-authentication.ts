@@ -7,5 +7,5 @@ export const getEnrolledLevelAsync = jest.fn(async () => SecurityLevel.SECRET);
 
 /** The person enters the right passcode, unless a test says otherwise. */
 export const authenticateAsync = jest.fn(
-  async (): Promise<{ success: true } | { success: false; error: string }> => ({ success: true }),
+  async (_options: object): Promise<{ success: true } | { success: false; error: string }> => ({ success: true }),
 );

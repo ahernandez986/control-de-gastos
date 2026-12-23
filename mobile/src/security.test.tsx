@@ -93,23 +93,31 @@ describe('security', () => {
     };
     const BUTTONS = ['Cerrar la sesión de iPad', 'Cerrar las demás sesiones'];
 
-    it.each(BUTTONS)('is needed for "%s"', async (button) => {
+    it.each([
+      [BUTTONS[0]!, 'Confirma que eres tú para cerrar la sesión de iPad.'],
+      [BUTTONS[1]!, 'Confirma que eres tú para cerrar las demás sesiones.'],
+    ])('is needed for "%s"', async (button, promptMessage) => {
       let answer: (result: { success: true }) => void = () => {};
       passcode.authenticateAsync.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
       const { closed } = await askToClose(button);
-      expect(passcode.authenticateAsync).toHaveBeenCalledTimes(1);
+      expect(passcode.authenticateAsync.mock.calls).toEqual([[{ promptMessage, cancelLabel: 'Cancelar' }]]);
       expect(closed()).toBe(0);
 
       await act(async () => answer({ success: true }));
       expect(closed()).toBe(1);
     });
 
-    it.each(['user_cancel', 'system_cancel', 'app_cancel'])('closes nothing after %s', async (error) => {
+    it.each([
+      ['user_cancel', 0],
+      ['system_cancel', 1],
+      ['app_cancel', 1],
+    ])('closes nothing after %s', async (error, explained) => {
       passcode.authenticateAsync.mockResolvedValueOnce({ success: false, error });
       const { closed } = await askToClose(BUTTONS[0]!);
 
       expect(closed()).toBe(0);
       expect(screen.queryByText(/No pudimos confirmar/)).toBeNull();
+      expect(screen.queryAllByText('La confirmación se interrumpió, así que no cerramos nada.')).toHaveLength(explained);
       await press(BUTTONS[0]!);
       await chooseInAlert('Cerrar');
       expect(closed()).toBe(1);
@@ -189,8 +197,25 @@ describe('security', () => {
     expect(screen.getByText('Cerrando…')).toBeTruthy();
     await act(async () => revoke.send(problem(503)));
 
-    expect(await screen.findByText(/El servidor no pudo cerrarla/)).toHaveStyle({ color: '#A63A32' });
+    expect(await screen.findByText(/El servidor no pudo cerrar la sesión/)).toHaveStyle({ color: '#A63A32' });
     expect(await screen.findByRole('button', { name: 'Cerrar la sesión de iPad' })).toBeEnabled();
+  });
+
+  it.each([
+    [problem(503), /no pudo cerrar las demás sesiones/],
+    [noAnswer, /no sabemos si se cerraron/],
+  ])('speaks of all the others if they could not be closed', async (answer, text) => {
+    fakeServer({
+      ...account,
+      [ROUTES.sessions]: [sessions(phone, ipad)],
+      [ROUTES.events]: [events()],
+      [ROUTES.revokeOthers]: [answer],
+    });
+    await open('/security');
+    await press('Cerrar las demás sesiones');
+    await chooseInAlert('Cerrar');
+
+    expect(await screen.findByText(text)).toBeTruthy();
   });
 
   it('checks the list again if it does not know whether the session was closed', async () => {

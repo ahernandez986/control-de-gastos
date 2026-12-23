@@ -24,7 +24,7 @@ import { describeEvent } from './events';
 import { useSecurity } from './useSecurity';
 
 const FIRST_EVENTS = 10;
-const PASSCODE = 'Si tu dispositivo tiene código, te lo pediremos.';
+const PASSCODE = 'Si este dispositivo tiene código de desbloqueo, te lo pediremos.';
 
 interface Props {
   session: Session;
@@ -37,9 +37,9 @@ export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
   const { data, failure, message, closing, retry, close } = useSecurity(session);
   const slow = useSlow(closing !== null);
 
-  const confirmOne = ({ id, deviceName }: DeviceSession) =>
-    confirm(`¿Cerrar la sesión de ${deviceName}?`, `Para volver a usar la app ahí, habrá que entrar de nuevo. ${PASSCODE}`, () =>
-      close(id),
+  const confirmOne = (one: DeviceSession) =>
+    confirm(`¿Cerrar la sesión de ${one.deviceName}?`, `Para volver a usar la app ahí, habrá que entrar de nuevo. ${PASSCODE}`, () =>
+      close(one),
     );
   const confirmOthers = () =>
     confirm('¿Cerrar las demás sesiones?', `Solo quedará abierta la de este dispositivo. ${PASSCODE}`, () => close());
@@ -49,20 +49,25 @@ export function SecurityScreen({ session, onBack, onDeleteAccount }: Props) {
       <DemoBanner />
       <BackButton onPress={onBack} />
       {data ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Seguridad
-          </Text>
-          <Banner message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} />
-          <Sessions
-            closing={closing}
-            onClose={confirmOne}
-            onCloseOthers={confirmOthers}
-            sessions={data.sessions}
-          />
-          <Activity events={data.events} />
-          {!demo && <DangerTextButton label="Borrar mi cuenta" onPress={onDeleteAccount} />}
-        </ScrollView>
+        <>
+          {/* Outside the scroll, so that it is seen from the last button too. */}
+          <View style={styles.banner}>
+            <Banner message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} />
+          </View>
+          <ScrollView contentContainerStyle={styles.content}>
+            <Text accessibilityRole="header" style={styles.title}>
+              Seguridad
+            </Text>
+            <Sessions
+              closing={closing}
+              onClose={confirmOne}
+              onCloseOthers={confirmOthers}
+              sessions={data.sessions}
+            />
+            <Activity events={data.events} />
+            {!demo && <DangerTextButton label="Borrar mi cuenta" onPress={onDeleteAccount} />}
+          </ScrollView>
+        </>
       ) : failure ? (
         <StatusView tone="danger" {...CONNECTION_MESSAGES[failure]}>
           <Button label="Reintentar" onPress={retry} />
@@ -160,6 +165,7 @@ function Activity({ events }: { events: SecurityEvent[] }) {
 }
 
 const styles = StyleSheet.create({
+  banner: { paddingHorizontal: spacing.large },
   content: { gap: spacing.medium, padding: spacing.large },
   title: { ...typography.title, color: colors.text },
   row: { alignItems: 'center', flexDirection: 'row', gap: spacing.compact, paddingVertical: spacing.compact },
