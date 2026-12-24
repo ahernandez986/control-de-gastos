@@ -1,3 +1,4 @@
+import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import Receipt from 'lucide-react-native/icons/receipt';
 import { useState } from 'react';
@@ -14,6 +15,7 @@ import { colors, spacing, typography } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Choice } from '../ui/Choice';
+import { confirm } from '../ui/confirm';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { DatePicker } from '../ui/DatePicker';
@@ -24,6 +26,7 @@ import { pesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { TextField } from '../ui/TextField';
+import { useAnnouncement } from '../ui/useAnnouncement';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { CATEGORIES } from './categories';
 import { MAX_MERCHANT, accountOf, paymentOptions, usualPayment } from './purchaseForm';
@@ -101,14 +104,16 @@ const OTHER = 'other';
 
 const NO_CATEGORY = 'Sin categoría';
 
-function Form({ data, purchase: { form, change, errors, message, saving, save }, onBack }: FormProps) {
+function Form({ data, purchase, onBack }: FormProps) {
+  const { form, change, errors, message, saving, uncertain, save } = purchase;
   const demo = useDemo();
   const slow = useSlow(saving);
   const [calendar, setCalendar] = useState(false);
   const { today, accounts } = data;
   const payments = paymentOptions(accounts);
-  // The chosen one may be gone after loading the accounts again.
-  const payment = payments.find(({ value }) => value === form.payment)?.value ?? usualPayment(data);
+  // The chosen one may be gone after loading the accounts again. Then the person chooses, not the app.
+  const payment =
+    form.payment === null ? usualPayment(data) : (payments.find(({ value }) => value === form.payment)?.value ?? null);
   const account = accounts.find(({ id }) => payment !== null && id === accountOf(payment));
   const first = account?.startsOn ?? today;
   const yesterday = addDays(today, -1);
@@ -118,12 +123,24 @@ function Form({ data, purchase: { form, change, errors, message, saving, save },
     ...(yesterday >= first ? [{ value: yesterday, label: 'Ayer' }] : []),
     ...(yesterday > first ? [{ value: OTHER, label: 'Otra fecha' }] : []),
   ];
-  const another = calendar || !days.some(({ value }) => value === date);
   // Another account may have started later.
-  const valid = date >= first && date <= today;
+  const valid = !account || (date >= first && date <= today);
+  const problem = valid ? null : `Esta cuenta empieza el ${calendarDate(first)}. Elige otra fecha.`;
+  useAnnouncement(problem);
+  const usual = days.find(({ value }) => value === date);
+  const another = account !== undefined && valid && (!usual || (calendar && days.length > 2));
+  const leave = () =>
+    uncertain
+      ? confirm(
+          'No sabemos si se guardó',
+          'Si sales, revisa tu gasto antes de registrarla otra vez: podría duplicarse.',
+          'Salir',
+          onBack,
+        )
+      : onBack();
 
   return (
-    <FormScreen busy={saving} message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} onBack={onBack}>
+    <FormScreen busy={saving} message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} onBack={leave}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
           Nueva compra
@@ -166,28 +183,30 @@ function Form({ data, purchase: { form, change, errors, message, saving, save },
               setCalendar(day === OTHER);
               if (day !== OTHER) {
                 change({ date: day });
+              } else if (!valid) {
+                change({ date: first });
               }
             }}
             options={days}
-            value={another ? OTHER : date}
+            value={another ? OTHER : (usual?.value ?? null)}
           />
-          {another && valid && (
-            <View>
-              <Text style={styles.lead}>Fecha de la compra: {calendarDate(date)}</Text>
-              <DatePicker
-                disabled={saving}
-                first={first}
-                label="Fecha de la compra"
-                last={today}
-                onChange={(day) => change({ date: day })}
-                value={date}
-              />
-            </View>
+          {/* Also for "Hoy": the form may have been open since yesterday. */}
+          {valid && <Text style={styles.lead}>Fecha de la compra: {calendarDate(date)}</Text>}
+          {another && (
+            <DatePicker
+              disabled={saving}
+              first={first}
+              label="Fecha de la compra"
+              last={today}
+              onChange={(day) => change({ date: day })}
+              value={date}
+            />
           )}
-          {!valid && (
-            <Text accessibilityLiveRegion="polite" style={styles.problem}>
-              Esta cuenta empieza el {calendarDate(first)}. Elige otra fecha.
-            </Text>
+          {problem && (
+            <View accessible style={styles.problem}>
+              <CircleAlert color={colors.danger} size={16} strokeWidth={2} />
+              <Text style={styles.problemText}>{problem}</Text>
+            </View>
           )}
           <ExpandableChoice
             disabled={saving}
@@ -213,6 +232,7 @@ const styles = StyleSheet.create({
   heading: { gap: spacing.small },
   title: { ...typography.title, color: colors.text },
   lead: { ...typography.description, color: colors.textMuted },
-  problem: { ...typography.description, color: colors.danger },
+  problem: { alignItems: 'center', flexDirection: 'row', gap: spacing.tiny },
+  problemText: { ...typography.description, color: colors.danger, flex: 1 },
   fields: { gap: spacing.medium, paddingVertical: spacing.compact },
 });

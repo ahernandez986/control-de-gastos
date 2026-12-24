@@ -41,11 +41,14 @@ interface Props {
 }
 
 export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount, onCards }: Props) {
-  const { data, failure, retry } = useAccounts(session);
+  const { data, failure, loading, retry } = useAccounts(session);
   const seen = useSeen(saved?.id);
   const open = data?.accounts.filter(({ archived }) => !archived) ?? [];
   const account =
     open.find(({ id }) => id === accountId) ?? open.find(({ id }) => id === data?.lastUsed?.accountId) ?? open[0];
+  const savedBanner = saved && !seen && (
+    <Banner message={{ text: saved.earlierPeriod ? SAVED_EARLIER : SAVED }} />
+  );
 
   return (
     <Screen edges={['top', 'left', 'right']}>
@@ -53,13 +56,10 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
       <Text accessibilityRole="header" style={styles.title}>
         Tu corte actual
       </Text>
-      {saved && !seen && (
-        <View style={styles.banner}>
-          <Banner message={{ text: saved.earlierPeriod ? SAVED_EARLIER : SAVED }} />
-        </View>
-      )}
+      {!account && savedBanner && <View style={styles.banner}>{savedBanner}</View>}
       {account ? (
         <ScrollView contentContainerStyle={styles.content}>
+          {savedBanner}
           <Banner message={failure ? { text: NOT_UPDATED, failed: true } : null} />
           {failure && <Button compact kind="secondary" label="Reintentar" onPress={retry} />}
           {open.length > 1 && (
@@ -72,7 +72,9 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
             />
           )}
           <Spending account={account} named={open.length === 1} />
-          {account.spent === '0.00' && (
+          {loading && <Text style={styles.note}>Actualizando tu gasto…</Text>}
+          {/* Not while it may be out of date: the person could record the same purchase again. */}
+          {!loading && !failure && account.spent === '0.00' && (
             <Text style={styles.note}>Aún no hay compras en este corte. Registra una con el botón +.</Text>
           )}
         </ScrollView>
@@ -112,7 +114,7 @@ function Spending({ account: { alias, bank, spent, currentPeriod }, named }: Spe
           </Text>
         )}
         <Text style={styles.label}>Gasto del corte</Text>
-        <Text style={styles.amount}>{pesos(spent)}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>{pesos(spent)}</Text>
         <Text style={styles.detail}>Es lo que has registrado; puede no coincidir con tu banco.</Text>
       </View>
       <PeriodDates period={currentPeriod} />
