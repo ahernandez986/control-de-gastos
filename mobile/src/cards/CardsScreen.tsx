@@ -68,6 +68,7 @@ export function CardsScreen({ session, onAdd }: { session: Session; onAdd: () =>
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
           <Banner message={failure ? { text: NOT_UPDATED, failed: true } : null} />
+          {failure && <Button compact kind="secondary" label="Reintentar" onPress={retry} />}
           {accounts.map((account) => (
             <Account account={account} key={account.id} />
           ))}
@@ -102,10 +103,10 @@ function Account({ account }: { account: CreditAccount }) {
         <DateOf label={`Corte${estimated}`} value={calendarDate(period.cutoff)} />
         <DateOf label="Pago estimado" value={calendarDate(period.paymentDue)} />
       </View>
-      {period.partial && (
-        <Text style={[styles.warning, styles.gap]}>Corte parcial: cuenta desde el {calendarDate(period.start)}.</Text>
-      )}
       {!period.calendarKnown && <Text style={[styles.detail, styles.gap]}>{CALENDAR_UNKNOWN}</Text>}
+      {period.partial && (
+        <Text style={[styles.partial, styles.gap]}>Corte parcial: cuenta desde el {calendarDate(period.start)}.</Text>
+      )}
       {notificationEnding && <Ending ending={notificationEnding} name="Cuenta" />}
       {account.cards.map((card) => (
         <Ending detail={card.alias} ending={card.ending} key={card.id} name={CARD_TYPES[card.type]} type={card.type} />
@@ -180,12 +181,12 @@ const styles = StyleSheet.create({
   stacked: { flexDirection: 'column' },
   date: { flexGrow: 1, gap: spacing.tiny },
   value: { ...typography.bodyStrong, color: colors.text },
-  warning: {
+  partial: {
     ...typography.small,
     alignSelf: 'flex-start',
-    backgroundColor: colors.warningSoft,
+    backgroundColor: colors.primarySoft,
     borderRadius: radius.badge,
-    color: colors.warning,
+    color: colors.primaryStrong,
     overflow: 'hidden',
     paddingHorizontal: spacing.small,
     paddingVertical: spacing.tiny,

@@ -22,7 +22,7 @@ export interface AccountForm {
   cards: CardForm[];
 }
 
-/** The problem of each field. The ones of the cards are `card-` and their position. */
+/** The problem of each field. The ones of the cards are `card-` and their key. */
 export type FormErrors = Partial<Record<string, string>>;
 
 export const ALIAS_NOT_ALLOWED = 'Usa un nombre sin número de tarjeta ni vigencia.';
@@ -61,7 +61,8 @@ export function parseLimit(text: string): string | null {
 /** The server repeats this check with every kind of digit. */
 export function aliasIsAllowed(alias: string): boolean {
   const digits = alias.replace(/\D/g, '');
-  const expiry = /(^|\D)((0?[1-9]|1[0-2])\s*[/.\-–—_|]\s*|(0[1-9]|1[0-2])\s+)(20)?\d{2}(?!\d)/;
+  const expiry =
+    /(^|\D)((0?[1-9]|1[0-2])\s*[/.\-–—_|]+\s*(20)?\d{2}|(0[1-9]|1[0-2])\s+(20)?\d{2}|\d{2}(\s*[/.\-–—_|]+\s*|\s+)(0[1-9]|1[0-2]))(?!\d)/;
   return digits.length <= 4 && !expiry.test(alias);
 }
 
@@ -89,14 +90,24 @@ export function validate(form: AccountForm): FormErrors {
   if (form.limit.trim() && !parseLimit(form.limit)) {
     errors.limit = 'Escribe un monto mayor a cero, como 15,000.00, o déjalo vacío.';
   }
-  form.cards.forEach(({ ending }, index) => {
+  form.cards.forEach(({ key, ending }, index) => {
     if (!isEnding(ending)) {
-      errors[`card-${index}`] = `Escribe los últimos ${digits} dígitos.`;
+      errors[`card-${key}`] = `Escribe los últimos ${digits} dígitos.`;
     } else if (form.cards.findIndex((other) => other.ending === ending) !== index) {
-      errors[`card-${index}`] = 'Ya escribiste esta terminación.';
+      errors[`card-${key}`] = 'Ya escribiste esta terminación.';
     }
   });
   return errors;
+}
+
+/** After a change: what was fixed goes away, and nothing new is marked until the person goes on. */
+export function remainingErrors(errors: FormErrors, before: AccountForm, after: AccountForm): FormErrors {
+  const current = validate(after);
+  // The server can reject a name that this check accepts.
+  if (after.alias === before.alias) {
+    current.alias = errors.alias;
+  }
+  return Object.fromEntries(Object.entries(current).filter(([field, problem]) => problem && errors[field]));
 }
 
 /** Only for a form without errors. */

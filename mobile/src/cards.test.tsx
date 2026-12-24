@@ -1,5 +1,6 @@
 import { act, screen } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
+import { router } from 'expo-router';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
@@ -11,6 +12,12 @@ jest.mock('expo-font');
 jest.mock('./api/baseUrl');
 
 const person = { [ROUTES.me]: [profile()], [ROUTES.notice]: [notice()] };
+
+/** Each visit to the tab asks again. */
+async function visitHome() {
+  await act(async () => router.navigate('/'));
+  await act(async () => router.navigate('/cards'));
+}
 
 describe('cards', () => {
   beforeEach(() => {
@@ -62,6 +69,34 @@ describe('cards', () => {
     next(ROUTES.accounts, accounts());
     await press('Reintentar');
     expect(await screen.findByText('Aún no tienes cuentas')).toBeTruthy();
+  });
+
+  it('keeps the list and says so when it cannot be updated', async () => {
+    const { answer } = fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)] });
+    await open('/cards');
+    await screen.findByText('Clásica');
+    answer(ROUTES.accounts, noAnswer);
+    await visitHome();
+
+    expect(await screen.findByText(/Quizá no veas los últimos cambios/)).toBeTruthy();
+    expect(screen.getByText('Clásica')).toBeTruthy();
+    answer(ROUTES.accounts, accounts(banamex, banorte));
+    await press('Reintentar');
+    expect(await screen.findByText('Oro')).toBeTruthy();
+    expect(screen.queryByText(/Quizá no veas/)).toBeNull();
+  });
+
+  it('ignores an old answer that arrives after a new one', async () => {
+    const old = delayed();
+    const { answer } = fakeServer({ ...person, [ROUTES.accounts]: [old.answer] });
+    await open('/cards');
+    await screen.findByText('Conectando con el servidor…');
+    answer(ROUTES.accounts, accounts(banamex));
+    await visitHome();
+    expect(await screen.findByText('Clásica')).toBeTruthy();
+
+    await act(async () => old.send(accounts()));
+    expect(screen.getByText('Clásica')).toBeTruthy();
   });
 
   it('explains a slow server', async () => {

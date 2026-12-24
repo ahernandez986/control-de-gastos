@@ -14,6 +14,7 @@ interface Props<T extends string> {
   onChange: (value: T) => void;
   /** One option per row. */
   stacked?: boolean;
+  disabled?: boolean;
 }
 
 /** Chooses one of a few options, all of them visible. */
@@ -24,6 +25,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   stacked = false,
+  disabled = false,
 }: Props<T>) {
   const largeText = useLargeText();
   return (
@@ -36,13 +38,15 @@ export function Choice<T extends string>({
             <Pressable
               accessibilityLabel={`${spokenLabel}: ${option.label}`}
               accessibilityRole="radio"
-              accessibilityState={{ checked }}
+              accessibilityState={{ checked, disabled }}
+              disabled={disabled}
               key={option.value}
               onPress={() => onChange(option.value)}
               style={({ pressed }) => [
                 styles.option,
                 !(stacked || largeText) && styles.shared,
                 (checked || pressed) && styles.checked,
+                disabled && !checked && styles.disabled,
               ]}
             >
               {/* Not only the color tells it apart. */}
@@ -59,7 +63,8 @@ export function Choice<T extends string>({
 const styles = StyleSheet.create({
   group: { gap: spacing.small },
   label: { ...typography.label, color: colors.textMuted },
-  options: { flexDirection: 'row', gap: spacing.small },
+  // If they do not fit in a row, the last ones go below.
+  options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
   stacked: { flexDirection: 'column' },
   option: {
     alignItems: 'center',
@@ -74,8 +79,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.small,
     paddingVertical: spacing.small,
   },
-  shared: { flex: 1 },
+  shared: { flexGrow: 1 },
   checked: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
+  disabled: { opacity: 0.5 },
   text: { ...typography.label, color: colors.text, flexShrink: 1, textAlign: 'center' },
   checkedText: { color: colors.primaryStrong },
 });

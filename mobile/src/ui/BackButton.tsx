@@ -4,14 +4,16 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { colors, iconBox, spacing } from '../theme/tokens';
 
 /** At the top of the screens without a bar. */
-export function BackButton({ onPress }: { onPress: () => void }) {
+export function BackButton({ onPress, disabled = false }: { onPress: () => void; disabled?: boolean }) {
   return (
     <View style={styles.header}>
       <Pressable
         accessibilityLabel="Regresar"
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
+        disabled={disabled}
         onPress={onPress}
-        style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.back, pressed && styles.pressed, disabled && styles.disabled]}
       >
         <ChevronLeft color={colors.text} size={20} strokeWidth={2} />
       </Pressable>
@@ -32,4 +34,5 @@ const styles = StyleSheet.create({
     width: iconBox.back,
   },
   pressed: { backgroundColor: colors.neutralSoft },
+  disabled: { opacity: 0.5 },
 });

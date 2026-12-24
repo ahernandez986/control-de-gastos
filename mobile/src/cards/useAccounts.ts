@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { callApi } from '../api/callApi';
 import { listCreditAccounts, type CreditAccount } from '../api/generated';
@@ -9,10 +9,16 @@ import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 export function useAccounts(session: Session) {
   const [accounts, setAccounts] = useState<CreditAccount[] | null>(null);
   const [failure, setFailure] = useState<'offline' | 'unavailable' | null>(null);
+  const latest = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latest.current;
     const { client } = session;
     const result = await callApi((signal) => listCreditAccounts({ client, signal }), SESSION_TIMEOUT_MS);
+    // An older answer may arrive after a newer one, without the last account.
+    if (request !== latest.current) {
+      return;
+    }
     if (result.kind === 'ok') {
       setAccounts(result.data.accounts);
       setFailure(null);
@@ -21,7 +27,14 @@ export function useAccounts(session: Session) {
     }
   }, [session]);
 
-  useFocusEffect(useCallback(() => void load(), [load]));
+  useFocusEffect(
+    useCallback(() => {
+      // It may no longer be empty, and saying so could make the person add the same account again.
+      setAccounts((current) => (current?.length ? current : null));
+      setFailure(null);
+      void load();
+    }, [load]),
+  );
 
   const retry = useCallback(() => {
     setFailure(null);
