@@ -591,4 +591,4 @@ La primera pantalla de la fase: la pestaña Tarjetas y el alta de una cuenta de 
 
 **El borrado simultáneo**, pendiente desde el ADR 0011, se resolvió con un bloqueo del usuario en cada escritura. La misma comprobación cierra lo que RA-02 dejaba abierto para la Fase 3.
 
-**Reglas rotas a propósito.** Veintiuna en el backend, y todas se detectaron.
+**Reglas rotas a propósito.** Veintiuna en el backend y trece en la app. Una no se detectó: la pantalla podía llamar parcial a un corte completo. La prueba buscaba un texto demasiado exacto; se corrigió.
