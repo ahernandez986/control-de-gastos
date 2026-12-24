@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
+import CreditCard from 'lucide-react-native/icons/credit-card';
 import House from 'lucide-react-native/icons/house';
 import Settings from 'lucide-react-native/icons/settings';
 import { useWindowDimensions } from 'react-native';
@@ -32,15 +33,23 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Inicio',
-          tabBarAccessibilityLabel: 'Inicio, pestaña 1 de 2',
+          tabBarAccessibilityLabel: 'Inicio, pestaña 1 de 3',
           tabBarIcon: ({ color }) => <House color={color} size={22} strokeWidth={2} />,
+        }}
+      />
+      <Tabs.Screen
+        name="cards"
+        options={{
+          title: 'Tarjetas',
+          tabBarAccessibilityLabel: 'Tarjetas, pestaña 2 de 3',
+          tabBarIcon: ({ color }) => <CreditCard color={color} size={22} strokeWidth={2} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Ajustes',
-          tabBarAccessibilityLabel: 'Ajustes, pestaña 2 de 2',
+          tabBarAccessibilityLabel: 'Ajustes, pestaña 3 de 3',
           tabBarIcon: ({ color }) => <Settings color={color} size={22} strokeWidth={2} />,
         }}
       />

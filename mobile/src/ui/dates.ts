@@ -27,6 +27,18 @@ export function fullDate(iso: string): string {
   return `${dayAndMonth} ${year}`;
 }
 
+/** "8 ene 2027", from a date without a time, such as 2027-01-08. */
+export const calendarDate = (date: string): string => fullDate(`${date}T12:00:00-06:00`);
+
+/** The dates between both, without them. */
+export function datesBetween(first: string, last: string): string[] {
+  const dates: string[] = [];
+  for (let time = Date.parse(first) + DAY; time < Date.parse(last); time += DAY) {
+    dates.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
 /** "24 dic a las 7:30". */
 export function dateAndTime(iso: string): string {
   const { dayAndMonth, time } = local(Date.parse(iso));

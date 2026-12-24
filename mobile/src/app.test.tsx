@@ -123,8 +123,9 @@ describe('app', () => {
       storeSession();
       await open();
 
-      expect(await screen.findByLabelText('Inicio, pestaña 1 de 2')).toBeTruthy();
-      expect(screen.getByLabelText('Ajustes, pestaña 2 de 2')).toBeTruthy();
+      expect(await screen.findByLabelText('Inicio, pestaña 1 de 3')).toBeTruthy();
+      expect(screen.getByLabelText('Tarjetas, pestaña 2 de 3')).toBeTruthy();
+      expect(screen.getByLabelText('Ajustes, pestaña 3 de 3')).toBeTruthy();
     });
 
     it('stays open without network', async () => {

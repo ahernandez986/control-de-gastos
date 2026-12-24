@@ -1,0 +1,46 @@
+import { json } from './fakeServer';
+
+const period = {
+  number: 1,
+  start: '2026-12-11',
+  cutoff: '2027-01-08',
+  paymentDue: '2027-02-02',
+  confirmed: false,
+  partial: false,
+  calendarKnown: true,
+};
+export const banamex = {
+  id: '0b7ad0b0-0000-4000-8000-000000000001',
+  bank: 'BANAMEX',
+  alias: 'Clásica',
+  cutoffDay: 10,
+  paymentDays: 20,
+  spendingLimit: '15000.00',
+  startsOn: '2026-12-11',
+  cards: [
+    { id: '0b7ad0b0-0000-4000-8000-000000000011', ending: '111', type: 'PHYSICAL' },
+    { id: '0b7ad0b0-0000-4000-8000-000000000012', ending: '222', type: 'VIRTUAL', alias: 'En línea' },
+  ],
+  currentPeriod: period,
+};
+export const banorte = {
+  ...banamex,
+  id: '0b7ad0b0-0000-4000-8000-000000000002',
+  bank: 'BANORTE',
+  alias: 'Oro',
+  spendingLimit: undefined,
+  notificationEnding: '4444',
+  cards: [],
+  currentPeriod: { ...period, start: '2026-12-23', partial: true, calendarKnown: false },
+};
+export const preview = {
+  today: '2026-12-23',
+  earliestStart: '2026-12-11',
+  cutoff: '2027-01-08',
+  paymentDue: '2027-02-02',
+  calendarKnown: true,
+};
+
+export const accounts = (...list: object[]) => json({ accounts: list });
+
+export const rejected = (status: number, type?: string) => json({ title: 'Error', status, type }, status);

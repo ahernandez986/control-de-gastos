@@ -1,4 +1,4 @@
-import { dateAndTime, fullDate, recentDate, timeAgo } from './dates';
+import { calendarDate, dateAndTime, datesBetween, fullDate, recentDate, timeAgo } from './dates';
 
 /** 23 December 2026, 10:00 in Mexico City. */
 const NOW = Date.parse('2026-12-23T16:00:00Z');
@@ -17,6 +17,12 @@ describe('dates', () => {
   it('uses the day of Mexico City in the full date', () => {
     expect(fullDate('2027-01-05T05:59:59Z')).toBe('4 ene 2027');
     expect(dateAndTime('2026-12-24T13:30:00Z')).toBe('24 dic a las 7:30');
+  });
+
+  it('keeps the day of a date without a time', () => {
+    expect(calendarDate('2027-01-08')).toBe('8 ene 2027');
+    expect(datesBetween('2026-12-30', '2027-01-02')).toEqual(['2026-12-31', '2027-01-01']);
+    expect(datesBetween('2026-12-30', '2026-12-31')).toEqual([]);
   });
 
   it.each([
