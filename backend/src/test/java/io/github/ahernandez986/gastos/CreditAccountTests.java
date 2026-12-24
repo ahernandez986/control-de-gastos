@@ -447,7 +447,7 @@ class CreditAccountTests {
 						postgres.getPassword());
 				Statement statement = holder.createStatement()) {
 			holder.setAutoCommit(false);
-			statement.execute("SELECT FROM users WHERE id = '" + phone.user() + "' FOR UPDATE");
+			statement.execute("SELECT FROM users FOR UPDATE");
 			Future<HttpResponse<String>> one = threads.submit(first);
 			awaitWaiting(1);
 			Future<HttpResponse<String>> two = threads.submit(second);

@@ -2,6 +2,7 @@ package io.github.ahernandez986.gastos.cards.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -18,6 +19,8 @@ public record NewAccount(Bank bank, Alias alias, String notificationEnding, Cuto
 		BigDecimal spendingLimit, LocalDate startsOn, List<NewCard> cards) {
 
 	private static final int MAX_CARDS = 20;
+
+	private static final Comparator<BigDecimal> LIMITS = Comparator.nullsFirst(Comparator.naturalOrder());
 
 	private static final BigDecimal MAX_LIMIT = new BigDecimal("9999999999.99");
 
@@ -40,7 +43,7 @@ public record NewAccount(Bank bank, Alias alias, String notificationEnding, Cuto
 	public boolean isSameAs(NewAccount other) {
 		return bank == other.bank && alias.equals(other.alias)
 				&& Objects.equals(notificationEnding, other.notificationEnding) && terms.equals(other.terms)
-				&& Objects.equals(spendingLimit, other.spendingLimit) && startsOn.equals(other.startsOn)
+				&& Objects.compare(spendingLimit, other.spendingLimit, LIMITS) == 0 && startsOn.equals(other.startsOn)
 				&& Set.copyOf(cards).equals(Set.copyOf(other.cards));
 	}
 
