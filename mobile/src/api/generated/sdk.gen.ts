@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -230,6 +230,99 @@ export const createCreditAccount = <ThrowOnError extends boolean = false>(option
 export const previewCreditAccount = <ThrowOnError extends boolean = false>(options: Options<PreviewCreditAccountData, ThrowOnError>): RequestResult<PreviewCreditAccountResponses, PreviewCreditAccountErrors, ThrowOnError> => (options.client ?? client).post<PreviewCreditAccountResponses, PreviewCreditAccountErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/credit-accounts/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete an account without transactions, with its cards
+ */
+export const deleteCreditAccount = <ThrowOnError extends boolean = false>(options: Options<DeleteCreditAccountData, ThrowOnError>): RequestResult<DeleteCreditAccountResponses, DeleteCreditAccountErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCreditAccountResponses, DeleteCreditAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}',
+    ...options
+});
+
+/**
+ * Edit an account
+ *
+ * Replaces every value, so a missing spendingLimit removes it. With another cutoff day or days to pay, closed periods keep their dates. The bank and the start date never change.
+ */
+export const updateCreditAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateCreditAccountData, ThrowOnError>): RequestResult<UpdateCreditAccountResponses, UpdateCreditAccountErrors, ThrowOnError> => (options.client ?? client).put<UpdateCreditAccountResponses, UpdateCreditAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Estimate the current period of an account with other terms
+ *
+ * It stores nothing.
+ */
+export const previewCreditAccountChanges = <ThrowOnError extends boolean = false>(options: Options<PreviewCreditAccountChangesData, ThrowOnError>): RequestResult<PreviewCreditAccountChangesResponses, PreviewCreditAccountChangesErrors, ThrowOnError> => (options.client ?? client).post<PreviewCreditAccountChangesResponses, PreviewCreditAccountChangesErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Archive an account or restore it
+ *
+ * An archived account keeps its history, and counts for the maximum of accounts.
+ */
+export const archiveCreditAccount = <ThrowOnError extends boolean = false>(options: Options<ArchiveCreditAccountData, ThrowOnError>): RequestResult<ArchiveCreditAccountResponses, ArchiveCreditAccountErrors, ThrowOnError> => (options.client ?? client).put<ArchiveCreditAccountResponses, ArchiveCreditAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/archived',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Add a card to an account, or replace one
+ *
+ * With replaces, that card is deactivated at the same time. An account has up to 20 cards, also counting the inactive ones.
+ */
+export const addCard = <ThrowOnError extends boolean = false>(options: Options<AddCardData, ThrowOnError>): RequestResult<AddCardResponses, AddCardErrors, ThrowOnError> => (options.client ?? client).post<AddCardResponses, AddCardErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/cards',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a card without transactions
+ */
+export const deleteCard = <ThrowOnError extends boolean = false>(options: Options<DeleteCardData, ThrowOnError>): RequestResult<DeleteCardResponses, DeleteCardErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCardResponses, DeleteCardErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/cards/{cardId}',
+    ...options
+});
+
+/**
+ * Edit, deactivate or activate a card
+ *
+ * Replaces every value, so a missing alias removes it. The ending of a card with transactions cannot change.
+ */
+export const updateCard = <ThrowOnError extends boolean = false>(options: Options<UpdateCardData, ThrowOnError>): RequestResult<UpdateCardResponses, UpdateCardErrors, ThrowOnError> => (options.client ?? client).put<UpdateCardResponses, UpdateCardErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/cards/{cardId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',
