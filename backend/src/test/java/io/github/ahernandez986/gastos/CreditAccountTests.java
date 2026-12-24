@@ -275,6 +275,10 @@ class CreditAccountTests {
 			"cutoffDay":10,      | ''
 			"paymentDays":20     | "paymentDays":61
 			"BANAMEX"            | "98765"
+			"BANAMEX"            | 0
+			"PHYSICAL"           | 0
+			"cutoffDay":10       | "cutoffDay":10.9
+			"cutoffDay":10       | "cutoffDay":"10"
 			"PHYSICAL"           | "98765"
 			"2026-12-11"         | "98765"
 			"2026-12-11"         | null
@@ -371,6 +375,29 @@ class CreditAccountTests {
 
 		assertThat(statuses).containsExactly(204, 401);
 		assertNothingLeft();
+	}
+
+	/** The list has read the rules when the account of another device arrives. */
+	@Test
+	void theListDoesNotFailWhileAnAccountIsCreated() throws Exception {
+		Phone phone = signIn();
+		create(phone, banamex());
+		try (ExecutorService threads = Executors.newFixedThreadPool(1);
+				Connection other = DriverManager.getConnection(postgres.getJdbcUrl(), postgres.getUsername(),
+						postgres.getPassword());
+				Statement statement = other.createStatement()) {
+			other.setAutoCommit(false);
+			statement.execute("LOCK TABLE cards IN ACCESS EXCLUSIVE MODE");
+			Future<HttpResponse<String>> list = threads.submit(() -> app().call("GET", PATH, "", phone.accessToken()));
+			awaitWaiting(1);
+			statement.execute("""
+					INSERT INTO credit_accounts SELECT gen_random_uuid(), user_id, gen_random_uuid(), bank, alias,
+					notification_ending, spending_limit, starts_on, created_at FROM credit_accounts""");
+			other.commit();
+
+			assertThat(list.get().statusCode()).isEqualTo(200);
+			assertThat((List<?>) JSONObjectUtils.parse(list.get().body()).get("accounts")).hasSize(1);
+		}
 	}
 
 	/** Outside a transaction the lock would end at once. */

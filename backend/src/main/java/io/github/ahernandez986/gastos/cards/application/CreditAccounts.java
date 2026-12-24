@@ -17,6 +17,7 @@ import io.github.ahernandez986.gastos.cards.domain.NewAccount;
 import io.github.ahernandez986.gastos.cards.domain.PeriodSchedule;
 import io.github.ahernandez986.gastos.cards.domain.StatementPeriod;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The credit accounts of the authenticated user. Every date is the one of Mexico City. */
@@ -54,7 +55,8 @@ public class CreditAccounts {
 	public record Preview(LocalDate today, LocalDate earliestStart, StatementPeriod period) {
 	}
 
-	@Transactional(readOnly = true)
+	/** Several queries that must see the same data, also while another device creates an account. */
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public List<Current> list(UUID userId, UUID sessionId) {
 		sessions.requireOpen(userId, sessionId);
 		LocalDate today = today();

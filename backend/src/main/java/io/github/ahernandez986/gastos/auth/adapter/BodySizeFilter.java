@@ -18,8 +18,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Rejects large bodies in every route, because none needs one and they could fill the memory. It counts the bytes that arrive, because Content-Length can be
- * missing or false.
+ * Rejects large bodies in every route, because none needs one and they could fill the memory. It
+ * counts the bytes that arrive, because Content-Length can be missing or false. The callback of
+ * Google has its own chain without it: a GET whose body nobody reads.
  */
 class BodySizeFilter extends OncePerRequestFilter {
 

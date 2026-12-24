@@ -23,6 +23,19 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+    # The API only reads JSON. This filter reads whole forms into memory before the limit of the bodies.
+    formcontent:
+      filter:
+        enabled: false
+  # Only the types of the contract: without these, 0 is the first bank and 10.9 is the day 10.
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
   jpa:
     open-in-view: false
     hibernate:
