@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -77,11 +76,12 @@ public final class PeriodSchedule {
 
 	public StatementPeriod period(int number) {
 		CutoffRule rule = ruleOf(number);
-		YearMonth month = monthOf(number);
 		LocalDate start = startOf(number);
 		LocalDate cutoff = cutoffOf(number);
-		LocalDate paymentDue = rule.terms().paymentDue(month, cutoff, calendar);
-		boolean calendarKnown = Stream.of(rule.terms().nominalCutoff(month), cutoff, paymentDue)
+		LocalDate nominal = confirmedCutoffs.containsKey(number) ? rule.terms().nominalOf(cutoff)
+				: rule.terms().nominalCutoff(monthOf(number));
+		LocalDate paymentDue = rule.terms().paymentDue(nominal, cutoff, calendar);
+		boolean calendarKnown = Stream.of(nominal, cutoff, paymentDue)
 			.allMatch(date -> calendar.covers(date.getYear()));
 		return new StatementPeriod(number, start, cutoff, paymentDue, nearCutoffFrom(start, cutoff),
 				confirmedCutoffs.containsKey(number), number == 1 && isPartial(rule), calendarKnown);
@@ -139,8 +139,9 @@ public final class PeriodSchedule {
 
 	private PeriodSchedule withCutoffs(Map<Integer, LocalDate> cutoffs) {
 		PeriodSchedule changed = new PeriodSchedule(startsOn, rules, cutoffs, calendar);
-		// Later cutoffs that depend on a rule or a confirmation do not move with the others.
-		for (int number = 1; number <= changed.anchors().last(); number++) {
+		// The cutoffs of a rule or a confirmation do not move with the ones before them.
+		int last = cutoffs.keySet().stream().reduce(rules.getLast().fromPeriod(), Math::max);
+		for (int number = 1; number <= last; number++) {
 			StatementPeriod period = changed.period(number);
 			if (period.cutoff().isBefore(period.start()) || !period.paymentDue().isAfter(period.cutoff())) {
 				throw new IllegalArgumentException("The cutoff must be after the previous one, and before its payment");
@@ -149,19 +150,14 @@ public final class PeriodSchedule {
 		return changed;
 	}
 
-	/** The periods whose month is known. The others follow the previous one, a month apart. */
-	private TreeSet<Integer> anchors() {
-		TreeSet<Integer> anchors = new TreeSet<>(confirmedCutoffs.keySet());
-		rules.forEach(rule -> anchors.add(rule.fromPeriod()));
-		return anchors;
-	}
-
+	/** Of an estimated cutoff. Counts from the last confirmed one, or from the rule if it is newer. */
 	private YearMonth monthOf(int number) {
-		int anchor = anchors().floor(number);
-		CutoffRule rule = ruleOf(anchor);
-		LocalDate confirmed = confirmedCutoffs.get(anchor);
-		YearMonth month = confirmed != null ? rule.terms().monthNearestTo(confirmed) : rule.firstMonth();
-		return month.plusMonths(number - anchor);
+		CutoffRule rule = ruleOf(number);
+		Map.Entry<Integer, LocalDate> confirmed = confirmedCutoffs.lowerEntry(number);
+		if (confirmed == null || confirmed.getKey() < rule.fromPeriod()) {
+			return rule.firstMonth().plusMonths(number - rule.fromPeriod());
+		}
+		return rule.terms().firstMonthAfter(confirmed.getValue()).plusMonths(number - confirmed.getKey() - 1);
 	}
 
 	private CutoffRule ruleOf(int number) {
