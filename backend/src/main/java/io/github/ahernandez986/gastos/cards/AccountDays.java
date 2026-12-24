@@ -10,7 +10,8 @@ public interface AccountDays {
 
 	/**
 	 * An account of the user on that day, or empty if they have none with that identifier. The caller
-	 * has already checked the session, and locked the user if it is going to write.
+	 * has already checked the session, and locked the user if it is going to write. It also rejects the
+	 * days in the future: a very distant one would take minutes.
 	 */
 	Optional<AccountDay> find(UUID userId, UUID accountId, LocalDate day);
 

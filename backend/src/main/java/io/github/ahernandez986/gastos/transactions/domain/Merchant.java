@@ -19,11 +19,15 @@ public record Merchant(String value) {
 	/** No control characters or line breaks, and no half of a surrogate pair, which cannot be stored. */
 	private static final Pattern PRINTABLE = Pattern.compile("[^\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}]+");
 
+	/** Something that can be seen: a space without width is not a name. */
+	private static final Pattern VISIBLE = Pattern.compile("[\\p{L}\\p{N}\\p{P}\\p{S}]");
+
 	public Merchant {
 		InvalidPurchaseException.require(value != null);
 		value = value.strip();
 		InvalidPurchaseException.require(
 				value.codePointCount(0, value.length()) <= MAX_LENGTH && PRINTABLE.matcher(value).matches());
+		InvalidPurchaseException.require(VISIBLE.matcher(value).find());
 		if (digits(value) >= CARD_NUMBER_DIGITS) {
 			throw new InvalidPurchaseException(Reason.MERCHANT_NOT_ALLOWED);
 		}

@@ -38,7 +38,7 @@ class PurchaseTests {
 
 	@ParameterizedTest
 	@NullSource
-	@ValueSource(strings = { "", "   ", "a\nb", "a\u0000b", "a\u2028b", "\uD83D" })
+	@ValueSource(strings = { "", "   ", "a\nb", "a\u0000b", "a\u2028b", "\uD83D", "\u200b" })
 	void textThatIsNotANameIsRejected(String name) {
 		assertRejected(() -> new Merchant(name), Reason.INVALID_DATA);
 	}

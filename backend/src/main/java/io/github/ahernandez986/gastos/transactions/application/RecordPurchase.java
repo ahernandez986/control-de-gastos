@@ -67,12 +67,16 @@ public class RecordPurchase {
 		}
 		Instant now = clock.instant();
 		LocalDate today = LocalDate.ofInstant(now, ZONE);
+		// Before looking for its period, which goes through every month until that day.
+		if (purchase.date().isAfter(today)) {
+			throw new PurchaseConflictException(Reason.DATE_OUT_OF_RANGE);
+		}
 		AccountDay account = account(userId, purchase);
 		requireCard(account, purchase.cardId());
 		if (account.archived()) {
 			throw new PurchaseConflictException(Reason.ACCOUNT_ARCHIVED);
 		}
-		if (account.periodNumber() == null || purchase.date().isAfter(today)) {
+		if (account.periodNumber() == null) {
 			throw new PurchaseConflictException(Reason.DATE_OUT_OF_RANGE);
 		}
 		if (transactions.countSince(userId, today.atStartOfDay(ZONE).toInstant()) >= MAX_PER_DAY) {
