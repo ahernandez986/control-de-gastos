@@ -29,6 +29,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Nueva cuenta` | Tiene un segundo paso, "¿Desde cuándo cuenta?", con las fechas estimadas. Ninguna opción viene marcada | El dueño decidió que cada persona elige el inicio |
 | `Nueva cuenta` | Permite varias tarjetas desde el alta. Banorte pide aparte la terminación de la cuenta | Una física y una virtual comparten el corte; en Banorte la notificación muestra la cuenta |
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
+| `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. Se revisa en la 3.5, al mostrar el gasto |
 | `Tarjetas` | Muestra las fechas de corte y de pago en lugar del gasto. Sin lápiz ni "Agregar tarjeta a esta cuenta" | El gasto llega en la 3.5 y editar, en la 3.4 |
 | `Vacio` | La franja dice que la cuenta de prueba "deja de funcionar a las 24 horas", no que se borra | Se borra después, en la siguiente limpieza ([ADR 0009](../adr/0009-purga-sin-sondeo.md)) |
 | `Seguridad` | Cerrar otras sesiones pide primero confirmar y después el código del iPhone. Sin código, basta confirmar. Cancelar no muestra nada; una interrupción o un fallo se explican en la franja, que queda fija arriba | Quien tome el teléfono desbloqueado no debe poder hacerlo |

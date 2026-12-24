@@ -8,6 +8,7 @@ import type { Message } from '../ui/Banner';
 import {
   ALIAS_NOT_ALLOWED,
   EMPTY_FORM,
+  remainingErrors,
   toRequest,
   validate,
   type AccountForm,
@@ -40,12 +41,27 @@ export function useNewAccount({ client }: Session, onSaved: () => void) {
   /** The same for every attempt, so that a retry does not create another account. */
   const [requestId] = useState(() => Crypto.randomUUID());
   const busy = useRef(false);
+  /** So that the answer to a cancelled question changes nothing. */
+  const question = useRef(0);
+
+  const change = useCallback(
+    (next: AccountForm) => {
+      setErrors(remainingErrors(errors, form, next));
+      setMessage(null);
+      setForm(next);
+    },
+    [errors, form],
+  );
 
   const preview = useCallback(async () => {
     setStep({ name: 'connecting' });
+    const current = ++question.current;
     const { bank, cutoffDay, paymentDays } = form;
     const body = { bank, cutoffDay: Number(cutoffDay), paymentDays: Number(paymentDays) };
     const result = await callApi((signal) => previewCreditAccount({ client, body, signal }), SESSION_TIMEOUT_MS);
+    if (current !== question.current) {
+      return;
+    }
     setStep(
       result.kind === 'ok'
         ? { name: 'start', preview: result.data }
@@ -53,20 +69,19 @@ export function useNewAccount({ client }: Session, onSaved: () => void) {
     );
   }, [client, form]);
 
-  /** Returns the first problem, if there is any. */
-  const next = useCallback((): string | null => {
+  const next = useCallback(() => {
     const found = validate(form);
     setErrors(found);
     const first = Object.values(found)[0];
-    if (first) {
-      return first;
+    // The field may be out of view.
+    setMessage(first ? { text: `Revisa los datos marcados. ${first}`, failed: true } : null);
+    if (!first) {
+      void preview();
     }
-    setMessage(null);
-    void preview();
-    return null;
   }, [form, preview]);
 
   const backToForm = useCallback(() => {
+    question.current++;
     setMessage(null);
     setStep({ name: 'form' });
   }, []);
@@ -104,5 +119,5 @@ export function useNewAccount({ client }: Session, onSaved: () => void) {
     [client, form, onSaved, preview, requestId],
   );
 
-  return { form, setForm, errors, step, message, saving, next, retry: preview, backToForm, save };
+  return { form, change, errors, step, message, saving, next, retry: preview, backToForm, save };
 }

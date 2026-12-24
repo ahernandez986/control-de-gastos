@@ -52,6 +52,7 @@ describe('new account', () => {
     await fillForm();
     expect(await screen.findByText('Corte estimado: 8 ene 2027')).toBeTruthy();
     expect(screen.getByText('Pago estimado: 2 feb 2027')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('¿Desde cuándo cuenta?', { queue: true });
     // The person must choose since when it counts.
     expect(screen.getByRole('button', { name: 'Guardar cuenta' })).toBeDisabled();
     await choose(/Desde hoy \(23 dic 2026\)/);
@@ -75,6 +76,21 @@ describe('new account', () => {
         cards: [{ ending: '111', type: 'PHYSICAL' }],
       },
     ]);
+  });
+
+  it('never says that there are no accounts after creating one', async () => {
+    const { answer } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts()],
+      [ROUTES.previewAccount]: [json(preview)],
+      [ROUTES.createAccount]: [json(banamex, 201)],
+    });
+    await fillAll();
+    answer(ROUTES.accounts, noAnswer);
+    await press('Guardar cuenta');
+
+    expect(await screen.findByText('Sin conexión con el servidor')).toBeTruthy();
+    expect(screen.queryByText('Aún no tienes cuentas')).toBeNull();
   });
 
   it('creates an account of Banorte without cards, from another day', async () => {
@@ -108,6 +124,7 @@ describe('new account', () => {
   });
 
   it('adds and removes cards', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
     const { to } = fakeServer({
       ...person,
       [ROUTES.accounts]: [accounts()],
@@ -124,6 +141,8 @@ describe('new account', () => {
     await write('Terminación de la tarjeta 2', '222');
     await choose('Tipo de la tarjeta 2: Virtual');
     await press('Quitar la tarjeta 1');
+    expect(announce).toHaveBeenCalledWith('Se agregó la tarjeta 2.', { queue: true });
+    expect(announce).toHaveBeenCalledWith('Se quitó la tarjeta 1.', { queue: true });
     await press('Continuar');
     await choose(/Desde hoy/);
     await press('Guardar cuenta');
@@ -141,9 +160,12 @@ describe('new account', () => {
     expect(await screen.findByText('Escribe un nombre para reconocer la cuenta.')).toBeTruthy();
     expect(screen.getByText('Escribe un día del 1 al 31.')).toBeTruthy();
     expect(screen.getByText('Escribe los últimos 3 dígitos.')).toBeTruthy();
-    expect(announce).toHaveBeenCalledWith('Revisa los datos. Escribe un nombre para reconocer la cuenta.', {
-      queue: true,
-    });
+    const problem = 'Revisa los datos marcados. Escribe un nombre para reconocer la cuenta.';
+    expect(screen.getByText(problem)).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith(problem, { queue: true });
+    await write('Nombre de la cuenta', 'Clásica');
+    expect(screen.queryByText(/para reconocer la cuenta/)).toBeNull();
+    expect(screen.getByText('Escribe un día del 1 al 31.')).toBeTruthy();
     expect(to(ROUTES.previewAccount)).toHaveLength(0);
   });
 
@@ -180,6 +202,9 @@ describe('new account', () => {
     });
     fireEvent.press(button);
     expect(await screen.findByRole('button', { name: 'Guardando…' })).toBeDisabled();
+    // What was sent cannot change on the screen.
+    expect(screen.getByRole('button', { name: 'Regresar' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Desde hoy/ })).toBeDisabled();
 
     await waitFor(() => expect(to(ROUTES.createAccount)).toHaveLength(1));
     await act(async () => waiting.send(json(banamex, 201)));
@@ -229,6 +254,17 @@ describe('new account', () => {
     await press('Regresar a los datos');
 
     expect((await screen.findByLabelText('Nombre de la cuenta')).props.value).toBe('Clásica');
+  });
+
+  it('cancels the wait for the dates', async () => {
+    const waiting = delayed();
+    fakeServer({ ...person, [ROUTES.accounts]: [accounts()], [ROUTES.previewAccount]: [waiting.answer] });
+    await fillForm();
+    await press('Cancelar');
+    expect((await screen.findByLabelText('Nombre de la cuenta')).props.value).toBe('Clásica');
+
+    await act(async () => waiting.send(json(preview)));
+    expect(screen.queryByText('¿Desde cuándo cuenta?')).toBeNull();
   });
 
   it('asks a demo for invented data', async () => {

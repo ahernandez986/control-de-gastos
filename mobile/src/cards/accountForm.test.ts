@@ -1,4 +1,4 @@
-import { aliasIsAllowed, EMPTY_FORM, parseLimit, toRequest, validate, withBank, type AccountForm } from './accountForm';
+import { aliasIsAllowed, EMPTY_FORM, parseLimit, remainingErrors, toRequest, validate, withBank, type AccountForm } from './accountForm';
 import { pesos, spokenEnding } from './labels';
 
 const card = (ending: string, key = 0) => ({ key, ending, type: 'PHYSICAL' as const });
@@ -30,6 +30,10 @@ describe('the form of an account', () => {
     ['1-1-1-1-1', false],
     ['Oro 05/28', false],
     ['5-2028', false],
+    ['05//28', false],
+    ['28/05', false],
+    ['28 05', false],
+    ['24/7', true],
     ['05 28', false],
   ])('checks the name %s', (alias, allowed) => expect(aliasIsAllowed(alias)).toBe(allowed));
 
@@ -54,6 +58,20 @@ describe('the form of an account', () => {
     );
     expect(validate({ ...banamex, cards: [card('1111')] })).toEqual({ 'card-0': 'Escribe los últimos 3 dígitos.' });
     expect(validate({ ...banamex, alias: 'Oro 05/28' }).alias).toMatch(/sin número de tarjeta ni vigencia/);
+  });
+
+  it('forgets only the problems that were fixed', () => {
+    const before = { ...banamex, alias: '', cutoffDay: '', cards: [card('1'), card('2', 1)] };
+    const errors = validate(before);
+
+    const after = { ...before, alias: 'Oro', cards: [card('222', 1), card('', 2)] };
+    expect(remainingErrors(errors, before, after)).toEqual({ cutoffDay: errors.cutoffDay });
+
+    // The number of digits changes with the bank.
+    expect(remainingErrors(errors, before, withBank(before, 'BANORTE'))['card-0']).toMatch(/4 dígitos/);
+    // This one came from the server.
+    expect(remainingErrors({ alias: 'x' }, banamex, { ...banamex, cutoffDay: '11' })).toEqual({ alias: 'x' });
+    expect(remainingErrors({ alias: 'x' }, banamex, { ...banamex, alias: 'Oro' })).toEqual({});
   });
 
   it('keeps the cards already written when the bank changes', () => {

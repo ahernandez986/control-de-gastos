@@ -10,7 +10,7 @@ import { colors, spacing, typography } from '../theme/tokens';
 import { BackButton } from '../ui/BackButton';
 import { Banner, type Message } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
+import { Card, cardDivider } from '../ui/Card';
 import { Choice } from '../ui/Choice';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
@@ -19,7 +19,7 @@ import { calendarDate, datesBetween } from '../ui/dates';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { TextField } from '../ui/TextField';
-import { announce } from '../ui/useAnnouncement';
+import { announce, useAnnouncement } from '../ui/useAnnouncement';
 import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { ENDING_DIGITS, MAX_ALIAS, MAX_CARDS, newCard, withBank, type AccountForm, type CardForm, type FormErrors } from './accountForm';
@@ -35,20 +35,22 @@ export function NewAccountScreen({ session, onDone }: { session: Session; onDone
     announce('Tu cuenta se guardó.');
     onDone();
   }, [onDone]);
-  const { form, setForm, errors, step, message, saving, next, retry, backToForm, save } = useNewAccount(session, onSaved);
+  const { form, change, errors, step, message, saving, next, retry, backToForm, save } = useNewAccount(session, onSaved);
 
   switch (step.name) {
     case 'form':
       return (
         <Step message={message} onBack={onDone}>
-          <Form errors={errors} form={form} onChange={setForm} onNext={next} />
+          <Form errors={errors} form={form} onChange={change} onNext={next} />
         </Step>
       );
     case 'connecting':
       return (
         <Screen>
           <DemoBanner />
-          <ConnectingView />
+          <ConnectingView>
+            <Button kind="secondary" label="Cancelar" onPress={backToForm} />
+          </ConnectingView>
         </Screen>
       );
     case 'failed':
@@ -89,12 +91,20 @@ export function NewAccountScreen({ session, onDone }: { session: Session; onDone
   }
 }
 
+interface StepProps {
+  message: Message | null;
+  onBack: () => void;
+  /** The answer to a request is on its way. */
+  busy?: boolean;
+  children: ReactNode;
+}
+
 /** Every step has the same frame, and its message stays in view. */
-function Step({ message, onBack, children }: { message: Message | null; onBack: () => void; children: ReactNode }) {
+function Step({ message, onBack, busy, children }: StepProps) {
   return (
     <Screen>
       <DemoBanner />
-      <BackButton onPress={onBack} />
+      <BackButton disabled={busy} onPress={onBack} />
       <View style={styles.banner}>
         <Banner message={message} />
       </View>
@@ -114,19 +124,13 @@ interface FormProps {
   form: AccountForm;
   errors: FormErrors;
   onChange: (form: AccountForm) => void;
-  onNext: () => string | null;
+  onNext: () => void;
 }
 
 function Form({ form, errors, onChange, onNext }: FormProps) {
   const demo = useDemo();
   const largeText = useLargeText();
   const change = (changes: Partial<AccountForm>) => onChange({ ...form, ...changes });
-  const continueOrExplain = () => {
-    const problem = onNext();
-    if (problem) {
-      announce(`Revisa los datos. ${problem}`);
-    }
-  };
 
   return (
     <>
@@ -196,7 +200,7 @@ function Form({ form, errors, onChange, onNext }: FormProps) {
         </View>
       </Card>
       <Cards errors={errors} form={form} onChange={(cards) => change({ cards })} />
-      <Button label="Continuar" onPress={continueOrExplain} />
+      <Button label="Continuar" onPress={onNext} />
     </>
   );
 }
@@ -212,7 +216,15 @@ function Cards({ form: { bank, cards }, errors, onChange }: CardsProps) {
   const digits = ENDING_DIGITS[bank];
   const update = (index: number, changes: Partial<CardForm>) =>
     onChange(cards.map((card, position) => (position === index ? { ...card, ...changes } : card)));
-  const add = () => onChange([...cards, newCard(Math.max(-1, ...cards.map(({ key }) => key)) + 1)]);
+  // The fields appear or go away before the button that has the focus of VoiceOver.
+  const add = () => {
+    onChange([...cards, newCard(Math.max(-1, ...cards.map(({ key }) => key)) + 1)]);
+    announce(`Se agregó la tarjeta ${cards.length + 1}.`);
+  };
+  const remove = (index: number) => {
+    onChange(cards.filter((_, position) => position !== index));
+    announce(`Se quitó la tarjeta ${index + 1}.`);
+  };
 
   return (
     <Card title={optional ? 'Tarjetas (opcional)' : 'Tarjetas'}>
@@ -223,10 +235,10 @@ function Cards({ form: { bank, cards }, errors, onChange }: CardsProps) {
             : 'Agrega la física, la virtual y las adicionales que comparten el corte.'}
         </Text>
         {cards.map((card, index) => (
-          <View key={card.key} style={styles.fields}>
+          <View key={card.key} style={[styles.fields, index > 0 && cardDivider]}>
             <TextField
-              error={errors[`card-${index}`]}
-              hint={`Los últimos ${digits} dígitos.`}
+              error={errors[`card-${card.key}`]}
+              hint={optional ? 'Los últimos 4 dígitos.' : 'Los 3 dígitos que aparecen en las notificaciones.'}
               keyboardType="number-pad"
               label={`Terminación de la tarjeta ${index + 1}`}
               maxLength={digits}
@@ -243,7 +255,7 @@ function Cards({ form: { bank, cards }, errors, onChange }: CardsProps) {
             {(optional || cards.length > 1) && (
               <DangerTextButton
                 label={`Quitar la tarjeta ${index + 1}`}
-                onPress={() => onChange(cards.filter((other) => other.key !== card.key))}
+                onPress={() => remove(index)}
               />
             )}
           </View>
@@ -271,11 +283,14 @@ interface StartProps {
 
 const OTHER = 'other';
 
+const TITLE = '¿Desde cuándo cuenta?';
+
 function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
   const { today, earliestStart, cutoff, paymentDue, calendarKnown } = preview;
   const [choice, setChoice] = useState<string | null>(null);
   const [otherDate, setOtherDate] = useState<string | null>(null);
   const slow = useSlow(saving);
+  useAnnouncement(TITLE);
   const between = datesBetween(earliestStart, today);
   const startsOn = choice === OTHER ? otherDate : choice;
   // The day after a cutoff, both are the same.
@@ -286,10 +301,10 @@ function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
   ];
 
   return (
-    <Step message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} onBack={saving ? () => {} : onBack}>
+    <Step message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} busy={saving} onBack={onBack}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
-          ¿Desde cuándo cuenta?
+          {TITLE}
         </Text>
         <Text style={styles.lead}>
           Las compras anteriores a hoy las registras tú. La app no las trae del banco.
@@ -303,9 +318,17 @@ function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
           {!calendarKnown && <Text style={styles.lead}>{CALENDAR_UNKNOWN}</Text>}
         </View>
       </Card>
-      <Choice label="Contar mis gastos" onChange={setChoice} options={starts} stacked value={choice} />
+      <Choice
+        disabled={saving}
+        label="Contar mis gastos"
+        onChange={setChoice}
+        options={starts}
+        stacked
+        value={choice}
+      />
       {choice === OTHER && (
         <Choice
+          disabled={saving}
           label="Elige el día"
           onChange={setOtherDate}
           options={between.map((date) => ({ value: date, label: calendarDate(date) }))}
