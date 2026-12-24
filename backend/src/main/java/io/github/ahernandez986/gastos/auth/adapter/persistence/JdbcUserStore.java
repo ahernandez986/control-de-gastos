@@ -59,6 +59,15 @@ class JdbcUserStore implements UserStore {
 			.update() == 1;
 	}
 
+	/** The weakest lock that waits for itself. A login can still insert rows that belong to the user. */
+	@Override
+	public void lock(UUID userId) {
+		jdbc.sql("SELECT id FROM users WHERE id = :id FOR NO KEY UPDATE")
+			.param("id", userId)
+			.query(UUID.class)
+			.optional();
+	}
+
 	@Override
 	public boolean hasGoogleAccount(UUID userId, String sub) {
 		return jdbc.sql("""

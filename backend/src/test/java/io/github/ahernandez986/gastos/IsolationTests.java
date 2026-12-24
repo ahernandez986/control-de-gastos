@@ -58,7 +58,7 @@ class IsolationTests {
 
 	/** One user with everything that the attacks try to reach. The secrets of a demo are invented. */
 	private record Person(boolean demo, String name, String device, Phone phone, String reauthenticationCode,
-			String verifier, String permission) {
+			String verifier, String permission, UUID request) {
 	}
 
 	private interface Attack {
@@ -78,7 +78,10 @@ class IsolationTests {
 			entry("GET " + EVENTS, this::listTheEvents),
 			entry("POST " + LOGOUT, this::signOut),
 			entry("POST " + LoginFlow.REAUTH, this::askForAReauthentication),
-			entry("POST " + LoginFlow.REAUTH_EXCHANGE, this::exchangeTheCode)));
+			entry("POST " + LoginFlow.REAUTH_EXCHANGE, this::exchangeTheCode),
+			entry("GET " + CreditAccountTests.PATH, this::listTheAccounts),
+			entry("POST " + CreditAccountTests.PATH, this::createAnAccount),
+			entry("POST " + CreditAccountTests.PREVIEW, this::previewAnAccount)));
 
 	/** The operations that the current attack sent with the data of the victim. */
 	private final Set<String> attacked = new TreeSet<>();
@@ -127,7 +130,7 @@ class IsolationTests {
 	@CsvSource({ "false, false", "true, false", "false, true", "true, true" })
 	void nobodyReachesTheDataOfAnother(boolean attackerIsDemo, boolean victimIsDemo) throws Exception {
 		for (var attack : attacks.entrySet()) {
-			jdbc.execute("TRUNCATE users, security_events CASCADE");
+			jdbc.execute("TRUNCATE users, security_events, credit_accounts CASCADE");
 			Person attacker = person(attackerIsDemo, SUB, FakeGoogle.EMAIL, "Persona Propia", "Atacante");
 			Person victim = person(victimIsDemo, OTHER_SUB, FakeGoogle.OTHER_EMAIL, "Persona Ajena", "Victima");
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
@@ -233,6 +236,27 @@ class IsolationTests {
 			.isEqualTo(attacker.demo() ? 403 : 204);
 	}
 
+	private void listTheAccounts(Person attacker, Person victim) throws Exception {
+		assertThat(read(CreditAccountTests.PATH, attacker, victim)).contains(attacker.device());
+	}
+
+	/** Even with the request of the victim, the attacker only creates and reads their own account. */
+	private void createAnAccount(Person attacker, Person victim) throws Exception {
+		HttpResponse<String> response = attack("POST", CreditAccountTests.PATH,
+				CreditAccountTests.banamex(victim.request(), LoginFlow.today()), attacker, victim);
+
+		assertThat(response.statusCode()).isEqualTo(201);
+		assertThat(jdbc.queryForList("SELECT user_id FROM credit_accounts WHERE request_id = ?", UUID.class,
+				victim.request()))
+			.containsExactlyInAnyOrder(attacker.phone().user(), victim.phone().user());
+	}
+
+	private void previewAnAccount(Person attacker, Person victim) throws Exception {
+		assertThat(attack("POST", CreditAccountTests.PREVIEW,
+				"{\"bank\":\"BANAMEX\",\"cutoffDay\":10,\"paymentDays\":20}", attacker, victim)
+			.statusCode()).isEqualTo(200);
+	}
+
 	/**
 	 * Sends the operation with the token of the attacker and everything of the victim: the id of the
 	 * route, the permission, and the user and the session as parameters and as fields of the body.
@@ -272,8 +296,9 @@ class IsolationTests {
 
 	private Person person(boolean demo, String sub, String email, String name, String device) throws Exception {
 		if (demo) {
-			return new Person(true, null, device, Phone.of(app().startDemo(device)), FakeGoogle.random(),
-					FakeGoogle.random(), FakeGoogle.random());
+			Phone phone = Phone.of(app().startDemo(device));
+			return new Person(true, null, device, phone, FakeGoogle.random(), FakeGoogle.random(), FakeGoogle.random(),
+					account(phone, device));
 		}
 		Consumer<JWTClaimsSet.Builder> person = LoginFlow.person(sub, email).andThen(claims -> claims.claim("name", name));
 		app().signIn(person, device + " 2");
@@ -282,7 +307,17 @@ class IsolationTests {
 		app().requestReauthentication(phone);
 		LoginFlow pending = app();
 		return new Person(false, name, device, phone, pending.reauthenticationCode(phone, person), pending.verifier,
-				permission);
+				permission, account(phone, device));
+	}
+
+	/** Its name and the one of its card are the ones of the device, which is a secret of the victim. */
+	private UUID account(Phone phone, String name) throws Exception {
+		UUID request = UUID.randomUUID();
+		String body = CreditAccountTests.banamex(request, LoginFlow.today())
+			.replace("Inventada", name)
+			.replace("\"PHYSICAL\"", "\"PHYSICAL\",\"alias\":\"" + name + "\"");
+		assertThat(app().post(CreditAccountTests.PATH, body, phone.accessToken()).statusCode()).isEqualTo(201);
+		return request;
 	}
 
 	/** Every table with a user_id, also the ones of later modules. */
@@ -292,7 +327,9 @@ class IsolationTests {
 		for (String table : tablesWithUserId()) {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
-		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions");
+		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions", "credit_accounts",
+				"cutoff_rules", "cards");
+		assertThat(rows.get("cards")).as("also the ones of a demo").isNotEmpty();
 		if (!person.demo()) {
 			assertThat(rows).as("the victim has something to lose in every table")
 				.allSatisfy((table, found) -> assertThat(found).as(table).isNotEmpty());
