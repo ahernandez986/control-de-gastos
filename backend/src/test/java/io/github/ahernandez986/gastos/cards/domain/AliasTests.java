@@ -13,7 +13,7 @@ class AliasTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "Clásica", "x", "Compras en línea 🛒", "Oro 4444", "Visa 2027", "Banco 1 y 2", "13/28",
-			"Plan 24", "Día 5 de 30" })
+			"Plan 24", "Día 5 de 30", "24/7", "Núm. 28" })
 	void namesWithUpToFourDigitsAreAccepted(String name) {
 		assertThat(new Alias(name).value()).isEqualTo(name);
 	}
@@ -33,14 +33,14 @@ class AliasTests {
 	}
 
 	@ParameterizedTest
-	@ValueSource(strings = { "11112", "Oro 1111 2", "1-1-1-1-1", "1a1b1c1d1", "１１１１１", "١١١١١", "①①①①①" })
+	@ValueSource(strings = { "11112", "Oro 1111 2", "1-1-1-1-1", "1a1b1c1d1", "１１１１１", "١١١١١", "①①①①①", "❶❷❸❹❺" })
 	void moreThanFourDigitsAreRejected(String name) {
 		assertRejected(name, Reason.ALIAS_NOT_ALLOWED);
 	}
 
 	@ParameterizedTest
 	@ValueSource(strings = { "Oro 05/28", "5/28", "12-28", "05.28", "05 28", "5 / 28", "０５/２８", "vence 1/28", "05·28",
-			"Oro05/28x" })
+			"Oro05/28x", "05//28", "05 -- 28", "28/05", "28 05", "❶❷/❷❽" })
 	void expiryDatesAreRejected(String name) {
 		assertRejected(name, Reason.ALIAS_NOT_ALLOWED);
 	}

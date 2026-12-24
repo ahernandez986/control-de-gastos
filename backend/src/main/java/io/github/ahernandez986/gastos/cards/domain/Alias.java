@@ -20,9 +20,13 @@ public record Alias(String value) {
 	/** No control characters or line breaks, and no half of a surrogate pair, which cannot be stored. */
 	private static final Pattern PRINTABLE = Pattern.compile("[^\\p{Cc}\\p{Cs}\\p{Zl}\\p{Zp}]+");
 
-	/** Such as 05/28, 5-2028 or 05 28. Without a separator it looks like an ending. */
-	private static final Pattern EXPIRY = Pattern.compile("(?<![0-9])(?:(?:0?[1-9]|1[0-2])\\s*[^\\p{L}0-9\\s]\\s*"
-			+ "|(?:0[1-9]|1[0-2])\\s+)(?:20)?[0-9]{2}(?![0-9])");
+	/** Signs between two numbers, such as / or --, with or without spaces. */
+	private static final String SIGNS = "\\s*[^\\p{L}0-9\\s][^\\p{L}0-9]*";
+
+	/** Such as 05/28, 5-2028, 05 28 or 28/05. Without a separator it looks like an ending. */
+	private static final Pattern EXPIRY = Pattern.compile("(?<![0-9])(?:(?:0?[1-9]|1[0-2])" + SIGNS
+			+ "(?:20)?[0-9]{2}|(?:0[1-9]|1[0-2])\\s+(?:20)?[0-9]{2}|[0-9]{2}(?:" + SIGNS
+			+ "|\\s+)(?:0[1-9]|1[0-2]))(?![0-9])");
 
 	public Alias {
 		InvalidAccountException.require(value != null);
@@ -41,6 +45,10 @@ public record Alias(String value) {
 		text.codePoints().forEach(c -> {
 			if (Character.isDigit(c)) {
 				ascii.append(Character.digit(c, 10));
+			}
+			// Such as the ones inside a black circle, which are not digits for Java.
+			else if (Character.getType(c) == Character.OTHER_NUMBER) {
+				ascii.append(Math.max(0, Character.getNumericValue(c)));
 			}
 			else {
 				ascii.appendCodePoint(c);

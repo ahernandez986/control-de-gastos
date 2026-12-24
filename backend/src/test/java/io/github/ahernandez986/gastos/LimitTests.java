@@ -322,6 +322,16 @@ class LimitTests {
 		assertThat(statusOf(path, "Content-Length: 1000000", "x")).contains(" 413");
 	}
 
+	/** Spring reads the forms of these methods by itself, before Spring Security. */
+	@ParameterizedTest
+	@ValueSource(strings = { "DELETE", "PUT", "PATCH" })
+	void aLargeFormIsNotAwaitedEither(String method) throws Exception {
+		String form = "Content-Type: application/x-www-form-urlencoded\r\n";
+		assertThat(statusOf(method, "/missing", form + "Transfer-Encoding: chunked", "2000\r\n" + "x".repeat(5000)))
+			.contains(" 413");
+		assertThat(statusOf(method, "/missing", form + "Content-Length: 1000000", "x")).contains(" 413");
+	}
+
 	@Test
 	void aFalseLengthOrACutBodyIsAMistakeOfTheClient() throws Exception {
 		// Only the declared part is read.
@@ -493,11 +503,15 @@ class LimitTests {
 
 	/** The first line of the answer to a body that HttpClient would not send. */
 	private String statusOf(String path, String header, String body) throws Exception {
+		return statusOf("POST", path, "Content-Type: application/json\r\n" + header, body);
+	}
+
+	private String statusOf(String method, String path, String headers, String body) throws Exception {
 		try (Socket socket = new Socket("localhost", port)) {
 			socket.setSoTimeout(5000);
 			socket.getOutputStream()
-				.write(String.join("\r\n", List.of("POST " + path + " HTTP/1.1", "Host: localhost",
-						"Content-Type: application/json", header, "", body))
+				.write(String.join("\r\n", List.of(method + " " + path + " HTTP/1.1", "Host: localhost",
+						headers, "", body))
 					.getBytes(StandardCharsets.US_ASCII));
 			byte[] answer = socket.getInputStream().readNBytes(16);
 			return new String(answer, StandardCharsets.US_ASCII);
