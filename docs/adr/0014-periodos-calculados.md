@@ -16,7 +16,9 @@ Cada compra pertenece a un periodo, y sus fechas cambian después: el corte es e
 
 **Cada regla de corte dice desde qué periodo aplica.** Al cambiarla, los periodos cerrados conservan la anterior. El abierto termina en el primer corte de la regla nueva que sea hoy o después. Cambiarla otra vez en el mismo periodo reemplaza la regla.
 
-**Un corte confirmado** no puede ser futuro ni cruzarse con el anterior o el siguiente. Quitarlo exige lo mismo de su estimado.
+**Un corte confirmado** no puede ser futuro ni cruzarse con el anterior o el siguiente. Quitarlo exige lo mismo de su estimado. Pertenece al mes cuyo día nominal queda más cerca, y desde ahí se estiman los siguientes. Ese mes se deduce, así que quitar la confirmación lo deshace.
+
+**Un periodo confirmado para hoy ya está cerrado:** una regla nueva empieza en el siguiente.
 
 **Los días inhábiles son un archivo** del backend, `bank-holidays.txt`, con el enlace al texto oficial. Un año sin fechas solo salta fines de semana, y sus periodos lo indican.
 
@@ -30,10 +32,11 @@ Cada compra pertenece a un periodo, y sus fechas cambian después: el corte es e
 
 ## Consecuencias
 
-- Corregir un error de cálculo corrige también los totales anteriores, sin migrar datos.
+- Corregir un error de cálculo corrige también los totales anteriores, casi siempre sin migrar datos. Lo mismo pasa al publicarse un calendario: puede mover cortes estimados, nunca los confirmados.
 - Confirmar un corte no toca ninguna compra. Para decir cuáles cambiaron, se comparan los periodos antes y después.
 - Encontrar el periodo de una fecha recorre los anteriores, uno por mes. Con años de uso son decenas de sumas en memoria.
-- Si el banco cambia su día de corte, el periodo de transición puede salir más largo o más corto que el real. Confirmar el corte lo corrige.
+- Si el banco cambia su día de corte, el periodo de transición puede salir más largo o más corto que el real. Confirmar el corte lo corrige, junto con los siguientes.
+- Si la regla cambia durante el primer periodo, se vuelve a decidir si es parcial. Es lo correcto si se capturó mal el día; si lo cambió el banco, puede decir "parcial" sin serlo. Se prefiere eso a dar por completo un total que no lo está.
 - El calendario se actualiza cada año con un PR ([CONTRIBUTING.md](../../CONTRIBUTING.md#bank-holidays)).
 - Categorías propias, previstas para la v2, sí necesitarán una tabla. Los códigos guardados seguirán sirviendo.
 

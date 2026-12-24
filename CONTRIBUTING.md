@@ -42,7 +42,7 @@ The gate only sees `domain` and `application`. The architecture rules keep class
 
 `backend/src/main/resources/bank-holidays.txt` lists the days when Mexican banks close. The CNBV publishes the next year in the Diario Oficial de la Federación, between November and December: search for *días del año 2028 en que las entidades financieras deberán cerrar*. Add its dates, with the link to the official text, and the year to `BankHolidaysTests`. Some holidays are written as a weekday, such as the first Monday of February.
 
-Until then the application only skips the weekends of that year, and marks those dates as not final.
+Until then the application only skips the weekends of that year, and marks the periods with those dates, because they can change.
 
 ## Dependencies and security scans
 
