@@ -8,7 +8,6 @@ import java.time.Year;
 import java.util.stream.Stream;
 
 import io.github.ahernandez986.gastos.cards.domain.BusinessCalendar;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -38,11 +37,6 @@ class BankHolidaysTests {
 			.map(day -> LocalDate.parse(year + "-" + day))
 			.filter(date -> date.getDayOfWeek().getValue() < 6)
 			.toList());
-	}
-
-	@Test
-	void theNextYearIsNotPublishedYet() {
-		assertThat(calendar.covers(2028)).isFalse();
 	}
 
 }

@@ -13,9 +13,4 @@ public record CutoffRule(int fromPeriod, YearMonth firstMonth, CutoffTerms terms
 			throw new IllegalArgumentException("Periods start at 1");
 		}
 	}
-
-	YearMonth monthOf(int period) {
-		return firstMonth.plusMonths(period - fromPeriod);
-	}
-
 }

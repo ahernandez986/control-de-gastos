@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -22,7 +23,7 @@ public final class PeriodSchedule {
 	/** By their first period, which is 1 in the first rule. */
 	private final List<CutoffRule> rules;
 
-	private final Map<Integer, LocalDate> confirmedCutoffs;
+	private final TreeMap<Integer, LocalDate> confirmedCutoffs;
 
 	private final BusinessCalendar calendar;
 
@@ -39,7 +40,7 @@ public final class PeriodSchedule {
 		}
 		this.startsOn = startsOn;
 		this.rules = List.copyOf(rules);
-		this.confirmedCutoffs = Map.copyOf(confirmedCutoffs);
+		this.confirmedCutoffs = new TreeMap<>(confirmedCutoffs);
 		this.calendar = calendar;
 	}
 
@@ -71,12 +72,12 @@ public final class PeriodSchedule {
 	}
 
 	public Map<Integer, LocalDate> confirmedCutoffs() {
-		return confirmedCutoffs;
+		return Map.copyOf(confirmedCutoffs);
 	}
 
 	public StatementPeriod period(int number) {
 		CutoffRule rule = ruleOf(number);
-		YearMonth month = rule.monthOf(number);
+		YearMonth month = monthOf(number);
 		LocalDate start = startOf(number);
 		LocalDate cutoff = cutoffOf(number);
 		LocalDate paymentDue = rule.terms().paymentDue(month, cutoff, calendar);
@@ -100,39 +101,67 @@ public final class PeriodSchedule {
 
 	/**
 	 * Closed periods keep their dates. The open one ends on the first cutoff of the new terms that
-	 * is today or later.
+	 * is today or later. A period whose confirmed cutoff is today is already closed.
 	 */
 	public PeriodSchedule withTerms(CutoffTerms terms, LocalDate today) {
-		int open = periodOf(today).number();
+		int current = periodOf(today).number();
+		boolean closesToday = confirmedCutoffs.containsKey(current);
+		int open = closesToday ? current + 1 : current;
+		LocalDate from = closesToday ? today.plusDays(1) : today;
 		List<CutoffRule> changed = new ArrayList<>(rules.stream().filter(rule -> rule.fromPeriod() < open).toList());
-		changed.add(new CutoffRule(open, terms.firstMonthClosingFrom(today, calendar), terms));
+		changed.add(new CutoffRule(open, terms.firstMonthClosingFrom(from, calendar), terms));
 		return new PeriodSchedule(startsOn, changed, confirmedCutoffs, calendar);
 	}
 
-	/** Sets or corrects the cutoff that the bank statement shows. The numbers of the periods stay. */
+	/**
+	 * Sets or corrects the cutoff that the bank statement shows. The numbers of the periods stay, and
+	 * the next cutoffs are estimated from this one.
+	 */
 	public PeriodSchedule withConfirmedCutoff(int number, LocalDate cutoff, LocalDate today) {
 		if (cutoff.isAfter(today)) {
 			throw new IllegalArgumentException("A cutoff in the future cannot be confirmed");
 		}
 		Map<Integer, LocalDate> changed = new TreeMap<>(confirmedCutoffs);
+		changed.remove(number);
+		if (!cutoff.isBefore(new PeriodSchedule(startsOn, rules, changed, calendar).cutoffOf(number + 1))) {
+			throw new IllegalArgumentException("The cutoff must be before the next one");
+		}
 		changed.put(number, cutoff);
-		return withCutoffs(changed, number);
+		return withCutoffs(changed);
 	}
 
 	/** Goes back to the estimated cutoff. */
 	public PeriodSchedule withoutConfirmedCutoff(int number) {
 		Map<Integer, LocalDate> changed = new TreeMap<>(confirmedCutoffs);
 		changed.remove(number);
-		return withCutoffs(changed, number);
+		return withCutoffs(changed);
 	}
 
-	private PeriodSchedule withCutoffs(Map<Integer, LocalDate> cutoffs, int number) {
+	private PeriodSchedule withCutoffs(Map<Integer, LocalDate> cutoffs) {
 		PeriodSchedule changed = new PeriodSchedule(startsOn, rules, cutoffs, calendar);
-		LocalDate cutoff = changed.cutoffOf(number);
-		if (cutoff.isBefore(changed.startOf(number)) || !cutoff.isBefore(changed.cutoffOf(number + 1))) {
-			throw new IllegalArgumentException("The cutoff must be between the previous one and the next one");
+		// Later cutoffs that depend on a rule or a confirmation do not move with the others.
+		for (int number = 1; number <= changed.anchors().last(); number++) {
+			StatementPeriod period = changed.period(number);
+			if (period.cutoff().isBefore(period.start()) || !period.paymentDue().isAfter(period.cutoff())) {
+				throw new IllegalArgumentException("The cutoff must be after the previous one, and before its payment");
+			}
 		}
 		return changed;
+	}
+
+	/** The periods whose month is known. The others follow the previous one, a month apart. */
+	private TreeSet<Integer> anchors() {
+		TreeSet<Integer> anchors = new TreeSet<>(confirmedCutoffs.keySet());
+		rules.forEach(rule -> anchors.add(rule.fromPeriod()));
+		return anchors;
+	}
+
+	private YearMonth monthOf(int number) {
+		int anchor = anchors().floor(number);
+		CutoffRule rule = ruleOf(anchor);
+		LocalDate confirmed = confirmedCutoffs.get(anchor);
+		YearMonth month = confirmed != null ? rule.terms().monthNearestTo(confirmed) : rule.firstMonth();
+		return month.plusMonths(number - anchor);
 	}
 
 	private CutoffRule ruleOf(int number) {
@@ -147,9 +176,13 @@ public final class PeriodSchedule {
 	}
 
 	private LocalDate cutoffOf(int number) {
-		CutoffRule rule = ruleOf(number);
 		LocalDate confirmed = confirmedCutoffs.get(number);
-		return confirmed != null ? confirmed : rule.terms().cutoff(rule.monthOf(number), calendar);
+		if (confirmed != null) {
+			return confirmed;
+		}
+		LocalDate estimated = ruleOf(number).terms().cutoff(monthOf(number), calendar);
+		// A holiday published after creating the account can move its first cutoff before its start.
+		return number == 1 && estimated.isBefore(startsOn) ? startsOn : estimated;
 	}
 
 	private boolean isPartial(CutoffRule rule) {
