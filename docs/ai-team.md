@@ -110,6 +110,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Fase 3: Movimientos muestra una cuenta a la vez, sin buscador de comercio |
 | 23 dic 2026 | Fase 3: hasta la Fase 4, las compras a meses se registran completas |
 | 23 dic 2026 | Fase 3: el aviso pasa a la versión 3. Suma devoluciones, tipo de tarjeta, cortes confirmados, fecha de inicio e historial de cambios, y deja de mencionar el límite de crédito |
+| 24 dic 2026 | Fase 3: una cuenta archivada se puede restaurar. La terminación de una tarjeta solo se corrige sin movimientos; después se reemplaza. El banco y la fecha de inicio quedan fijos |
 
 ## Revisiones y hallazgos
 
@@ -607,3 +608,27 @@ La primera pantalla de la fase: la pestaña Tarjetas y el alta de una cuenta de 
 Catorce de los casos nuevos del backend fallan con el código anterior.
 
 **Descartado por ahora.** Actualizar las fechas al volver del segundo plano y cambiar la lista de días por un calendario se revisan en la 3.5, que trae el selector de fecha. Dos cuentas pueden compartir terminación, como aprobó el dueño.
+
+### Editar, archivar y reemplazar cuentas y tarjetas (tarea 3.4)
+
+Las cuentas y tarjetas se pueden editar, archivar, reemplazar y borrar. El dueño aprobó antes el contrato, la migración V6 y los textos.
+
+**Dos ediciones a la vez.** Cada cuenta lleva una versión, que también cubre sus tarjetas. La segunda edición recibe 409 y la app muestra los valores actuales. Si solo se perdió la respuesta de un cambio, la app lo reconoce al compararlo con lo guardado.
+
+**Los movimientos aún no existen.** `cards` pregunta por ellos con `TransactionHistory`, y hoy `transactions` responde que no hay ninguno. Las pruebas simulan los que harían falta. La 3.5 debe implementarla y probarla sin simulación.
+
+**Reglas rotas a propósito.** Trece en el backend y seis en la app, y todas se detectaron.
+
+**Lo que encontraron las revisiones.**
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` | Si se perdía una respuesta, la app podía decir "tu cambio no se guardó" cuando sí se había guardado | Distingue un intento anterior, y lo que no pudo comprobar |
+| `qa` | Si una compra llegaba mientras se corregía la terminación, la pantalla mostraba la terminación equivocada y no dejaba guardar | Regresa a la terminación guardada |
+| `qa` | Las pruebas no distinguían qué tarjeta tenía movimientos, ni cubrían una respuesta perdida en tarjetas | Pruebas nuevas |
+| `qa`, `designer` | Archivar, desactivar o reemplazar descartaba lo escrito sin avisar | Pide confirmar |
+| `designer` | No se podía salir mientras se calculaban las fechas, y el botón decía "Guardando…" | Corregido |
+| `designer` | VoiceOver podía leer "ciento once" en lugar de cada dígito | Corregido |
+| `security` | Un token robado puede borrar cuentas sin movimientos | Documentado como riesgo restante |
+
+**Descartado por ahora.** Mostrar el nombre en la confirmación de borrado cambiaría un texto que el dueño aprobó. La franja de avisos sigue fija arriba, como en la 3.3; con letra muy grande se revisa en el iPhone. Una cuenta con 20 tarjetas con movimientos no puede reemplazar ninguna, porque las inactivas cuentan para el máximo.
