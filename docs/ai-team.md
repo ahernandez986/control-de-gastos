@@ -551,3 +551,19 @@ También faltaba explicar para qué sirve el túnel, cómo saber la IP de la com
 **Revisiones.** `qa` encontró antes de la prueba dos fallas altas en el script y la guía: un prefijo como `no`, que YAML lee como falso, rompía el login, y el comando para deshacer podía borrar cambios sin guardar. `security` pidió crear el servicio antes que los secretos, para no guardarlos en una nota. Todo se corrigió.
 
 **Lección.** Las pruebas y las revisiones no sustituyen a una persona que sigue la guía por primera vez. Lo que aún no se ha comprobado así es publicar una app nueva en Render y Neon.
+
+## Fase 3: tarjetas y movimientos manuales
+
+El dueño pidió primero el plan, con reglas y un ejemplo para cada caso difícil. Lo aprobó el 23 de diciembre de 2026, en 11 tareas ([milestone 3](https://github.com/ahernandez986/control-de-gastos/milestone/3)).
+
+### Cálculo de periodos (tarea 3.1)
+
+El backend calcula a qué periodo pertenece una fecha, cuándo cierra y cuándo se paga, en Java puro ([ADR 0014](adr/0014-periodos-calculados.md)). Todavía ninguna pantalla lo usa.
+
+**Hallazgo al planear.** Al preguntarle por el pago de Banamex, el dueño notó que ese banco tampoco corta siempre el mismo día. La especificación decía lo contrario, y se corrigió antes de escribir código.
+
+**El calendario** sale de los textos de la CNBV en el Diario Oficial. La prensa no coincidía en las fechas de 2027.
+
+**Revisión.** `qa` halló dos fallas medias que las pruebas no veían. Confirmar un corte después de cambiar de día podía saltarse un mes, y cambiar la regla el mismo día de un corte confirmado alteraba un periodo ya cerrado. También señaló tres casos menores: un corte confirmado muy tarde, un calendario publicado después de crear la cuenta y cuándo un periodo es parcial. Los cuatro primeros se corrigieron y el último quedó explicado en el ADR.
+
+**Reglas rotas a propósito.** Diecinueve, en copias del código. Tres no hicieron fallar nada al principio, y se agregaron sus pruebas.
