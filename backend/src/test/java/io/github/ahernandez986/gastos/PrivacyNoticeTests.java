@@ -219,7 +219,7 @@ class PrivacyNoticeTests {
 					.equals(operation.getResponses().get("403").get$ref());
 				(needsNotice ? refused : allowed).add(name);
 				HttpResponse<String> response = app().call(entry.getKey().name(),
-						path.getKey().replace("{id}", UUID.randomUUID().toString()), "", token(version));
+						path.getKey().replaceAll("\\{\\w+}", UUID.randomUUID().toString()), "", token(version));
 
 				if (needsNotice) {
 					assertOutdated(response);
@@ -231,7 +231,7 @@ class PrivacyNoticeTests {
 				}
 			}
 		}
-		assertThat(refused).hasSize(7);
+		assertThat(refused).hasSize(14);
 		assertThat(allowed).containsExactlyInAnyOrder("GET " + ME, "DELETE " + ME, "POST " + ACCEPTANCE,
 				"POST /api/v1/auth/logout", "POST /api/v1/auth/reauth", "POST /api/v1/auth/reauth/exchange");
 		// A route that a later task adds is refused until someone decides otherwise.
