@@ -632,3 +632,13 @@ Las cuentas y tarjetas se pueden editar, archivar, reemplazar y borrar. El dueñ
 | `security` | Un token robado puede borrar cuentas sin movimientos | Documentado como riesgo restante |
 
 **Descartado por ahora.** Mostrar el nombre en la confirmación de borrado cambiaría un texto que el dueño aprobó. La franja de avisos sigue fija arriba, como en la 3.3; con letra muy grande se revisa en el iPhone. Una cuenta con 20 tarjetas con movimientos no puede reemplazar ninguna, porque las inactivas cuentan para el máximo.
+
+### Registrar una compra y ver el gasto del corte (tarea 3.5)
+
+Desde el botón "+" se registra una compra, e Inicio muestra cuánto se lleva gastado en el corte. El dueño aprobó antes el contrato, la migración V7, los textos y el máximo de 200 compras al día.
+
+**Entre módulos.** `transactions` guarda las compras y `cards` calcula los cortes. `cards` pregunta cuánto suma cada periodo, y `transactions` pregunta qué días acepta una cuenta. Ninguno lee las tablas del otro.
+
+**El calendario.** `@react-native-community/datetimepicker` es la única dependencia nueva: es la que Expo indica para esta versión y funciona en Expo Go. `npm audit` no empeoró, con 25 alertas antes y 24 después.
+
+**Pendientes de la 3.3, resueltos.** El calendario reemplaza la lista de días al crear una cuenta, y los datos se actualizan al volver a la app.
