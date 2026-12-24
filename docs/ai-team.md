@@ -576,3 +576,9 @@ En una segunda revisión, `qa` mostró que la primera corrección no bastaba: el
 El aviso describe lo que guardará toda la Fase 3, para pedir una sola aceptación. No cambiaron el contrato, la base ni las pantallas. El dueño aprobó el texto antes de escribirlo.
 
 **Más allá del issue.** También menciona la fecha de inicio de cada cuenta, la terminación de la cuenta y que borrar un movimiento borra su historial, porque las tareas 3.3 a 3.7 dependen de eso.
+
+**Revisiones.** `qa`, `security` y `product` coincidieron en que el primer texto prometía de más: una compra borrada también puede seguir hasta 30 días en los respaldos. Faltaban además dos datos, el corte al que se mueve una compra y la compra de una devolución. `product` notó que las tarjetas con movimientos no se borran y que "cuenta" tenía tres sentidos. El dueño aprobó el texto corregido antes de publicarlo. `qa` halló una regla sin prueba, volver a una versión anterior, y ya la tiene.
+
+**Descartado por ahora.** `security` propuso explicar en el aviso el plazo del demo. La bienvenida ya lo hace; se revisa en la 3.3, cuando el demo pueda guardar datos escritos por la persona. En esa tarea también se actualizan los activos, RA-02 y RA-05 del modelo de amenazas.
+
+**Reglas rotas a propósito.** Seis, y todas se detectaron.
