@@ -592,3 +592,18 @@ La primera pantalla de la fase: la pestaña Tarjetas y el alta de una cuenta de 
 **El borrado simultáneo**, pendiente desde el ADR 0011, se resolvió con un bloqueo del usuario en cada escritura. La misma comprobación cierra lo que RA-02 dejaba abierto para la Fase 3.
 
 **Reglas rotas a propósito.** Veintiuna en el backend y trece en la app. Una no se detectó: la pantalla podía llamar parcial a un corte completo. La prueba buscaba un texto demasiado exacto; se corrigió.
+
+**Lo que encontraron las revisiones.**
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa`, `designer` | Tras guardar la primera cuenta, la app podía decir "Aún no tienes cuentas" e invitar a repetir el alta | Una lista vacía se vuelve a pedir y nunca se muestra desactualizada |
+| `security` | Un formulario grande en `DELETE`, `PUT` o `PATCH` se leía completo en memoria antes del límite de 4 KB. Existía desde antes | Se apagó ese filtro de Spring, que la API no usa |
+| `qa`, `security` | Listar mientras otro teléfono crea una cuenta podía responder 500 | La lista lee una sola vista de los datos |
+| `qa`, `security` | Pasaban nombres con `❶❷❸❹❺`, `28/05` o `05--28` | Se rechazan. Lo escrito con letras queda como riesgo restante |
+| `qa` | La API aceptaba `"bank": 0` y el día `10.9`, que el contrato prohíbe | Responde 400 en todas las rutas |
+| `designer` | Esperar las fechas no se podía cancelar, el segundo paso no se anunciaba y "Adicional" no cabía al elegirla | Corregido |
+
+Catorce de los casos nuevos del backend fallan con el código anterior.
+
+**Descartado por ahora.** Actualizar las fechas al volver del segundo plano y cambiar la lista de días por un calendario se revisan en la 3.5, que trae el selector de fecha. Dos cuentas pueden compartir terminación, como aprobó el dueño.
