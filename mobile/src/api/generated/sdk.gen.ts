@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, LogoutData, LogoutErrors, LogoutResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -196,4 +196,43 @@ export const listSecurityEvents = <ThrowOnError extends boolean = false>(options
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/security-events',
     ...options
+});
+
+/**
+ * List the credit accounts of the user with their cards and current period
+ */
+export const listCreditAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListCreditAccountsData, ThrowOnError>): RequestResult<ListCreditAccountsResponses, ListCreditAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListCreditAccountsResponses, ListCreditAccountsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts',
+    ...options
+});
+
+/**
+ * Create a credit account with its cards
+ *
+ * Sending the same requestId again returns the account that it created. A user can have up to 10 accounts.
+ */
+export const createCreditAccount = <ThrowOnError extends boolean = false>(options: Options<CreateCreditAccountData, ThrowOnError>): RequestResult<CreateCreditAccountResponses, CreateCreditAccountErrors, ThrowOnError> => (options.client ?? client).post<CreateCreditAccountResponses, CreateCreditAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Estimate the current period of an account before creating it
+ *
+ * It stores nothing. It is a POST so that no financial data goes in a URL.
+ */
+export const previewCreditAccount = <ThrowOnError extends boolean = false>(options: Options<PreviewCreditAccountData, ThrowOnError>): RequestResult<PreviewCreditAccountResponses, PreviewCreditAccountErrors, ThrowOnError> => (options.client ?? client).post<PreviewCreditAccountResponses, PreviewCreditAccountErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/preview',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });

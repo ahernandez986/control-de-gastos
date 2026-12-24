@@ -515,6 +515,106 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts:
+    get:
+      operationId: listCreditAccounts
+      summary: List the credit accounts of the user with their cards and current period
+      responses:
+        '200':
+          description: Credit accounts, the oldest first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccountList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createCreditAccount
+      summary: Create a credit account with its cards
+      description: >-
+        Sending the same requestId again returns the account that it created. A user can have up to 10
+        accounts.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCreditAccount'
+      responses:
+        '200':
+          description: This request had already created the account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '400':
+          description: >-
+            Invalid data. Only a name with a card number or an expiry date has a type. The value is
+            never repeated.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InvalidAccountProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '409':
+          description: >-
+            The requestId created an account with other data, the user has the maximum of accounts, or
+            the start date is not in the current period
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/AccountConflictProblem'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/preview:
+    post:
+      operationId: previewCreditAccount
+      summary: Estimate the current period of an account before creating it
+      description: It stores nothing. It is a POST so that no financial data goes in a URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditAccountTerms'
+      responses:
+        '200':
+          description: Estimated dates
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccountPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     accessToken:
@@ -896,6 +996,218 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/SecurityEvent'
+    InvalidAccountProblem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          enum: [/problems/alias-not-allowed]
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    AccountConflictProblem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          enum:
+            - /problems/account-already-created
+            - /problems/account-limit-reached
+            - /problems/start-date-out-of-range
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    Bank:
+      type: string
+      enum: [BANAMEX, BANORTE]
+    CutoffDay:
+      type: integer
+      description: Day of the month. A shorter month uses its last day.
+      minimum: 1
+      maximum: 31
+    PaymentDays:
+      type: integer
+      description: Calendar days to pay.
+      minimum: 1
+      maximum: 60
+    AccountAlias:
+      type: string
+      description: A name that the person chose. It cannot have more than 4 digits or an expiry date.
+      minLength: 1
+      maxLength: 30
+    SpendingLimit:
+      type: string
+      description: In pesos, greater than zero. Text, so that no client rounds it.
+      pattern: '^(0|[1-9][0-9]{0,9})\.[0-9]{2}$'
+    CardEnding:
+      type: string
+      description: The last 3 digits in Banamex, and 4 in Banorte.
+      pattern: '^[0-9]{3,4}$'
+    CardType:
+      type: string
+      enum: [PHYSICAL, VIRTUAL, ADDITIONAL]
+    CreditAccountTerms:
+      type: object
+      required: [bank, cutoffDay, paymentDays]
+      properties:
+        bank:
+          $ref: '#/components/schemas/Bank'
+        cutoffDay:
+          $ref: '#/components/schemas/CutoffDay'
+        paymentDays:
+          $ref: '#/components/schemas/PaymentDays'
+    CreditAccountPreview:
+      type: object
+      description: Dates in Mexico City.
+      required: [today, earliestStart, cutoff, paymentDue, calendarKnown]
+      properties:
+        today:
+          type: string
+          format: date
+        earliestStart:
+          type: string
+          format: date
+          description: First day of the current period. An account can start from this day to today.
+        cutoff:
+          type: string
+          format: date
+        paymentDue:
+          type: string
+          format: date
+        calendarKnown:
+          type: boolean
+          description: False if the bank holidays of those dates are not published yet.
+    NewCard:
+      type: object
+      required: [ending, type]
+      properties:
+        ending:
+          $ref: '#/components/schemas/CardEnding'
+        type:
+          $ref: '#/components/schemas/CardType'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+    NewCreditAccount:
+      type: object
+      required: [requestId, bank, alias, cutoffDay, paymentDays, startsOn, cards]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          description: Random, one per form. It keeps a retry from creating another account.
+        bank:
+          $ref: '#/components/schemas/Bank'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+        notificationEnding:
+          type: string
+          description: The 4 digits that the notifications of Banorte show. Required there, and not allowed in Banamex.
+          pattern: '^[0-9]{4}$'
+        cutoffDay:
+          $ref: '#/components/schemas/CutoffDay'
+        paymentDays:
+          $ref: '#/components/schemas/PaymentDays'
+        spendingLimit:
+          $ref: '#/components/schemas/SpendingLimit'
+        startsOn:
+          type: string
+          format: date
+        cards:
+          type: array
+          description: At least one in Banamex, and with different endings.
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/NewCard'
+    CreditCard:
+      type: object
+      required: [id, ending, type]
+      properties:
+        id:
+          type: string
+          format: uuid
+        ending:
+          $ref: '#/components/schemas/CardEnding'
+        type:
+          $ref: '#/components/schemas/CardType'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+    StatementPeriod:
+      type: object
+      description: Both ends are included. Dates in Mexico City.
+      required: [number, start, cutoff, paymentDue, confirmed, partial, calendarKnown]
+      properties:
+        number:
+          type: integer
+          minimum: 1
+        start:
+          type: string
+          format: date
+        cutoff:
+          type: string
+          format: date
+        paymentDue:
+          type: string
+          format: date
+        confirmed:
+          type: boolean
+          description: False if the cutoff is estimated.
+        partial:
+          type: boolean
+          description: True if the account started when the period was already open.
+        calendarKnown:
+          type: boolean
+          description: False if the bank holidays of those dates are not published yet.
+    CreditAccount:
+      type: object
+      required: [id, bank, alias, cutoffDay, paymentDays, startsOn, cards, currentPeriod]
+      properties:
+        id:
+          type: string
+          format: uuid
+        bank:
+          $ref: '#/components/schemas/Bank'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+        notificationEnding:
+          type: string
+          pattern: '^[0-9]{4}$'
+        cutoffDay:
+          $ref: '#/components/schemas/CutoffDay'
+        paymentDays:
+          $ref: '#/components/schemas/PaymentDays'
+        spendingLimit:
+          $ref: '#/components/schemas/SpendingLimit'
+        startsOn:
+          type: string
+          format: date
+        cards:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/CreditCard'
+        currentPeriod:
+          $ref: '#/components/schemas/StatementPeriod'
+    CreditAccountList:
+      type: object
+      required: [accounts]
+      properties:
+        accounts:
+          type: array
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/CreditAccount'
     Jwk:
       type: object
       description: Public part of an ES256 key. The private field d is never allowed.

@@ -180,6 +180,147 @@ export type SecurityEventList = {
     events: Array<SecurityEvent>;
 };
 
+export type InvalidAccountProblem = {
+    type?: '/problems/alias-not-allowed';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+};
+
+export type AccountConflictProblem = {
+    type: '/problems/account-already-created' | '/problems/account-limit-reached' | '/problems/start-date-out-of-range';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+};
+
+export type Bank = 'BANAMEX' | 'BANORTE';
+
+/**
+ * Day of the month. A shorter month uses its last day.
+ */
+export type CutoffDay = number;
+
+/**
+ * Calendar days to pay.
+ */
+export type PaymentDays = number;
+
+/**
+ * A name that the person chose. It cannot have more than 4 digits or an expiry date.
+ */
+export type AccountAlias = string;
+
+/**
+ * In pesos, greater than zero. Text, so that no client rounds it.
+ */
+export type SpendingLimit = string;
+
+/**
+ * The last 3 digits in Banamex, and 4 in Banorte.
+ */
+export type CardEnding = string;
+
+export type CardType = 'PHYSICAL' | 'VIRTUAL' | 'ADDITIONAL';
+
+export type CreditAccountTerms = {
+    bank: Bank;
+    cutoffDay: CutoffDay;
+    paymentDays: PaymentDays;
+};
+
+/**
+ * Dates in Mexico City.
+ */
+export type CreditAccountPreview = {
+    today: string;
+    /**
+     * First day of the current period. An account can start from this day to today.
+     */
+    earliestStart: string;
+    cutoff: string;
+    paymentDue: string;
+    /**
+     * False if the bank holidays of those dates are not published yet.
+     */
+    calendarKnown: boolean;
+};
+
+export type NewCard = {
+    ending: CardEnding;
+    type: CardType;
+    alias?: AccountAlias;
+};
+
+export type NewCreditAccount = {
+    /**
+     * Random, one per form. It keeps a retry from creating another account.
+     */
+    requestId: string;
+    bank: Bank;
+    alias: AccountAlias;
+    /**
+     * The 4 digits that the notifications of Banorte show. Required there, and not allowed in Banamex.
+     */
+    notificationEnding?: string;
+    cutoffDay: CutoffDay;
+    paymentDays: PaymentDays;
+    spendingLimit?: SpendingLimit;
+    startsOn: string;
+    /**
+     * At least one in Banamex, and with different endings.
+     */
+    cards: Array<NewCard>;
+};
+
+export type CreditCard = {
+    id: string;
+    ending: CardEnding;
+    type: CardType;
+    alias?: AccountAlias;
+};
+
+/**
+ * Both ends are included. Dates in Mexico City.
+ */
+export type StatementPeriod = {
+    number: number;
+    start: string;
+    cutoff: string;
+    paymentDue: string;
+    /**
+     * False if the cutoff is estimated.
+     */
+    confirmed: boolean;
+    /**
+     * True if the account started when the period was already open.
+     */
+    partial: boolean;
+    /**
+     * False if the bank holidays of those dates are not published yet.
+     */
+    calendarKnown: boolean;
+};
+
+export type CreditAccount = {
+    id: string;
+    bank: Bank;
+    alias: AccountAlias;
+    notificationEnding?: string;
+    cutoffDay: CutoffDay;
+    paymentDays: PaymentDays;
+    spendingLimit?: SpendingLimit;
+    startsOn: string;
+    cards: Array<CreditCard>;
+    currentPeriod: StatementPeriod;
+};
+
+export type CreditAccountList = {
+    accounts: Array<CreditAccount>;
+};
+
 /**
  * Public part of an ES256 key. The private field d is never allowed.
  */
@@ -933,3 +1074,138 @@ export type ListSecurityEventsResponses = {
 };
 
 export type ListSecurityEventsResponse = ListSecurityEventsResponses[keyof ListSecurityEventsResponses];
+
+export type ListCreditAccountsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/credit-accounts';
+};
+
+export type ListCreditAccountsErrors = {
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListCreditAccountsError = ListCreditAccountsErrors[keyof ListCreditAccountsErrors];
+
+export type ListCreditAccountsResponses = {
+    /**
+     * Credit accounts, the oldest first
+     */
+    200: CreditAccountList;
+};
+
+export type ListCreditAccountsResponse = ListCreditAccountsResponses[keyof ListCreditAccountsResponses];
+
+export type CreateCreditAccountData = {
+    body: NewCreditAccount;
+    path?: never;
+    query?: never;
+    url: '/api/v1/credit-accounts';
+};
+
+export type CreateCreditAccountErrors = {
+    /**
+     * Invalid data. Only a name with a card number or an expiry date has a type. The value is never repeated.
+     */
+    400: InvalidAccountProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * The requestId created an account with other data, the user has the maximum of accounts, or the start date is not in the current period
+     */
+    409: AccountConflictProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreateCreditAccountError = CreateCreditAccountErrors[keyof CreateCreditAccountErrors];
+
+export type CreateCreditAccountResponses = {
+    /**
+     * This request had already created the account
+     */
+    200: CreditAccount;
+    /**
+     * Created
+     */
+    201: CreditAccount;
+};
+
+export type CreateCreditAccountResponse = CreateCreditAccountResponses[keyof CreateCreditAccountResponses];
+
+export type PreviewCreditAccountData = {
+    body: CreditAccountTerms;
+    path?: never;
+    query?: never;
+    url: '/api/v1/credit-accounts/preview';
+};
+
+export type PreviewCreditAccountErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type PreviewCreditAccountError = PreviewCreditAccountErrors[keyof PreviewCreditAccountErrors];
+
+export type PreviewCreditAccountResponses = {
+    /**
+     * Estimated dates
+     */
+    200: CreditAccountPreview;
+};
+
+export type PreviewCreditAccountResponse = PreviewCreditAccountResponses[keyof PreviewCreditAccountResponses];
