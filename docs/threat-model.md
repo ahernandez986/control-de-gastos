@@ -75,8 +75,21 @@ flowchart LR
 | S | Alguien edita, archiva o borra una cuenta o una tarjeta ajena, o la nombra desde su propia cuenta | Cada consulta filtra por usuario, y antes de cambiar una tarjeta se comprueba que sea de esa cuenta. Lo ajeno responde el mismo 404 que lo desconocido, también como tarjeta por reemplazar. Cada operación tiene su ataque en `IsolationTests` | Implementado (3.4) |
 | T | Alguien con un token de acceso robado borra las cuentas y tarjetas sin movimientos, o archiva el resto | Sin control propio: el token dura 15 minutos. Se pierde la configuración, nunca el historial. No se pide un login reciente, como sí se hace al borrar la cuenta de usuario | Documentado, riesgo restante |
 | T | Dos ediciones a la vez, y una borra la otra sin avisar | Cada cambio dice qué versión de la cuenta vio la persona, y sube la de la cuenta y sus tarjetas. Con el usuario bloqueado, la segunda recibe 409, y la app muestra los valores actuales | Implementado (3.4) |
-| R | Se pierde el historial al borrar una cuenta o una tarjeta con movimientos | `cards` pregunta por los movimientos con el usuario ya bloqueado, y responde 409. Hoy nadie puede registrar uno: la tarea 3.5 debe implementar `TransactionHistory` y probar un borrado simultáneo a una compra | Regla: implementada (3.4). Con compras reales: 3.5 |
+| R | Se pierde el historial al borrar una cuenta o una tarjeta con movimientos | `cards` pregunta por los movimientos con el usuario ya bloqueado, y responde 409. Registrar una compra bloquea al mismo usuario, así que una compra y un borrado simultáneos nunca dejan un movimiento sin cuenta | Implementado (3.4 y 3.5) |
 | E | Un alta o un cambio simultáneo al borrado de la cuenta deja datos sin dueño | Cada escritura bloquea la fila del usuario antes de escribir ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (3.3 y 3.4) |
+
+### Compras a mano (Fase 3)
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Alguien registra una compra en la cuenta o con la tarjeta de otra persona | `cards` busca la cuenta solo entre las del usuario del token, y la tarjeta solo dentro de esa cuenta. Lo ajeno responde el mismo 404 que lo desconocido. Tiene su ataque en `IsolationTests` | Implementado (3.5) |
+| S | Alguien deduce el gasto de otra persona por los totales | La suma y la última tarjeta usada filtran por el usuario del token, y las pruebas comparan las respuestas de dos usuarios | Implementado (3.5) |
+| T | Un reintento o un doble toque duplica el gasto | Un `requestId` por formulario, único por usuario también en la base. Con otros datos responde 409 y no cambia lo guardado. Repetir el `requestId` de otra persona registra una compra propia y no revela la ajena | Implementado (3.5) |
+| T | Una fecha futura o anterior a la cuenta altera un corte | El servidor calcula hoy en la Ciudad de México y rechaza lo que quede fuera, diga lo que diga el teléfono | Implementado (3.5) |
+| I | Alguien pega su número de tarjeta en el comercio | Se rechazan 13 dígitos o más, de cualquier alfabeto y aunque estén separados. Son más que en el nombre de una cuenta, porque un comercio puede llevar su número de sucursal. El error dice la regla, nunca el valor. Riesgo restante: una vigencia, un CVV, una terminación o un número escrito con letras sí pasan | Implementado (3.5) |
+| I | Un monto o un comercio llega a los logs o a un evento | Los objetos no imprimen sus campos, los errores no llevan mensaje y ningún evento lleva datos de la compra. Una prueba manda valores inválidos y revisa la respuesta y el log | Implementado (3.5) |
+| D | Alguien llena la base con compras | 200 por usuario y día, contadas con el usuario bloqueado para que las simultáneas no pasen del máximo. Riesgo restante: 50 demos activos suman hasta 10,000 filas al día, que se borran al purgarlos | Implementado (3.5) |
+| E | Una compra simultánea al borrado de la cuenta deja datos sin dueño | Bloquea la fila del usuario antes de escribir. `transactions` borra lo suyo con el mismo evento que los demás módulos ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (3.5) |
 
 ### Captura de notificaciones (Fase 5)
 
@@ -104,14 +117,14 @@ flowchart LR
 
 | | Amenaza | Control | Estado |
 |---|---|---|---|
-| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado. `IsolationTests` exige un ataque entre dos usuarios, y con un demo, para cada operación con token. El demo usa usuarios aislados, que dejan de funcionar a las 24 h ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Implementado en las rutas que existen (2.17, 3.3, 3.4); el resto, Fase 3 |
-| I | Un usuario demo, que cualquiera puede crear, lee datos reales | El demo es un usuario más, con su propio UUID: aplica el mismo filtro que a todos. Pruebas de demo contra demo y de demo contra un usuario real | Implementado en las rutas que existen (2.13, 2.17, 3.3, 3.4); el resto, Fase 3 |
+| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado. `IsolationTests` exige un ataque entre dos usuarios, y con un demo, para cada operación con token. El demo usa usuarios aislados, que dejan de funcionar a las 24 h ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Implementado en las rutas que existen (2.17, 3.3 a 3.5); el resto, Fase 3 |
+| I | Un usuario demo, que cualquiera puede crear, lee datos reales | El demo es un usuario más, con su propio UUID: aplica el mismo filtro que a todos. Pruebas de demo contra demo y de demo contra un usuario real | Implementado en las rutas que existen (2.13, 2.17, 3.3 a 3.5); el resto, Fase 3 |
 | T | La base cambia fuera del control de versiones | Solo migraciones de Flyway, con un rol de migraciones dueño de la base que no crea roles ni bases. La app usa otro rol, que solo se conecta y lee y escribe datos | Flyway: implementado (1.4). Rol: configurado en Neon |
 | R | No queda rastro del borrado de una cuenta | Evento de seguridad con `user_id`, sesión y dispositivo nulos, guardado 90 días. Dice que se borró una cuenta y cuándo, no cuál ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (2.14) |
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
-| E | Inyección SQL | Consultas parametrizadas. Los módulos usan `JdbcClient` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14) y `cards` (3.3, 3.4); el resto, Fase 3 |
+| E | Inyección SQL | Consultas parametrizadas. Los módulos usan `JdbcClient` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14), `cards` (3.3, 3.4) y `transactions` (3.5); el resto, Fase 3 |
 | E | Un fallo en la app daña el esquema | Flyway migra con el rol dueño de la base; la app usa otro rol que solo lee y escribe datos, sin acceso al historial de migraciones. Spring Modulith no crea tablas por su cuenta. El arranque falla si el rol de la app no existe. `DatabaseRolesTests` lo comprueba. Riesgo restante: Flyway corre al arrancar, así que la contraseña del rol de migraciones está en el proceso de la app; quien ejecute código ahí obtiene ese rol, que solo es dueño de esta base y no pertenece a `neon_superuser` | Implementado (1.13); en Neon, al configurar el rol |
 
 ### Desarrollo y cadena de suministro
@@ -154,7 +167,7 @@ flowchart LR
   - Los demás módulos comprueban lo mismo con `CurrentSessions` antes de leer o escribir (tarea 3.3). Ese token no puede leer los datos de una cuenta borrada que aún esperen su limpieza, ni crear filas huérfanas ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)).
 - **Riesgo restante:** ninguna ruta actual entrega ni cambia datos con ese token. Una ruta nueva que olvide la comprobación sí lo permitiría durante esa ventana; se revisa en cada PR.
 - **Se elimina cuando:** la revocación se comparta entre reinicios, por ejemplo al consultar la base ([ADR 0008](adr/0008-revocacion-en-memoria.md)).
-- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás. `AuthSchemaTests` y `AccountDeletionTests` cubren el permiso, y `CreditAccountTests` y `AccountChangeTests`, las cuentas de crédito.
+- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás. `AuthSchemaTests` y `AccountDeletionTests` cubren el permiso, y `CreditAccountTests` y `AccountChangeTests`, las cuentas de crédito, y `TransactionTests`, las compras.
 
 ### RA-03: límites por IP que dependen del proxy de Render
 
@@ -187,10 +200,10 @@ flowchart LR
 - **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición que traiga un token de acceso válido y no sea rechazada por el aviso de privacidad, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte. Lo mismo pasa con quien nunca aceptó el aviso, que se borra desde las 24 horas: su fila sí tiene nombre, correo y `sub` de Google ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
 - **Controles:**
   - El demo deja de funcionar a las 24 horas exactas: el `exp` de sus tokens no pasa de esa hora y no tienen tolerancia de reloj ([ADR 0004](adr/0004-emision-propia-de-tokens.md)). Sus renovaciones también se rechazan, exista o no la fila.
-  - No guarda correo, nombre ni IP. Sí guarda el modelo del dispositivo, las fechas de uso y los eventos de seguridad, que se borran con el demo. Desde la tarea 3.3 una persona puede escribir sus propias cuentas y tarjetas en el demo: la app le pide usar datos inventados, pero no puede comprobarlo. Se borran al purgar el demo, con el mismo evento que las de una cuenta borrada.
+  - No guarda correo, nombre ni IP. Sí guarda el modelo del dispositivo, las fechas de uso y los eventos de seguridad, que se borran con el demo. Desde las tareas 3.3 y 3.5 una persona puede escribir sus propias cuentas, tarjetas y compras en el demo: la app le pide usar datos inventados, pero no puede comprobarlo. Se borran al purgar el demo, con el mismo evento que las de una cuenta borrada.
 - **Riesgo restante:** ocupan espacio en la base. Los demos vencidos no cuentan para el tope de 50 activos.
 - **Se elimina cuando:** el proyecto use una base que no se suspenda y permita una tarea programada ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
-- **Verificación:** `PurgeTests` cubre la purga con un reloj inyectado, también contra un login simultáneo. También cubre la del demo, sus cuentas de crédito y su evento, y la de quien no terminó el canje. `DemoTests` comprueba que deja de funcionar a las 24 horas exactas.
+- **Verificación:** `PurgeTests` cubre la purga con un reloj inyectado, también contra un login simultáneo. También cubre la del demo, sus cuentas de crédito, sus compras y su evento, y la de quien no terminó el canje. `DemoTests` comprueba que deja de funcionar a las 24 horas exactas.
 
 ## Riesgos con controles
 

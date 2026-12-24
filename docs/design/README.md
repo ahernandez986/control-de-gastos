@@ -9,7 +9,7 @@ Los mockups miden 390 pt de ancho y están al doble de tamaño. **Todos los nomb
 | Archivo | Origen |
 |---|---|
 | `Bienvenida`, `Inicio`, `Movimientos`, `Detalle y MSI`, `Por revisar`, `Tarjetas`, `Nueva cuenta`, `Seguridad` | Mockups del dueño |
-| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2. Desde la tarea 3.3 la barra lleva Inicio, Tarjetas y Ajustes; Movimientos y "+" llegan después, en la Fase 3, como en `Inicio` |
+| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2. Desde la tarea 3.5 la barra lleva Inicio, "+", Tarjetas y Ajustes; Movimientos llega en la 3.6, como en `Inicio`. "+" es un botón, no una pestaña |
 | `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo está en [`aviso-de-privacidad.md`](../aviso-de-privacidad.md). "Borrar mi cuenta" abre `Borrar cuenta`, con la misma reautenticación |
 | `Borrar cuenta`, `Confirmar borrado` | Propuesta. Entre una y otra, Google pide entrar de nuevo. El permiso vence 5 minutos después de ese login: si vence, la app lo anuncia y regresa a `Borrar cuenta` |
 | `Carga`, `Vacio`, `Error` | Propuesta de los tres estados. `Vacio` muestra también la franja del modo demo |
@@ -25,12 +25,16 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo se muestra a quien ya había aceptado una versión. Quien nunca aceptó ninguna ve otro título y se le dice que su cuenta se borrará desde las 24 horas de su primer ingreso | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
 | `Aviso actualizado` | No lleva el resumen "Qué cambió", solo el enlace al texto completo | La API no tiene ese dato. El dueño lo dejó para cuando haya más usuarios; la versión 2 se publicó sin él |
 | `Aviso actualizado` | "No acepto" abre una confirmación con cerrar sesión, borrar la cuenta o cancelar | Sin sesión ya no se puede borrar la cuenta |
-| `Borrar cuenta` | Dice "Tus cuentas de crédito y tarjetas", sin compras ni categorías | Todavía no existen. Llegan más adelante en la Fase 3 |
+| `Borrar cuenta` | Dice "Tus cuentas de crédito, tarjetas y compras", sin categorías | Las categorías son una lista fija, no datos de la persona |
 | `Nueva cuenta` | Tiene un segundo paso, "¿Desde cuándo cuenta?", con las fechas estimadas. Ninguna opción viene marcada | El dueño decidió que cada persona elige el inicio |
 | `Nueva cuenta` | Permite varias tarjetas desde el alta. Banorte pide aparte la terminación de la cuenta | Una física y una virtual comparten el corte; en Banorte la notificación muestra la cuenta |
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
-| `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. Se revisa en la 3.5, al mostrar el gasto |
-| `Tarjetas` | Muestra las fechas de corte y de pago en lugar del gasto | El gasto llega en la 3.5 |
+| `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. El dueño lo confirmó al mostrar el gasto |
+| `Tarjetas` | Muestra las fechas de corte y de pago además del gasto | Son lo que la persona compara con su estado de cuenta |
+| `Inicio` | Muestra una cuenta a la vez, con su gasto y sus fechas. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. Días restantes, límite, últimas compras y lo demás del mockup llegan en las tareas siguientes de la Fase 3 |
+| `Inicio` | Debajo del gasto dice "Es lo que has registrado; puede no coincidir con tu banco." | Es una suma de la app, no el saldo del banco |
+| Nueva compra | No tiene mockup. Vienen puestos hoy y la última tarjeta; la tarjeta y la categoría son listas plegadas, y la fecha son "Hoy", "Ayer" y "Otra fecha" | Lo normal es escribir solo el monto y el comercio. Las listas pueden pasar de 10 opciones |
+| Nueva compra, `Nueva cuenta` | "Otra fecha" abre el calendario de iOS, siempre en claro y con `primary` | La app no tiene tema oscuro |
 | `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
 | `Tarjetas` | Las cuentas archivadas van al final, en su propia sección, y una tarjeta desactivada lo dice con texto | No deben confundirse con las que se usan |
 | `Nueva cuenta` | Editar una cuenta usa los mismos campos, sin banco ni fecha de inicio, y muestra "Tus fechas nuevas" antes de guardar otro corte | El dueño decidió que esos dos datos quedan fijos |
