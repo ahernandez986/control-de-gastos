@@ -32,7 +32,7 @@ Contadores de Bucket4j guardados en una caché de Caffeine, con tamaño máximo 
 - La IP solo existe en memoria. No va a la base, a logs ni a métricas.
 - El tope de 50 demos se cuenta en la base, con las altas de una en una: cada una toma un [bloqueo de transacción](https://www.postgresql.org/docs/18/explicit-locking.html#ADVISORY-LOCKS) antes de contar, así que varias simultáneas no lo pasan. Al llegar al tope, la API responde 503 y `Retry-After` indica cuándo termina el primer demo activo.
 - Un demo que cierra sesión conserva su lugar hasta las 24 horas. Si lo liberara, entrar y salir permitiría crear usuarios sin llegar nunca al tope.
-- Las rutas públicas con cuerpo, las de reautenticación y la aceptación del aviso rechazan con 413 los de más de 4 KB. Se cuentan los bytes que llegan, porque `Content-Length` puede faltar o ser falso.
+- Todas las rutas rechazan con 413 los cuerpos de más de 4 KB, desde la tarea 3.3. Solo el regreso de Google queda fuera: es un `GET` cuyo cuerpo nadie lee. El filtro de formularios de Spring está apagado, porque los leía completos antes de este límite. Se cuentan los bytes que llegan, porque `Content-Length` puede faltar o ser falso.
 
 **Cifras**, aprobadas por el dueño el 22 de diciembre de 2026. Cada límite permite todos sus intentos de golpe y los recupera poco a poco durante el periodo:
 
