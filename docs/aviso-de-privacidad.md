@@ -1,6 +1,6 @@
 # Aviso de privacidad
 
-Versión 2 · Vigente desde el 23 de diciembre de 2026
+Versión 3 · Vigente desde el 24 de diciembre de 2026
 
 ## Responsable y contacto
 
@@ -10,10 +10,10 @@ La persona que administra Control de Gastos es responsable de tus datos. Puedes 
 
 - **De tu cuenta de Google:** nombre, correo e identificador de la cuenta. Nunca vemos tu contraseña.
 - **De tus sesiones:** modelo del dispositivo, fechas de uso y actividad de seguridad, como inicios y cierres de sesión.
-- **De tus tarjetas, cuando las registres:** banco, alias, terminación, fechas de corte y de pago, y límites de crédito y de gasto.
-- **De tus compras, cuando las registres o conectes Atajos:** comercio, monto, fecha, categoría y meses sin intereses. Si conectas Atajos, también el texto de las notificaciones de tu banco, incluso las que no son compras.
+- **De tus tarjetas, cuando las registres:** banco, alias, terminación de la tarjeta o de la cuenta, tipo de tarjeta (física, virtual o adicional), fecha desde la que llevas el registro, fechas de corte y de pago, los cortes que confirmes y tu límite de gasto.
+- **De tus compras y devoluciones, cuando las registres o conectes Atajos:** comercio, monto, fecha, tarjeta, categoría y meses sin intereses. También el historial de tus cambios: qué dato cambiaste, el valor anterior, el nuevo y cuándo. Si conectas Atajos, también el texto de las notificaciones de tu banco, incluso las que no son compras.
 
-Los datos de tus tarjetas y compras son datos financieros.
+Los datos de tus tarjetas, compras y devoluciones son datos financieros.
 
 Usamos tu dirección IP para limitar los intentos de acceso, pero no la guardamos en nuestra base de datos.
 
@@ -33,7 +33,7 @@ Para darte acceso, calcular tus gastos y proteger tu cuenta. No vendemos tus dat
 
 ## Cuánto tiempo los conservamos
 
-- Tu perfil, tus tarjetas y tus compras se conservan mientras tengas tu cuenta.
+- Tu perfil, tus tarjetas, tus compras y tus devoluciones se conservan mientras tengas tu cuenta, salvo lo que borres antes. Si borras una compra o una devolución, también se borra su historial.
 - El texto original de cada notificación deja de estar disponible a los 30 días.
 - La actividad de seguridad deja de estar disponible a los 90 días.
 - Una sesión termina 15 días después de entrar, la uses o no.
