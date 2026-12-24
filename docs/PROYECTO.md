@@ -373,7 +373,9 @@ Una cuenta de crédito puede tener varias tarjetas con terminación distinta. En
 - Corte, días para pagar y límite pertenecen a la cuenta.
 - La pantalla principal muestra el total de la cuenta y el desglose por tarjeta.
 - Tipos: física, virtual y adicional. Lo elige el usuario; no deducirlo de la palabra "ADICIONAL".
-- **[Propuesto]** Si cambia la terminación de una tarjeta, se desactiva la anterior y se agrega la nueva en la misma cuenta, sin perder historial.
+- Si cambia la terminación de una tarjeta, se desactiva la anterior y se agrega la nueva en la misma cuenta, sin perder historial. Corregirla solo se permite mientras no tenga movimientos.
+- Una cuenta o tarjeta sin movimientos se puede eliminar. Con ellos, se archiva o se desactiva, y se puede restaurar o activar.
+- El banco y la fecha de inicio de una cuenta no cambian. Banamex conserva al menos una tarjeta activa.
 
 ### Desde cuándo cuenta [Decidido]
 
@@ -521,7 +523,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `reauthentication_permissions` | Hash, usuario, sesión, vencimiento y uso |
 | `security_events` | Usuario, sesión, tipo, dispositivo y fecha; sin IP, correo ni tokens |
 | `ingestion_tokens` | Hash, nombre, último uso y revocación |
-| `credit_accounts` | Banco, alias, terminación de notificación (Banorte), fecha de inicio y límite |
+| `credit_accounts` | Banco, alias, terminación de notificación (Banorte), fecha de inicio, límite, versión y si está archivada |
 | `cutoff_rules` | Día de corte, tipo de corte y días para pagar, y desde qué periodo aplican |
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
@@ -553,8 +555,8 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | GET, PATCH, DELETE | `/api/v1/me` | Ver, configurar y borrar cuenta |
 | GET, POST, DELETE | `/api/v1/ingestion-tokens` | Tokens de Atajos |
 | POST | `/api/v1/ingestions` | Recibir notificación |
-| CRUD | `/api/v1/credit-accounts` | Cuentas de crédito |
-| CRUD | `/api/v1/cards` | Tarjetas de cada cuenta |
+| CRUD | `/api/v1/credit-accounts` | Cuentas de crédito. `/{accountId}/archived` las archiva o restaura |
+| POST, PUT, DELETE | `/api/v1/credit-accounts/{accountId}/cards` | Tarjetas de cada cuenta |
 | GET | `/api/v1/credit-accounts/{id}/periods/current` | Periodo actual |
 | CRUD | `/api/v1/transactions` | Movimientos y captura manual |
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
