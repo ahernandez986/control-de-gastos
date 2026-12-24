@@ -46,6 +46,14 @@ class PrivacyNoticeTextTests {
 				HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text)));
 	}
 
+	/** Going back to an old text would ask everyone to accept it again. */
+	@Test
+	void theDocumentIsTheNewestVersion() throws Exception {
+		String version = PrivacyNotice.parse(Files.readString(DOCUMENT), CONTACT, true).version();
+
+		assertThat(VERSIONS.keySet().stream().mapToInt(Integer::parseInt).max()).hasValue(Integer.parseInt(version));
+	}
+
 	/** The repository is public. */
 	@Test
 	void theDocumentHoldsNoAddress() throws Exception {
