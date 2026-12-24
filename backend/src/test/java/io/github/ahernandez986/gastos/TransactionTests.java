@@ -2,8 +2,10 @@ package io.github.ahernandez986.gastos;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -175,6 +177,18 @@ class TransactionTests extends CreditAccountApi {
 		if (status == 409) {
 			assertProblem(response, 409, "/problems/transaction-date-out-of-range");
 		}
+	}
+
+	/** Java reads these dates. Going month by month until the last one would block the database for minutes. */
+	@ParameterizedTest
+	@ValueSource(strings = { "+999999999-12-31", "-999999999-01-01", "9999-12-31" })
+	void aVeryDistantDateIsRejectedAtOnce(String date) throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> account = created(phone, banamex());
+		String request = purchase(UUID.randomUUID(), account.get("id"), cardId(account, 0), date);
+
+		assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertProblem(post(phone, TRANSACTIONS, request), 409,
+				"/problems/transaction-date-out-of-range"));
 	}
 
 	/** 23:59 in Mexico City is already the next day in UTC. */
