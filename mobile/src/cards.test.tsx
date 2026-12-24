@@ -33,7 +33,8 @@ describe('cards', () => {
     expect(screen.getAllByText('8 ene 2027')).toHaveLength(2);
     expect(screen.getAllByText('2 feb 2027')).toHaveLength(2);
     expect(screen.getByText('Las fechas son estimadas. Confírmalas con tu estado de cuenta.')).toBeTruthy();
-    expect(screen.getAllByText('Corte parcial: cuenta desde el 23 dic 2026.')).toHaveLength(1);
+    expect(screen.getByText('Corte parcial: cuenta desde el 23 dic 2026.')).toBeTruthy();
+    expect(screen.getAllByText(/Corte parcial/)).toHaveLength(1);
     expect(screen.getAllByText(/días inhábiles/)).toHaveLength(1);
     expect(screen.getByLabelText('Física, terminación 1 1 1')).toBeTruthy();
     expect(screen.getByLabelText('Virtual, terminación 2 2 2, En línea')).toBeTruthy();
