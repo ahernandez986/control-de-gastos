@@ -16,7 +16,7 @@ Cada compra pertenece a un periodo, y sus fechas cambian después: el corte es e
 
 **Cada regla de corte dice desde qué periodo aplica.** Al cambiarla, los periodos cerrados conservan la anterior. El abierto termina en el primer corte de la regla nueva que sea hoy o después. Cambiarla otra vez en el mismo periodo reemplaza la regla.
 
-**Un corte confirmado** no puede ser futuro ni cruzarse con el anterior o el siguiente. Quitarlo exige lo mismo de su estimado. Pertenece al mes cuyo día nominal queda más cerca, y desde ahí se estiman los siguientes. Ese mes se deduce, así que quitar la confirmación lo deshace.
+**Un corte confirmado** no puede ser futuro ni cruzarse con el anterior o el siguiente. Quitarlo exige lo mismo de su estimado. Si está a 7 días o menos del día nominal, es ese corte movido por un día inhábil. Si está más lejos, el banco cerró con otro día: el pago cuenta desde ese corte y el siguiente es el primero que venga. Todo se deduce, así que quitar la confirmación lo deshace.
 
 **Un periodo confirmado para hoy ya está cerrado:** una regla nueva empieza en el siguiente.
 
