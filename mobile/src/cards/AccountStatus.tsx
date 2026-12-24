@@ -9,12 +9,14 @@ import { StatusView } from '../ui/StatusView';
 
 interface Props {
   state: { name: 'connecting' } | { name: 'failed'; reason: 'offline' | 'unavailable' } | { name: 'gone' };
+  /** What no longer exists. */
+  what?: 'cuenta' | 'tarjeta';
   onRetry: () => void;
   onDone: () => void;
 }
 
 /** While the account of a form cannot be shown. */
-export function AccountStatus({ state, onRetry, onDone }: Props) {
+export function AccountStatus({ state, what = 'cuenta', onRetry, onDone }: Props) {
   return (
     <Screen>
       <DemoBanner />
@@ -31,7 +33,7 @@ export function AccountStatus({ state, onRetry, onDone }: Props) {
         <StatusView
           detail="La eliminaste, quizá desde otro dispositivo."
           icon={CreditCardIcon}
-          title="Ya no existe"
+          title={`Esta ${what} ya no existe`}
         >
           <Button label="Ver mis tarjetas" onPress={onDone} />
         </StatusView>

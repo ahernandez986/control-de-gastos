@@ -33,7 +33,12 @@ const PROBLEMS: Record<string, string> = {
   '/problems/alias-not-allowed': ALIAS_NOT_ALLOWED,
 };
 
-const NO_ANSWER = 'El servidor no respondió, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
+/** The first attempt arrived, but the person changed something before trying again. */
+const EARLIER_SAVED =
+  'Tu intento anterior sí se guardó, pero este no. Revisa los datos actuales y vuelve a hacer el cambio.';
+const NOT_CHECKED = 'No pudimos comprobar si tu cambio se guardó. Inténtalo de nuevo: no se duplicará.';
+const NO_ANSWER =
+  'El servidor no respondió, así que no sabemos si se guardó. Revisa tu conexión e inténtalo de nuevo: no se duplicará.';
 const NOT_SAVED = 'El servidor no pudo guardar el cambio. Inténtalo de nuevo en unos minutos.';
 
 /** Loads one account, and sends its changes one at a time. `onSaved` runs once the server confirms one. */
@@ -43,12 +48,15 @@ export function useAccountChange(session: Session, accountId: string, onSaved: (
   const [message, setMessage] = useState<Message | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  /** The last attempt without an answer, which may have arrived. */
+  const unanswered = useRef<Change | null>(null);
 
-  /** Returns the current account, or null if the server did not say. */
+  /** Returns the current account, or null if the server did not say. A form stays as it is then. */
   const load = useCallback(async (): Promise<{ account: CreditAccount | undefined } | null> => {
     const result = await callApi((signal) => listCreditAccounts({ client, signal }), SESSION_TIMEOUT_MS);
     if (result.kind !== 'ok') {
-      setState({ name: 'failed', reason: result.kind === 'no-answer' ? 'offline' : 'unavailable' });
+      const reason = result.kind === 'no-answer' ? 'offline' : 'unavailable';
+      setState((current) => (current.name === 'ready' ? current : { name: 'failed', reason }));
       return null;
     }
     const account = result.data.accounts.find(({ id }) => id === accountId);
@@ -68,27 +76,38 @@ export function useAccountChange(session: Session, accountId: string, onSaved: (
   }, [load]);
 
   const change = useCallback(
-    async ({ send, isDone }: Change, savedText: string) => {
+    async (attempt: Change, savedText: string, onNameRejected?: () => void) => {
       if (busy.current) {
         return;
       }
       busy.current = true;
       setSaving(true);
       setMessage(null);
-      const result: ApiResult<unknown> = await callApi(send, SESSION_TIMEOUT_MS);
+      const result: ApiResult<unknown> = await callApi(attempt.send, SESSION_TIMEOUT_MS);
       let done = result.kind === 'ok';
       if (result.kind === 'no-answer') {
+        unanswered.current = attempt;
         setMessage({ text: NO_ANSWER, failed: true });
       } else if (result.kind === 'error') {
         const type = result.type ?? '';
         const outdated = result.status === 404 || type === '/problems/account-changed';
+        let text = PROBLEMS[type] ?? NOT_SAVED;
         if (outdated || type === '/problems/has-transactions') {
-          // The change may be the one of this phone, whose answer was lost.
           const current = await load();
-          done = outdated && current !== null && isDone(current.account);
+          if (outdated && current === null) {
+            text = NOT_CHECKED;
+          } else if (outdated && current) {
+            // The change may be the one of this phone, whose answer was lost.
+            done = attempt.isDone(current.account);
+            text = unanswered.current?.isDone(current.account) ? EARLIER_SAVED : CHANGED;
+            unanswered.current = null;
+          }
+        }
+        if (type === '/problems/alias-not-allowed') {
+          onNameRejected?.();
         }
         if (!done) {
-          setMessage({ text: result.status === 404 ? CHANGED : (PROBLEMS[type] ?? NOT_SAVED), failed: true });
+          setMessage({ text, failed: true });
         }
       }
       busy.current = false;

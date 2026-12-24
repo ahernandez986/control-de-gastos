@@ -57,9 +57,7 @@ describe('changes of an account', () => {
     await press('Guardar cambios');
 
     expect(await screen.findByText('Nueva')).toBeTruthy();
-    expect(to(EDIT).map(({ body }) => body)).toEqual([
-      { version: 1, alias: 'Nueva', cutoffDay: 10, paymentDays: 20 },
-    ]);
+    expect(to(EDIT).map(({ body }) => body)).toEqual([{ version: 1, alias: 'Nueva', cutoffDay: 10, paymentDays: 20 }]);
     expect(announce).toHaveBeenCalledWith('Guardamos los cambios de tu cuenta.', { queue: true });
   });
 
@@ -73,7 +71,7 @@ describe('changes of an account', () => {
     await press('Guardar cambios');
 
     expect(await screen.findByText('Tu corte actual pasa del 8 ene 2027 al 24 dic 2026.')).toBeTruthy();
-    expect(screen.getByText('Pago estimado: 14 ene 2027')).toBeTruthy();
+    expect(screen.getByText('Tu pago estimado pasa del 2 feb 2027 al 14 ene 2027.')).toBeTruthy();
     expect(screen.getByText('Los cortes anteriores no cambian.')).toBeTruthy();
     expect(to(PREVIEW)[0]!.body).toEqual({ cutoffDay: 25, paymentDays: 20 });
     expect(to(EDIT)).toHaveLength(0);
@@ -258,7 +256,7 @@ describe('changes of an account', () => {
     await screen.findByText('Clásica');
     server.answer(ROUTES.accounts, accounts(banorte));
     await press('Editar la cuenta Clásica');
-    expect(await screen.findByText('Ya no existe')).toBeTruthy();
+    expect(await screen.findByText('Esta cuenta ya no existe')).toBeTruthy();
     await press('Ver mis tarjetas');
 
     expect(await screen.findByText('Oro')).toBeTruthy();
@@ -276,5 +274,76 @@ describe('changes of an account', () => {
     await press('Cancelar');
 
     expect(await screen.findByText('Física •• 111')).toBeTruthy();
+  });
+
+  it('says that an earlier attempt was saved when another one follows it', async () => {
+    const { answer } = serve({ [EDIT]: [noAnswer, rejected(409, '/problems/account-changed')] });
+    await editAccount();
+    await write('Nombre de la cuenta', 'Primera');
+    await press('Guardar cambios');
+    await screen.findByText(/no sabemos si se guardó/);
+    await write('Nombre de la cuenta', 'Segunda');
+    answer(ROUTES.accounts, accounts({ ...banamex, version: 2, alias: 'Primera' }));
+    await press('Guardar cambios');
+
+    expect(await screen.findByText(/Tu intento anterior sí se guardó, pero este no/)).toBeTruthy();
+    expect(await valueOf('Nombre de la cuenta')).toBe('Primera');
+  });
+
+  it('leaves the form as it was if it cannot check what was saved', async () => {
+    const { answer } = serve({ [EDIT]: [rejected(409, '/problems/account-changed')] });
+    await editAccount();
+    await write('Nombre de la cuenta', 'Nueva');
+    answer(ROUTES.accounts, noAnswer);
+    await press('Guardar cambios');
+    expect(await screen.findByText(/No pudimos comprobar si tu cambio se guardó/)).toBeTruthy();
+    expect(await valueOf('Nombre de la cuenta')).toBe('Nueva');
+    answer(ROUTES.accounts, accounts({ ...banamex, version: 2, alias: 'Nueva' }));
+    await press('Guardar cambios');
+
+    expect(await screen.findByRole('button', { name: 'Editar la cuenta Nueva' })).toBeTruthy();
+  });
+
+  it('warns that archiving loses what was not saved', async () => {
+    serve({});
+    await editAccount();
+    await press('Archivar cuenta');
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)![1]).not.toContain('se perderán');
+    await write('Nombre de la cuenta', 'Nueva');
+    await press('Archivar cuenta');
+
+    expect(jest.mocked(Alert.alert).mock.calls.at(-1)![1]).toContain('Los cambios que no guardaste se perderán.');
+  });
+
+  it('says that the account no longer exists when its new dates are asked', async () => {
+    const { answer } = serve({ [PREVIEW]: [rejected(404)] });
+    await editAccount();
+    await write('Día de corte', '25');
+    answer(ROUTES.accounts, accounts(banorte));
+    await press('Guardar cambios');
+
+    expect(await screen.findByText('Esta cuenta ya no existe')).toBeTruthy();
+  });
+
+  it('explains a slow server while it saves', async () => {
+    const waiting = delayed();
+    serve({ [EDIT]: [waiting.answer] });
+    await editAccount();
+    await press('Guardar cambios');
+
+    expect(await screen.findByText(/El servidor está iniciando/, {}, { timeout: 7_000 })).toBeTruthy();
+    await act(async () => waiting.send(json({ ...banamex, version: 2 })));
+  }, 15_000);
+
+  it('returns to the name that the server did not accept', async () => {
+    serve({ [PREVIEW]: [json(period)], [EDIT]: [rejected(400, '/problems/alias-not-allowed')] });
+    await editAccount();
+    await write('Día de corte', '25');
+    await press('Guardar cambios');
+    await screen.findByText('Tus fechas nuevas');
+    await press('Guardar cambios');
+
+    expect(await valueOf('Día de corte')).toBe('25');
+    expect(screen.getAllByText(/sin número de tarjeta ni vigencia/)).toHaveLength(2);
   });
 });

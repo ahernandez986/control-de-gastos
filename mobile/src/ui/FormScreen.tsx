@@ -37,6 +37,6 @@ export function FormScreen({ message, onBack, busy, children }: Props) {
 }
 
 const styles = StyleSheet.create({
-  banner: { paddingHorizontal: spacing.large },
+  banner: { paddingHorizontal: spacing.large, paddingTop: spacing.small },
   content: { gap: spacing.medium, padding: spacing.large },
 });

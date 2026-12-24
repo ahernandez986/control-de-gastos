@@ -3,6 +3,9 @@ import { pesos } from './labels';
 
 export const MAX_ACCOUNTS = 10;
 export const MAX_CARDS = 20;
+/** For an action that does not send what was written. */
+export const UNSAVED = 'Los cambios que no guardaste se perderán.';
+
 export const MAX_ALIAS = 30;
 
 export interface CardForm {
