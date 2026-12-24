@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { Alert } from 'react-native';
 
 import * as keychain from '../../__mocks__/expo-secure-store';
+import { atNoon } from '../ui/dates';
 import { BASE_URL, REFRESH_1, json } from './fakeServer';
 
 export const ROUTES = {
@@ -17,6 +18,7 @@ export const ROUTES = {
   revokeOthers: 'POST /api/v1/sessions/revoke-others',
   events: 'GET /api/v1/security-events',
   accounts: 'GET /api/v1/credit-accounts',
+  createPurchase: 'POST /api/v1/transactions',
   createAccount: 'POST /api/v1/credit-accounts',
   previewAccount: 'POST /api/v1/credit-accounts/preview',
   reauth: 'POST /api/v1/auth/reauth',
@@ -24,7 +26,7 @@ export const ROUTES = {
 } as const;
 
 /** Only Inicio shows it. */
-export const HOME = 'Aún no hay compras';
+export const HOME = 'Tu corte actual';
 
 /** What the router uses instead of exp:// in tests. */
 export const RETURN = 'yourscheme://auth';
@@ -56,6 +58,10 @@ export async function open(path?: Href) {
 
 export const press = async (name: string | RegExp) =>
   fireEvent.press(await screen.findByRole('button', { name }));
+
+/** Touches a day of the calendar, which only exists on the phone. */
+export const chooseDay = async (day: string) =>
+  act(async () => screen.getByTestId('calendar').props.onValueChange({}, atNoon(day)));
 
 export const storeSession = ({ demo = false, expiresAt = Date.now() + 900_000 } = {}) =>
   keychain.items.set(

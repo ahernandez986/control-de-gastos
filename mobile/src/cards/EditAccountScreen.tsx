@@ -34,8 +34,9 @@ import {
   type FormErrors,
 } from './accountForm';
 import { AccountStatus } from './AccountStatus';
-import { CALENDAR_UNKNOWN, ESTIMATED } from './CardsScreen';
+import { ESTIMATED } from './CardsScreen';
 import { BANKS } from './labels';
+import { CALENDAR_UNKNOWN } from './PeriodDates';
 import { useAccountChange, type Change } from './useAccountChange';
 
 interface Props {

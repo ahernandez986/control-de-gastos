@@ -8,22 +8,21 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { CreditAccount, CreditCard } from '../api/generated';
 import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
-import { colors, iconBox, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { colors, iconBox, minTouchTarget, spacing, typography } from '../theme/tokens';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
-import { calendarDate } from '../ui/dates';
+import { pesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
-import { useLargeText } from '../ui/useLargeText';
 import { MAX_ACCOUNTS, MAX_CARDS } from './accountForm';
-import { BANKS, CARD_TYPES, pesos, spokenEnding } from './labels';
+import { BANKS, CARD_TYPES, spokenEnding } from './labels';
+import { PeriodDates } from './PeriodDates';
 import { useAccounts } from './useAccounts';
 
 export const ESTIMATED = 'Las fechas son estimadas. Confírmalas con tu estado de cuenta.';
-export const CALENDAR_UNKNOWN = 'Pueden cambiar cuando se publiquen los días inhábiles de ese año.';
 
 const NOT_UPDATED = 'No pudimos actualizar tus cuentas. Quizá no veas los últimos cambios.';
 
@@ -120,9 +119,7 @@ export function CardsScreen({ session, onAdd, onEdit, onCard }: Props) {
 type AccountProps = { account: CreditAccount } & Pick<Props, 'onEdit' | 'onCard'>;
 
 function Account({ account, onEdit, onCard }: AccountProps) {
-  const largeText = useLargeText();
-  const { currentPeriod: period, notificationEnding, spendingLimit } = account;
-  const estimated = period.confirmed ? '' : ' estimado';
+  const { currentPeriod: period, notificationEnding, spendingLimit, spent } = account;
   return (
     <Card>
       <View style={styles.name}>
@@ -141,18 +138,15 @@ function Account({ account, onEdit, onCard }: AccountProps) {
         <Text accessibilityRole="header" style={styles.alias}>
           {account.alias}
         </Text>
+        <View accessible style={styles.spending}>
+          <Text style={styles.detail}>Gasto del corte</Text>
+          <Text style={styles.spent}>{pesos(spent)}</Text>
+        </View>
         <Text style={styles.detail}>
           {spendingLimit ? `Límite de gasto: ${pesos(spendingLimit)}` : 'Sin límite de gasto'}
         </Text>
       </View>
-      <View style={[styles.dates, largeText && styles.stacked, cardDivider]}>
-        <DateOf label={`Corte${estimated}`} value={calendarDate(period.cutoff)} />
-        <DateOf label="Pago estimado" value={calendarDate(period.paymentDue)} />
-      </View>
-      {!period.calendarKnown && <Text style={[styles.detail, styles.gap]}>{CALENDAR_UNKNOWN}</Text>}
-      {period.partial && (
-        <Text style={[styles.partial, styles.gap]}>Corte parcial: cuenta desde el {calendarDate(period.start)}.</Text>
-      )}
+      <PeriodDates period={period} />
       {notificationEnding && <Ending ending={notificationEnding} name="Cuenta" />}
       {account.cards.map((card) => (
         <Ending
@@ -177,15 +171,6 @@ function Account({ account, onEdit, onCard }: AccountProps) {
         </View>
       )}
     </Card>
-  );
-}
-
-function DateOf({ label, value }: { label: string; value: string }) {
-  return (
-    <View accessible style={styles.date}>
-      <Text style={styles.detail}>{label}</Text>
-      <Text style={styles.value}>{value}</Text>
-    </View>
   );
 }
 
@@ -271,21 +256,9 @@ const styles = StyleSheet.create({
   bank: { ...typography.small, color: colors.textMuted },
   alias: { ...typography.subtitle, color: colors.text },
   detail: { ...typography.small, color: colors.textMuted },
-  dates: { flexDirection: 'row', gap: spacing.compact, paddingVertical: spacing.compact },
-  stacked: { flexDirection: 'column' },
-  date: { flexGrow: 1, gap: spacing.tiny },
+  spending: { gap: spacing.tiny, paddingVertical: spacing.small },
+  spent: { ...typography.subtitle, color: colors.text, fontVariant: ['tabular-nums'] },
   value: { ...typography.bodyStrong, color: colors.text },
-  partial: {
-    ...typography.small,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.badge,
-    color: colors.primaryStrong,
-    overflow: 'hidden',
-    paddingHorizontal: spacing.small,
-    paddingVertical: spacing.tiny,
-  },
-  gap: { marginBottom: spacing.compact },
   row: {
     alignItems: 'center',
     minHeight: minTouchTarget,

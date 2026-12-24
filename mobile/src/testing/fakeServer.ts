@@ -12,6 +12,8 @@ export const tokens = (accessToken: string, refreshToken: string, expiresIn = 90
 type Answer = () => Response | Promise<Response>;
 
 const HEALTH = 'GET /actuator/health';
+/** Inicio asks for them in almost every test. */
+const ACCOUNTS = 'GET /api/v1/credit-accounts';
 
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Answer => () =>
   new Response(JSON.stringify(body), {
@@ -28,7 +30,8 @@ export const noAnswer: Answer = () => Promise.reject(new TypeError('Network requ
 export function delayed() {
   let answer: (response: Response) => void = () => {};
   const response = new Promise<Response>((resolve) => (answer = resolve));
-  return { answer: () => response, send: async (value: Answer) => answer(await value()) };
+  // Two screens may wait for the same answer, and each one reads it.
+  return { answer: async () => (await response).clone(), send: async (value: Answer) => answer(await value()) };
 }
 
 export interface Sent {
@@ -52,6 +55,7 @@ export function fakeServer(routes: Record<string, Answer[]>) {
   const sent: Sent[] = [];
   const answers: Record<string, Answer[]> = {
     [HEALTH]: [json({ status: 'UP', groups: [] })],
+    [ACCOUNTS]: [json({ today: '2026-12-23', accounts: [] })],
     ...routes,
   };
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {

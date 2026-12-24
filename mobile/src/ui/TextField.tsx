@@ -5,7 +5,7 @@ import { colors, minTouchTarget, radius, spacing, typography } from '../theme/to
 
 interface Props extends Pick<
   TextInputProps,
-  'value' | 'onChangeText' | 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'placeholder'
+  'value' | 'onChangeText' | 'keyboardType' | 'maxLength' | 'autoCapitalize' | 'placeholder' | 'editable'
 > {
   label: string;
   /** For VoiceOver, when several fields share the same label. */

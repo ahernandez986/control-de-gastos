@@ -4,6 +4,8 @@
  */
 const MEXICO_CITY_OFFSET_MS = -6 * 60 * 60 * 1000;
 
+export const MEXICO_CITY = 'America/Mexico_City';
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
@@ -30,14 +32,16 @@ export function fullDate(iso: string): string {
 /** "8 ene 2027", from a date without a time, such as 2027-01-08. */
 export const calendarDate = (date: string): string => fullDate(`${date}T12:00:00-06:00`);
 
-/** The dates between both, without them. */
-export function datesBetween(first: string, last: string): string[] {
-  const dates: string[] = [];
-  for (let time = Date.parse(first) + DAY; time < Date.parse(last); time += DAY) {
-    dates.push(new Date(time).toISOString().slice(0, 10));
-  }
-  return dates;
-}
+/** Another date without a time, some days later or earlier. */
+export const addDays = (date: string, days: number): string =>
+  new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
+
+/** For the calendar of iOS, which only knows moments. At noon no difference of hours changes the day. */
+export const atNoon = (date: string): Date => new Date(`${date}T12:00:00-06:00`);
+
+/** The day of a moment in Mexico City, such as 2027-01-08. */
+export const dayOf = (moment: Date): string =>
+  new Date(moment.getTime() + MEXICO_CITY_OFFSET_MS).toISOString().slice(0, 10);
 
 /** "24 dic a las 7:30". */
 export function dateAndTime(iso: string): string {

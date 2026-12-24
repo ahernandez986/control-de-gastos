@@ -19,9 +19,8 @@ import { useAnnouncement } from '../ui/useAnnouncement';
 import { describeFailure } from './failures';
 import { useDeleteAccount } from './useDeleteAccount';
 
-/** Purchases join the list when they exist, later in phase 3. */
 const DELETED: { icon: LucideIcon; text: string }[] = [
-  { icon: CreditCard, text: 'Tus cuentas de crédito y tarjetas' },
+  { icon: CreditCard, text: 'Tus cuentas de crédito, tarjetas y compras' },
   { icon: Smartphone, text: 'Todas tus sesiones, en todos tus dispositivos' },
   { icon: Shield, text: 'Tu perfil y tu actividad de seguridad' },
 ];

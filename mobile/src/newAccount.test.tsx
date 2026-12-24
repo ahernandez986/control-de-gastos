@@ -5,8 +5,9 @@ import { AccessibilityInfo } from 'react-native';
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import { accounts, banamex, banorte, preview, rejected } from './testing/accounts';
-import { ROUTES, demoProfile, notice, open, press, profile, storeSession } from './testing/app';
+import { ROUTES, chooseDay, demoProfile, notice, open, press, profile, storeSession } from './testing/app';
 import { BASE_URL, delayed, fakeServer, json, noAnswer } from './testing/fakeServer';
+import { dayOf } from './ui/dates';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
@@ -109,8 +110,10 @@ describe('new account', () => {
     await write('Límite de gasto (opcional)', '15,000');
     await press('Continuar');
     await choose(/Otra fecha/);
-    expect(screen.getByRole('button', { name: 'Guardar cuenta' })).toBeDisabled();
-    await choose('Elige el día: 15 dic 2026');
+    const { minimumDate, maximumDate } = screen.getByTestId('calendar').props;
+    expect([minimumDate, maximumDate].map(dayOf)).toEqual(['2026-12-12', '2026-12-22']);
+    await chooseDay('2026-12-15');
+    expect(screen.getByText('Desde el 15 dic 2026')).toBeTruthy();
     await press('Guardar cuenta');
 
     await waitFor(() => expect(to(ROUTES.createAccount)).toHaveLength(1));

@@ -1,13 +1,17 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { callApi } from '../api/callApi';
-import { listCreditAccounts, type CreditAccount } from '../api/generated';
+import { listCreditAccounts, type CreditAccountList } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 
-/** Loads the accounts each time that the person comes to the screen, also after adding one. */
+/**
+ * Loads the accounts and their spending each time that the person comes to the screen, also after adding
+ * one, and when the app returns to it: the day may have changed.
+ */
 export function useAccounts(session: Session) {
-  const [accounts, setAccounts] = useState<CreditAccount[] | null>(null);
+  const [data, setData] = useState<CreditAccountList | null>(null);
   const [failure, setFailure] = useState<'offline' | 'unavailable' | null>(null);
   const latest = useRef(0);
 
@@ -20,7 +24,7 @@ export function useAccounts(session: Session) {
       return;
     }
     if (result.kind === 'ok') {
-      setAccounts(result.data.accounts);
+      setData(result.data);
       setFailure(null);
     } else {
       setFailure(result.kind === 'no-answer' ? 'offline' : 'unavailable');
@@ -30,9 +34,20 @@ export function useAccounts(session: Session) {
   useFocusEffect(
     useCallback(() => {
       // It may no longer be empty, and saying so could make the person add the same account again.
-      setAccounts((current) => (current?.length ? current : null));
+      setData((current) => (current?.accounts.length ? current : null));
       setFailure(null);
       void load();
+      // Not after `inactive`, such as when the person only looks at a notification.
+      let away = false;
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'background') {
+          away = true;
+        } else if (state === 'active' && away) {
+          away = false;
+          void load();
+        }
+      });
+      return () => subscription.remove();
     }, [load]),
   );
 
@@ -41,5 +56,5 @@ export function useAccounts(session: Session) {
     void load();
   }, [load]);
 
-  return { accounts, failure, retry };
+  return { data, accounts: data?.accounts ?? null, failure, retry, reload: load };
 }

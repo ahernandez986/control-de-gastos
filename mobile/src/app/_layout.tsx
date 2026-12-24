@@ -65,6 +65,7 @@ function Navigation() {
           <Stack.Screen name="security" />
           {/* Without the gesture: it would lose what the person wrote. */}
           <Stack.Screen name="new-account" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="new-purchase" options={{ gestureEnabled: false }} />
           <Stack.Screen name="edit-account" options={{ gestureEnabled: false }} />
           <Stack.Screen name="card" options={{ gestureEnabled: false }} />
         </Stack.Protected>

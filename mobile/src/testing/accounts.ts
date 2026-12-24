@@ -14,6 +14,7 @@ export const banamex = {
   version: 1,
   archived: false,
   hasTransactions: false,
+  spent: '0.00',
   bank: 'BANAMEX',
   alias: 'Clásica',
   cutoffDay: 10,
@@ -44,6 +45,10 @@ export const preview = {
   calendarKnown: true,
 };
 
-export const accounts = (...list: object[]) => json({ accounts: list });
+export const accounts = (...list: object[]) => json({ today: '2026-12-23', accounts: list });
+
+/** The purchase that the last account used belongs to. */
+export const accountsAfter = (lastUsed: { accountId: string; cardId?: string }, ...list: object[]) =>
+  json({ today: '2026-12-23', lastUsed, accounts: list });
 
 export const rejected = (status: number, type?: string) => json({ title: 'Error', status, type }, status);
