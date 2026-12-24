@@ -61,6 +61,12 @@ class IsolationTests {
 			String verifier, String permission, UUID request) {
 	}
 
+	private static final String ACCOUNT = CreditAccountTests.PATH + "/{accountId}";
+
+	private static final String CARD = "/cards/{cardId}";
+
+	private static final String DETAILS = "{\"version\":1,\"alias\":\"Otra\",\"cutoffDay\":5,\"paymentDays\":20}";
+
 	private interface Attack {
 
 		void run(Person attacker, Person victim) throws Exception;
@@ -81,10 +87,19 @@ class IsolationTests {
 			entry("POST " + LoginFlow.REAUTH_EXCHANGE, this::exchangeTheCode),
 			entry("GET " + CreditAccountTests.PATH, this::listTheAccounts),
 			entry("POST " + CreditAccountTests.PATH, this::createAnAccount),
-			entry("POST " + CreditAccountTests.PREVIEW, this::previewAnAccount)));
+			entry("POST " + CreditAccountTests.PREVIEW, this::previewAnAccount),
+			entry("PUT " + ACCOUNT, change(DETAILS, 200)), entry("DELETE " + ACCOUNT, change("", 204)),
+			entry("POST " + ACCOUNT + "/preview", change("{\"cutoffDay\":5,\"paymentDays\":20}", 200)),
+			entry("PUT " + ACCOUNT + "/archived", change("{\"version\":1,\"archived\":true}", 200)),
+			entry("POST " + ACCOUNT + "/cards", this::addACard),
+			entry("PUT " + ACCOUNT + CARD,
+					change("{\"version\":1,\"ending\":\"333\",\"type\":\"VIRTUAL\",\"active\":true}", 200)),
+			entry("DELETE " + ACCOUNT + CARD, change("", 200))));
 
 	/** The operations that the current attack sent with the data of the victim. */
 	private final Set<String> attacked = new TreeSet<>();
+
+	private String currentAttack;
 
 	/** What no answer to the attacker can contain. */
 	private final Set<String> secretsOfTheVictim = new TreeSet<>();
@@ -137,6 +152,7 @@ class IsolationTests {
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
 			attacked.clear();
+			currentAttack = attack.getKey();
 
 			attack.getValue().run(attacker, victim);
 
@@ -257,6 +273,77 @@ class IsolationTests {
 			.statusCode()).isEqualTo(200);
 	}
 
+	/** An account of the victim, and their card inside an account of the attacker, are both unknown. */
+	private Attack change(String body, int success) {
+		return (attacker, victim) -> {
+			String operation = currentAttack;
+			String method = operation.split(" ")[0];
+			String path = operation.split(" ")[1];
+			UUID account = accountOf(attacker);
+			assertUnknown(attack(method, path, body, attacker, victim), method, path, body, attacker);
+			if (path.contains(CARD)) {
+				HttpResponse<String> ofTheirCard = call(method,
+						at(path, account, cardOf(victim)), body, attacker);
+				assertThat(ofTheirCard.statusCode()).isEqualTo(404);
+				// So that it is not the last one.
+				call("POST", at(ACCOUNT + "/cards", account, null),
+						"{\"version\":1,\"ending\":\"999\",\"type\":\"VIRTUAL\"}", attacker);
+			}
+			String own = path.contains(CARD) ? body.replace(":1,", ":2,") : body;
+			String address = at(path, account, cardOf(attacker));
+
+			assertThat(call(method, path.contains(CARD) ? address.replace("version=1", "version=2") : address, own,
+					attacker)
+				.statusCode()).as(operation).isEqualTo(success);
+		};
+	}
+
+	/** Also with the card of the victim as the one to replace. */
+	private void addACard(Person attacker, Person victim) throws Exception {
+		String body = "{\"version\":1,\"ending\":\"333\",\"type\":\"VIRTUAL\"}";
+		String replacing = body.replace("}", ",\"replaces\":\"%s\"}");
+		String own = at(ACCOUNT + "/cards", accountOf(attacker), null);
+
+		assertUnknown(attack("POST", ACCOUNT + "/cards", body, attacker, victim), "POST", ACCOUNT + "/cards", body,
+				attacker);
+		assertThat(call("POST", own, replacing.formatted(cardOf(victim)), attacker).statusCode()).isEqualTo(404);
+
+		assertThat(call("POST", own, replacing.formatted(cardOf(attacker)), attacker).statusCode()).isEqualTo(201);
+	}
+
+	private void assertUnknown(HttpResponse<String> ofTheVictim, String method, String path, String body,
+			Person attacker) throws Exception {
+		HttpResponse<String> ofNobody = call(method, at(path, UUID.randomUUID(), UUID.randomUUID()), body, attacker);
+
+		assertThat(ofTheVictim.statusCode()).isEqualTo(404);
+		assertThat(ofNobody.statusCode()).isEqualTo(404);
+		// The answer does not reveal that the account exists.
+		assertThat(withoutInstance(ofTheVictim)).isEqualTo(withoutInstance(ofNobody));
+		ContractTests.assertResponseMatches(ofTheVictim.request().uri().getPath(), ofTheVictim);
+	}
+
+	/** The error repeats the path that was sent. */
+	private static Map<String, Object> withoutInstance(HttpResponse<String> response) throws Exception {
+		Map<String, Object> problem = JSONObjectUtils.parse(response.body());
+		problem.remove("instance");
+		return problem;
+	}
+
+	private UUID accountOf(Person person) throws Exception {
+		return jdbc.queryForObject("SELECT id FROM credit_accounts WHERE user_id = ?", UUID.class, person.phone().user());
+	}
+
+	private UUID cardOf(Person person) throws Exception {
+		return jdbc.queryForObject("SELECT id FROM cards WHERE user_id = ? AND ending = '111'", UUID.class,
+				person.phone().user());
+	}
+
+	/** A deletion says its version in the address. */
+	private String at(String path, UUID account, UUID card) {
+		return path.replace("{accountId}", account.toString()).replace("{cardId}", String.valueOf(card))
+				+ (currentAttack.startsWith("DELETE") ? "?version=1" : "");
+	}
+
 	/**
 	 * Sends the operation with the token of the attacker and everything of the victim: the id of the
 	 * route, the permission, and the user and the session as parameters and as fields of the body.
@@ -265,8 +352,11 @@ class IsolationTests {
 			throws Exception {
 		UUID user = victim.phone().user();
 		UUID session = victim.phone().session();
+		UUID account = accountOf(victim);
+		UUID card = cardOf(victim);
 		String address = path.replace("{id}", session.toString())
-				+ "?userId=%1$s&user_id=%1$s&sessionId=%2$s&session_id=%2$s".formatted(user, session);
+			.replace("{accountId}", account.toString())
+			.replace("{cardId}", card.toString()) + "?version=1&userId=%1$s&user_id=%1$s&sessionId=%2$s&session_id=%2$s".formatted(user, session);
 		String fields = body.isEmpty() ? ""
 				: "{\"userId\":\"%s\",\"sessionId\":\"%s\",".formatted(user, session) + body.substring(1);
 		attacked.add(method + " " + path);
@@ -275,7 +365,10 @@ class IsolationTests {
 			.call(method, address, fields, attacker.phone().accessToken());
 
 		// An error repeats the path that the attacker sent.
-		String answer = path.contains("{id}") ? response.body().replace(session.toString(), "id") : response.body();
+		String answer = response.body();
+		for (var sent : Map.of("{id}", session, "{accountId}", account, "{cardId}", card).entrySet()) {
+			answer = path.contains(sent.getKey()) ? answer.replace(sent.getValue().toString(), "id") : answer;
+		}
 		assertThat(answer).doesNotContain(secretsOfTheVictim);
 		return response;
 	}
@@ -357,7 +450,11 @@ class IsolationTests {
 	}
 
 	private HttpResponse<String> call(String method, String path, Person person) throws Exception {
-		return app().call(method, path, "", person.phone().accessToken());
+		return call(method, path, "", person);
+	}
+
+	private HttpResponse<String> call(String method, String path, String body, Person person) throws Exception {
+		return app().call(method, path, body, person.phone().accessToken());
 	}
 
 	private LoginFlow app() {

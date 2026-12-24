@@ -31,6 +31,7 @@ import com.atlassian.oai.validator.report.ValidationReport;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.util.JSONObjectUtils;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.ahernandez986.apiprobe.ApiProbe;
@@ -117,7 +118,42 @@ class ContractTests {
 				CreditAccountTests.banamex(UUID.randomUUID(), LoginFlow.today()), "", phone().accessToken()));
 		examples.put("POST " + CreditAccountTests.PREVIEW, () -> new Example("POST", CreditAccountTests.PREVIEW,
 				"{\"bank\":\"BANORTE\",\"cutoffDay\":5,\"paymentDays\":20}", "", phone().accessToken()));
+		examples.put("PUT " + ACCOUNT,
+				() -> change("PUT", "", "{\"version\":1,\"alias\":\"Otra\",\"cutoffDay\":5,\"paymentDays\":20}"));
+		examples.put("DELETE " + ACCOUNT, () -> change("DELETE", "?version=1", ""));
+		examples.put("POST " + ACCOUNT + "/preview",
+				() -> change("POST", "/preview", "{\"cutoffDay\":5,\"paymentDays\":20}"));
+		examples.put("PUT " + ACCOUNT + "/archived",
+				() -> change("PUT", "/archived", "{\"version\":1,\"archived\":true}"));
+		examples.put("POST " + ACCOUNT + "/cards",
+				() -> change("POST", "/cards", "{\"version\":1,\"ending\":\"222\",\"type\":\"VIRTUAL\"}"));
+		examples.put("PUT " + ACCOUNT + "/cards/{cardId}", () -> change("PUT", "/cards/{cardId}",
+				"{\"version\":1,\"ending\":\"222\",\"type\":\"VIRTUAL\",\"active\":true}"));
+		examples.put("DELETE " + ACCOUNT + "/cards/{cardId}",
+				() -> change("DELETE", "/cards/{cardId}?version=1", ""));
 		return examples;
+	}
+
+	private static final String ACCOUNT = CreditAccountTests.PATH + "/{accountId}";
+
+	private int people;
+
+	/** Of a new account of Banorte with a card, which it can lose. Of a new person, who can have few accounts. */
+	private Example change(String method, String path, String body) throws Exception {
+		String token = new LoginFlow(port, google)
+			.signIn(LoginFlow.person("20000000000000000%04d".formatted(people++), FakeGoogle.EMAIL), "iPhone 15")
+			.accessToken();
+		String account = new LoginFlow(port, google)
+			.post(CreditAccountTests.PATH, CreditAccountTests.banamex(UUID.randomUUID(), LoginFlow.today())
+				.replace("BANAMEX\"", "BANORTE\",\"notificationEnding\":\"4444\"")
+				.replace("\"111\"", "\"1111\""), token)
+			.body();
+		String card = ((Map<?, ?>) ((List<?>) JSONObjectUtils.parse(account).get("cards")).getFirst()).get("id").toString();
+		return new Example(method,
+				CreditAccountTests.PATH + "/" + JSONObjectUtils.parse(account).get("id") + path.replace("{cardId}", card),
+				body.replace("\"222\"", "\"2222\"")
+					.replace("\"Otra\"", "\"Otra\",\"notificationEnding\":\"4444\""),
+				"", token);
 	}
 
 	private LoginFlow.Phone phone() throws Exception {
@@ -436,7 +472,7 @@ class ContractTests {
 	}
 
 	private static String concrete(String path) {
-		return path.replace("{id}", "00000000-0000-0000-0000-000000000000").replace("/**", "/other");
+		return path.replaceAll("\\{\\w+}", "00000000-0000-0000-0000-000000000000").replace("/**", "/other");
 	}
 
 	private HttpResponse<String> send(Example example, String accept) throws Exception {
@@ -473,7 +509,7 @@ class ContractTests {
 		if (request.uri().getRawQuery() != null) {
 			FakeGoogle.parameters(request.uri().getRawQuery()).forEach(sent::withQueryParam);
 		}
-		if (request.method().equals("POST")) {
+		if (request.method().equals("POST") || lastBody != null && !lastBody.isEmpty()) {
 			sent.withBody(lastBody);
 		}
 		assertThat(errors(validator.validate(sent.build(), simple(response)))).isEmpty();

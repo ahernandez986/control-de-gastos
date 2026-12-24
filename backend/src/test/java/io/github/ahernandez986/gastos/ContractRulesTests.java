@@ -38,7 +38,7 @@ class ContractRulesTests {
 
 	/** URLs reach logs and the browser history, so none of these is a token. */
 	private static final Set<String> URL_PARAMETERS = Set.of("redirect_uri", "state", "code_challenge",
-			"code_challenge_method", "privacy_notice_version", "request_id", "code", "error", "id");
+			"code_challenge_method", "privacy_notice_version", "request_id", "code", "error", "id", "accountId", "cardId", "version");
 
 	private static final String PROBLEM = "application/problem+json";
 

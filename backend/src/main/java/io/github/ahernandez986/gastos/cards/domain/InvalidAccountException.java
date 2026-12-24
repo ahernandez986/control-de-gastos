@@ -5,7 +5,7 @@ public class InvalidAccountException extends RuntimeException {
 
 	public enum Reason {
 
-		INVALID_DATA, ALIAS_NOT_ALLOWED, START_OUT_OF_RANGE
+		INVALID_DATA, ALIAS_NOT_ALLOWED, START_OUT_OF_RANGE, ENDING_TAKEN, CARD_LIMIT_REACHED, LAST_ACTIVE_CARD
 
 	}
 

@@ -12,12 +12,20 @@ public interface CreditAccountStore {
 	/** The accounts of the user, the oldest first. */
 	List<CreditAccount> findAll(UUID userId);
 
+	Optional<CreditAccount> find(UUID userId, UUID accountId);
+
 	/** The account that this request of the user created. */
 	Optional<CreditAccount> findByRequest(UUID userId, UUID requestId);
 
 	int count(UUID userId);
 
 	void add(UUID userId, UUID requestId, CreditAccount account, Instant now);
+
+	/** Leaves the account and its cards as they are here. */
+	void update(UUID userId, CreditAccount account, Instant now);
+
+	/** With its rules and its cards. */
+	void delete(UUID userId, UUID accountId);
 
 	/** Everything that this module keeps about the user. Without anything it does nothing. */
 	void deleteAll(UUID userId);

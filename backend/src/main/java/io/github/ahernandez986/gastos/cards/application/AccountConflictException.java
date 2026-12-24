@@ -5,7 +5,7 @@ public class AccountConflictException extends RuntimeException {
 
 	public enum Reason {
 
-		ALREADY_CREATED, LIMIT_REACHED
+		ALREADY_CREATED, LIMIT_REACHED, CHANGED, HAS_TRANSACTIONS
 
 	}
 

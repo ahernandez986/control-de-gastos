@@ -18,7 +18,8 @@ import java.util.stream.Collectors;
 public record NewAccount(Bank bank, Alias alias, String notificationEnding, CutoffTerms terms,
 		BigDecimal spendingLimit, LocalDate startsOn, List<NewCard> cards) {
 
-	private static final int MAX_CARDS = 20;
+	/** Also counts the inactive ones. */
+	static final int MAX_CARDS = 20;
 
 	private static final Comparator<BigDecimal> LIMITS = Comparator.nullsFirst(Comparator.naturalOrder());
 
