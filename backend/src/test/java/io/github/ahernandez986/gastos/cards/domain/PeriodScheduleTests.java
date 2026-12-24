@@ -309,6 +309,35 @@ class PeriodScheduleTests {
 		assertThat(confirmed.withoutConfirmedCutoff(1).period(2)).isEqualTo(estimated.period(2));
 	}
 
+	/** The account already has day 25, but this period closed on 12 July, with the old day. */
+	@ParameterizedTest
+	@CsvSource({ "PREVIOUS_BUSINESS_DAY, 2027-07-23", "NEXT_BUSINESS_DAY, 2027-07-26" })
+	void theOrderOfConfirmingAndChangingTheTermsDoesNotMatter(CutoffType type, LocalDate next) {
+		LocalDate today = date("2027-07-12");
+		PeriodSchedule account = open("2027-06-15", 12, type);
+
+		PeriodSchedule changedFirst = account.withTerms(terms(25, type), today).withConfirmedCutoff(1, today, today);
+		PeriodSchedule confirmedFirst = account.withConfirmedCutoff(1, today, today).withTerms(terms(25, type), today);
+
+		for (PeriodSchedule schedule : List.of(changedFirst, confirmedFirst)) {
+			assertThat(schedule.period(1).paymentDue()).isEqualTo("2027-08-02");
+			assertThat(schedule.period(2).cutoff()).isEqualTo(next);
+			assertThat(schedule.period(3).cutoff()).isEqualTo("2027-08-25");
+		}
+	}
+
+	/** Around day 15 of July. Up to a week away it is the same cutoff, paid from its nominal day. */
+	@ParameterizedTest
+	@CsvSource({ "2027-07-07, 2027-07-27, 2027-07-15", "2027-07-08, 2027-08-04, 2027-08-13",
+			"2027-07-22, 2027-08-04, 2027-08-13", "2027-07-23, 2027-08-12, 2027-08-13" })
+	void aCutoffFarFromItsDayIsPaidFromItsOwnDate(LocalDate cutoff, LocalDate paymentDue, LocalDate next) {
+		PeriodSchedule schedule = open("2027-06-16", 15, PREVIOUS_BUSINESS_DAY).withConfirmedCutoff(1, cutoff,
+				date("2027-07-25"));
+
+		assertThat(schedule.period(1).paymentDue()).isEqualTo(paymentDue);
+		assertThat(schedule.period(2).cutoff()).isEqualTo(next);
+	}
+
 	/** Estimated on 11 June. A cutoff on 5 July is the one of July, whose nominal day is closer. */
 	@Test
 	void aVeryLateCutoffIsStillPaidLater() {

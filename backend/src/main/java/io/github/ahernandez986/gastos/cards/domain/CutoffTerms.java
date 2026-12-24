@@ -3,7 +3,6 @@ package io.github.ahernandez986.gastos.cards.domain;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
 import java.util.Objects;
 import java.util.stream.Stream;
 
@@ -16,6 +15,9 @@ import java.util.stream.Stream;
 public record CutoffTerms(int day, CutoffType type, int paymentDays) {
 
 	private static final int MAX_PAYMENT_DAYS = 60;
+
+	/** Weekends and holidays move a cutoff fewer days than these. */
+	private static final int MAX_DAYS_MOVED = 7;
 
 	public CutoffTerms {
 		Objects.requireNonNull(type);
@@ -41,9 +43,10 @@ public record CutoffTerms(int day, CutoffType type, int paymentDays) {
 		};
 	}
 
-	LocalDate paymentDue(YearMonth month, LocalDate realCutoff, BusinessCalendar calendar) {
+	/** @param nominal the cutoff day of the contract that the real cutoff comes from */
+	LocalDate paymentDue(LocalDate nominal, LocalDate realCutoff, BusinessCalendar calendar) {
 		LocalDate from = switch (type) {
-			case PREVIOUS_BUSINESS_DAY -> nominalCutoff(month);
+			case PREVIOUS_BUSINESS_DAY -> nominal;
 			case NEXT_BUSINESS_DAY -> realCutoff;
 		};
 		return calendar.sameOrNext(from.plusDays(paymentDays));
@@ -58,12 +61,24 @@ public record CutoffTerms(int day, CutoffType type, int paymentDays) {
 		return month;
 	}
 
-	/** The month that a real cutoff belongs to. */
-	YearMonth monthNearestTo(LocalDate realCutoff) {
+	/** The cutoff day that a real cutoff comes from, or the real one if it is too far, as when a bank changes the day. */
+	LocalDate nominalOf(LocalDate realCutoff) {
 		YearMonth month = YearMonth.from(realCutoff);
-		return Stream.of(month, month.minusMonths(1), month.plusMonths(1))
-			.min(Comparator.comparingLong(near -> Math.abs(ChronoUnit.DAYS.between(nominalCutoff(near), realCutoff))))
-			.orElseThrow();
+		return Stream.of(month.minusMonths(1), month, month.plusMonths(1))
+			.map(this::nominalCutoff)
+			.filter(nominal -> Math.abs(ChronoUnit.DAYS.between(nominal, realCutoff)) <= MAX_DAYS_MOVED)
+			.findFirst()
+			.orElse(realCutoff);
+	}
+
+	/** The month of the cutoff that follows a real one. */
+	YearMonth firstMonthAfter(LocalDate realCutoff) {
+		LocalDate movedAtMost = realCutoff.plusDays(MAX_DAYS_MOVED);
+		YearMonth month = YearMonth.from(realCutoff);
+		while (!nominalCutoff(month).isAfter(movedAtMost)) {
+			month = month.plusMonths(1);
+		}
+		return month;
 	}
 
 }
