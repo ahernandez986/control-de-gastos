@@ -564,6 +564,8 @@ El backend calcula a qué periodo pertenece una fecha, cuándo cierra y cuándo 
 
 **El calendario** sale de los textos de la CNBV en el Diario Oficial. La prensa no coincidía en las fechas de 2027.
 
-**Revisión.** `qa` halló dos fallas medias que las pruebas no veían. Confirmar un corte después de cambiar de día podía saltarse un mes, y cambiar la regla el mismo día de un corte confirmado alteraba un periodo ya cerrado. También señaló tres casos menores: un corte confirmado muy tarde, un calendario publicado después de crear la cuenta y cuándo un periodo es parcial. Los cuatro primeros se corrigieron y el último quedó explicado en el ADR.
+**Revisión.** `qa` halló dos fallas medias que las pruebas no veían. Confirmar un corte después de cambiar de día podía saltarse un mes, y cambiar la regla el mismo día de un corte confirmado alteraba un periodo ya cerrado. También señaló tres casos menores: un corte confirmado muy tarde, un calendario publicado después de crear la cuenta y cuándo un periodo es parcial. El último quedó explicado en el ADR y lo demás se corrigió.
 
-**Reglas rotas a propósito.** Diecinueve, en copias del código. Tres no hicieron fallar nada al principio, y se agregaron sus pruebas.
+En una segunda revisión, `qa` mostró que la primera corrección no bastaba: el resultado dependía de si se confirmaba antes o después de cambiar el día. Se cambió el criterio y se probó además con miles de cuentas y cambios al azar, sin encontrar otra falla.
+
+**Reglas rotas a propósito.** Veinticinco, en copias del código. Tres no hicieron fallar nada al principio, y se agregaron sus pruebas.
