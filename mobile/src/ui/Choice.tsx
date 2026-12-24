@@ -4,16 +4,25 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { useLargeText } from './useLargeText';
 
+export interface Option<T extends string> {
+  value: T;
+  label: string;
+  /** For VoiceOver, when the label has signs. */
+  spoken?: string;
+}
+
 interface Props<T extends string> {
   label: string;
   /** For VoiceOver, when several groups share the same label. */
   spokenLabel?: string;
-  options: { value: T; label: string }[];
+  options: Option<T>[];
   /** Null while the person has not chosen. */
   value: T | null;
   onChange: (value: T) => void;
   /** One option per row. */
   stacked?: boolean;
+  /** When something above already shows the label. */
+  hiddenLabel?: boolean;
   disabled?: boolean;
 }
 
@@ -25,18 +34,19 @@ export function Choice<T extends string>({
   value,
   onChange,
   stacked = false,
+  hiddenLabel = false,
   disabled = false,
 }: Props<T>) {
   const largeText = useLargeText();
   return (
     <View style={styles.group}>
-      <Text style={styles.label}>{label}</Text>
+      {!hiddenLabel && <Text style={styles.label}>{label}</Text>}
       <View accessibilityRole="radiogroup" style={[styles.options, (stacked || largeText) && styles.stacked]}>
         {options.map((option) => {
           const checked = option.value === value;
           return (
             <Pressable
-              accessibilityLabel={`${spokenLabel}: ${option.label}`}
+              accessibilityLabel={`${spokenLabel}: ${option.spoken ?? option.label}`}
               accessibilityRole="radio"
               accessibilityState={{ checked, disabled }}
               disabled={disabled}

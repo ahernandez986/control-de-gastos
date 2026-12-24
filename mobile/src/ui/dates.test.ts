@@ -1,4 +1,4 @@
-import { calendarDate, dateAndTime, datesBetween, fullDate, recentDate, timeAgo } from './dates';
+import { addDays, atNoon, calendarDate, dateAndTime, dayOf, fullDate, recentDate, timeAgo } from './dates';
 
 /** 23 December 2026, 10:00 in Mexico City. */
 const NOW = Date.parse('2026-12-23T16:00:00Z');
@@ -21,8 +21,14 @@ describe('dates', () => {
 
   it('keeps the day of a date without a time', () => {
     expect(calendarDate('2027-01-08')).toBe('8 ene 2027');
-    expect(datesBetween('2026-12-30', '2027-01-02')).toEqual(['2026-12-31', '2027-01-01']);
-    expect(datesBetween('2026-12-30', '2026-12-31')).toEqual([]);
+    expect(addDays('2026-12-30', 2)).toBe('2027-01-01');
+    expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+  });
+
+  it('reads the day of the calendar in Mexico City', () => {
+    expect(dayOf(atNoon('2027-01-08'))).toBe('2027-01-08');
+    expect(dayOf(new Date('2027-01-09T05:59:59Z'))).toBe('2027-01-08');
+    expect(dayOf(new Date('2027-01-09T06:00:00Z'))).toBe('2027-01-09');
   });
 
   it.each([

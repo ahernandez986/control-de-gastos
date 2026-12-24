@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import House from 'lucide-react-native/icons/house';
@@ -6,11 +7,13 @@ import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, typography } from '../../theme/tokens';
+import { AddButton } from '../../ui/AddButton';
 
 /** Room for the icon, without the label. */
 const ICON_AREA = 43;
 
 export default function TabsLayout() {
+  const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   // The bar has a fixed height, so it must grow with the size of letter that the person chose.
@@ -35,6 +38,15 @@ export default function TabsLayout() {
           title: 'Inicio',
           tabBarAccessibilityLabel: 'Inicio, pestaña 1 de 3',
           tabBarIcon: ({ color }) => <House color={color} size={22} strokeWidth={2} />,
+        }}
+      />
+      <Tabs.Screen
+        name="add"
+        options={{
+          title: 'Registrar una compra',
+          tabBarButton: () => (
+            <AddButton label="Registrar una compra" onPress={() => router.push('/new-purchase')} />
+          ),
         }}
       />
       <Tabs.Screen

@@ -14,7 +14,8 @@ import { Choice } from '../ui/Choice';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { DangerTextButton } from '../ui/DangerTextButton';
-import { calendarDate, datesBetween } from '../ui/dates';
+import { DatePicker } from '../ui/DatePicker';
+import { addDays, calendarDate } from '../ui/dates';
 import { FormScreen } from '../ui/FormScreen';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
@@ -23,8 +24,8 @@ import { announce, useAnnouncement } from '../ui/useAnnouncement';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { AccountFields } from './AccountFields';
 import { ENDING_DIGITS, MAX_CARDS, newCard, withBank, type AccountForm, type CardForm, type FormErrors } from './accountForm';
-import { CALENDAR_UNKNOWN } from './CardsScreen';
 import { BANKS, CARD_TYPES, options } from './labels';
+import { CALENDAR_UNKNOWN } from './PeriodDates';
 import { useNewAccount } from './useNewAccount';
 
 export function NewAccountScreen({ session, onDone }: { session: Session; onDone: () => void }) {
@@ -208,16 +209,18 @@ const TITLE = '¿Desde cuándo cuenta?';
 function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
   const { today, earliestStart, cutoff, paymentDue, calendarKnown } = preview;
   const [choice, setChoice] = useState<string | null>(null);
-  const [otherDate, setOtherDate] = useState<string | null>(null);
+  const [otherDate, setOtherDate] = useState(() => addDays(earliestStart, 1));
   const slow = useSlow(saving);
   useAnnouncement(TITLE);
-  const between = datesBetween(earliestStart, today);
+  // Between both, which have their own option.
+  const first = addDays(earliestStart, 1);
+  const last = addDays(today, -1);
   const startsOn = choice === OTHER ? otherDate : choice;
   // The day after a cutoff, both are the same.
   const starts = [
     { value: earliestStart, label: `Desde el inicio del corte (${calendarDate(earliestStart)})` },
     ...(earliestStart === today ? [] : [{ value: today, label: `Desde hoy (${calendarDate(today)})` }]),
-    ...(between.length ? [{ value: OTHER, label: 'Otra fecha' }] : []),
+    ...(first <= last ? [{ value: OTHER, label: 'Otra fecha' }] : []),
   ];
 
   return (
@@ -247,14 +250,19 @@ function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
         value={choice}
       />
       {choice === OTHER && (
-        <Choice
-          disabled={saving}
-          label="Elige el día"
-          onChange={setOtherDate}
-          options={between.map((date) => ({ value: date, label: calendarDate(date) }))}
-          stacked
-          value={otherDate}
-        />
+        <Card>
+          <View style={styles.fields}>
+            <Text style={styles.date}>Desde el {calendarDate(otherDate)}</Text>
+            <DatePicker
+              disabled={saving}
+              first={first}
+              label="Desde cuándo cuenta"
+              last={last}
+              onChange={setOtherDate}
+              value={otherDate}
+            />
+          </View>
+        </Card>
       )}
       {startsOn !== null && startsOn !== earliestStart && (
         <Text style={styles.lead}>Tu primer corte será parcial: no coincidirá con el total del banco.</Text>

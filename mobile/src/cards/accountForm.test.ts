@@ -1,5 +1,5 @@
 import { aliasIsAllowed, EMPTY_FORM, parseLimit, remainingErrors, toRequest, validate, withBank, type AccountForm } from './accountForm';
-import { pesos, spokenEnding } from './labels';
+import { spokenEnding } from './labels';
 
 const card = (ending: string, key = 0) => ({ key, ending, type: 'PHYSICAL' as const });
 const banamex: AccountForm = { ...EMPTY_FORM, alias: ' Clásica ', cutoffDay: '10', cards: [card('111')] };
@@ -98,8 +98,6 @@ describe('the form of an account', () => {
   });
 
   it('shows amounts and endings', () => {
-    expect(pesos('1234567.89')).toBe('$1,234,567.89');
-    expect(pesos('150.00')).toBe('$150.00');
     expect(spokenEnding('111')).toBe('terminación 1 1 1');
   });
 });

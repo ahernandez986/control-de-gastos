@@ -1,5 +1,5 @@
 import type { Bank, CardType, CreditAccount, CreditAccountChanges, CreditCard, NewCreditAccount } from '../api/generated';
-import { pesos } from './labels';
+import { parseAmount, pesos } from '../ui/money';
 
 export const MAX_ACCOUNTS = 10;
 export const MAX_CARDS = 20;
@@ -51,16 +51,8 @@ export function withBank(form: AccountForm, bank: Bank): AccountForm {
   return { ...form, bank, cards: bank === 'BANAMEX' && written.length === 0 ? [newCard(0)] : written };
 }
 
-/** "$15,000" becomes "15000.00". Null if it is not an amount greater than zero. */
-export function parseLimit(text: string): string | null {
-  const match = /^\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/.exec(text.trim());
-  const pesos = match?.[1]?.replace(/,/g, '').replace(/^0+(?=\d)/, '');
-  if (!pesos || pesos.length > 10) {
-    return null;
-  }
-  const amount = `${pesos}.${(match?.[2] ?? '').padEnd(2, '0')}`;
-  return /[1-9]/.test(amount) ? amount : null;
-}
+/** Up to 10 digits before the point. */
+export const parseLimit = (text: string): string | null => parseAmount(text, 10);
 
 /** The server repeats this check with every kind of digit. */
 export function aliasIsAllowed(alias: string): boolean {
