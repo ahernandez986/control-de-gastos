@@ -1,14 +1,13 @@
 import CreditCard from 'lucide-react-native/icons/credit-card';
-import { useCallback, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import type { CreditAccountPreview } from '../api/generated';
 import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
 import { useDemo } from '../session/SessionProvider';
 import { colors, spacing, typography } from '../theme/tokens';
-import { BackButton } from '../ui/BackButton';
-import { Banner, type Message } from '../ui/Banner';
+import type { Message } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
 import { Choice } from '../ui/Choice';
@@ -16,19 +15,17 @@ import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { DangerTextButton } from '../ui/DangerTextButton';
 import { calendarDate, datesBetween } from '../ui/dates';
+import { FormScreen } from '../ui/FormScreen';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { TextField } from '../ui/TextField';
 import { announce, useAnnouncement } from '../ui/useAnnouncement';
-import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
-import { ENDING_DIGITS, MAX_ALIAS, MAX_CARDS, newCard, withBank, type AccountForm, type CardForm, type FormErrors } from './accountForm';
+import { AccountFields } from './AccountFields';
+import { ENDING_DIGITS, MAX_CARDS, newCard, withBank, type AccountForm, type CardForm, type FormErrors } from './accountForm';
 import { CALENDAR_UNKNOWN } from './CardsScreen';
-import { BANKS, CARD_TYPES } from './labels';
+import { BANKS, CARD_TYPES, options } from './labels';
 import { useNewAccount } from './useNewAccount';
-
-const options = <T extends string>(labels: Record<T, string>) =>
-  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
 
 export function NewAccountScreen({ session, onDone }: { session: Session; onDone: () => void }) {
   const onSaved = useCallback(() => {
@@ -40,9 +37,9 @@ export function NewAccountScreen({ session, onDone }: { session: Session; onDone
   switch (step.name) {
     case 'form':
       return (
-        <Step message={message} onBack={onDone}>
+        <FormScreen message={message} onBack={onDone}>
           <Form errors={errors} form={form} onChange={change} onNext={next} />
-        </Step>
+        </FormScreen>
       );
     case 'connecting':
       return (
@@ -91,35 +88,6 @@ export function NewAccountScreen({ session, onDone }: { session: Session; onDone
   }
 }
 
-interface StepProps {
-  message: Message | null;
-  onBack: () => void;
-  /** The answer to a request is on its way. */
-  busy?: boolean;
-  children: ReactNode;
-}
-
-/** Every step has the same frame, and its message stays in view. */
-function Step({ message, onBack, busy, children }: StepProps) {
-  return (
-    <Screen>
-      <DemoBanner />
-      <BackButton disabled={busy} onPress={onBack} />
-      <View style={styles.banner}>
-        <Banner message={message} />
-      </View>
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
-        keyboardDismissMode="interactive"
-        keyboardShouldPersistTaps="handled"
-      >
-        {children}
-      </ScrollView>
-    </Screen>
-  );
-}
-
 interface FormProps {
   form: AccountForm;
   errors: FormErrors;
@@ -129,7 +97,6 @@ interface FormProps {
 
 function Form({ form, errors, onChange, onNext }: FormProps) {
   const demo = useDemo();
-  const largeText = useLargeText();
   const change = (changes: Partial<AccountForm>) => onChange({ ...form, ...changes });
 
   return (
@@ -149,54 +116,7 @@ function Form({ form, errors, onChange, onNext }: FormProps) {
             options={options(BANKS)}
             value={form.bank}
           />
-          <TextField
-            error={errors.alias}
-            label="Nombre de la cuenta"
-            maxLength={MAX_ALIAS}
-            onChangeText={(alias) => change({ alias })}
-            value={form.alias}
-          />
-          {form.bank === 'BANORTE' && (
-            <TextField
-              error={errors.notificationEnding}
-              hint="Los 4 dígitos que aparecen en las notificaciones de Banorte. Son de la cuenta, no de la tarjeta."
-              keyboardType="number-pad"
-              label="Terminación de la cuenta"
-              maxLength={4}
-              onChangeText={(notificationEnding) => change({ notificationEnding })}
-              value={form.notificationEnding}
-            />
-          )}
-          <View style={[styles.pair, largeText && styles.stacked]}>
-            <View style={!largeText && styles.half}>
-              <TextField
-                error={errors.cutoffDay}
-                keyboardType="number-pad"
-                label="Día de corte"
-                maxLength={2}
-                onChangeText={(cutoffDay) => change({ cutoffDay })}
-                value={form.cutoffDay}
-              />
-            </View>
-            <View style={!largeText && styles.half}>
-              <TextField
-                error={errors.paymentDays}
-                keyboardType="number-pad"
-                label="Días para pagar"
-                maxLength={2}
-                onChangeText={(paymentDays) => change({ paymentDays })}
-                value={form.paymentDays}
-              />
-            </View>
-          </View>
-          <TextField
-            error={errors.limit}
-            keyboardType="decimal-pad"
-            label="Límite de gasto (opcional)"
-            maxLength={17}
-            onChangeText={(limit) => change({ limit })}
-            value={form.limit}
-          />
+          <AccountFields errors={errors} form={form} onChange={onChange} />
         </View>
       </Card>
       <Cards errors={errors} form={form} onChange={(cards) => change({ cards })} />
@@ -301,7 +221,7 @@ function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
   ];
 
   return (
-    <Step message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} busy={saving} onBack={onBack}>
+    <FormScreen message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} busy={saving} onBack={onBack}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
           {TITLE}
@@ -344,19 +264,14 @@ function StartStep({ preview, message, saving, onBack, onSave }: StartProps) {
         label={saving ? 'Guardando…' : 'Guardar cuenta'}
         onPress={() => startsOn && onSave(startsOn)}
       />
-    </Step>
+    </FormScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  banner: { paddingHorizontal: spacing.large },
-  content: { gap: spacing.medium, padding: spacing.large },
   heading: { gap: spacing.small },
   title: { ...typography.title, color: colors.text },
   lead: { ...typography.description, color: colors.textMuted },
   fields: { gap: spacing.medium, paddingVertical: spacing.compact },
-  pair: { flexDirection: 'row', gap: spacing.medium },
-  stacked: { flexDirection: 'column' },
-  half: { flex: 1 },
   date: { ...typography.bodyStrong, color: colors.text },
 });

@@ -1,6 +1,6 @@
 import { json } from './fakeServer';
 
-const period = {
+export const period = {
   number: 1,
   start: '2026-12-11',
   cutoff: '2027-01-08',
@@ -11,6 +11,9 @@ const period = {
 };
 export const banamex = {
   id: '0b7ad0b0-0000-4000-8000-000000000001',
+  version: 1,
+  archived: false,
+  hasTransactions: false,
   bank: 'BANAMEX',
   alias: 'Clásica',
   cutoffDay: 10,
@@ -18,8 +21,8 @@ export const banamex = {
   spendingLimit: '15000.00',
   startsOn: '2026-12-11',
   cards: [
-    { id: '0b7ad0b0-0000-4000-8000-000000000011', ending: '111', type: 'PHYSICAL' },
-    { id: '0b7ad0b0-0000-4000-8000-000000000012', ending: '222', type: 'VIRTUAL', alias: 'En línea' },
+    { id: '0b7ad0b0-0000-4000-8000-000000000011', ending: '111', type: 'PHYSICAL', active: true, hasTransactions: false },
+    { id: '0b7ad0b0-0000-4000-8000-000000000012', ending: '222', type: 'VIRTUAL', alias: 'En línea', active: true, hasTransactions: false },
   ],
   currentPeriod: period,
 };

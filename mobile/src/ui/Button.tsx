@@ -5,6 +5,8 @@ import { buttonHeight, colors, minTouchTarget, radius, spacing, typography } fro
 
 interface Props {
   label: string;
+  /** For VoiceOver, when several buttons share the same label. */
+  spokenLabel?: string;
   onPress: () => void;
   /** `danger` destroys something for good. `secondaryDanger` only closes or revokes. */
   kind?: 'primary' | 'secondary' | 'danger' | 'secondaryDanger';
@@ -14,10 +16,11 @@ interface Props {
   compact?: boolean;
 }
 
-export function Button({ label, onPress, kind = 'primary', icon, disabled = false, compact = false }: Props) {
+export function Button({ label, spokenLabel, onPress, kind = 'primary', icon, disabled = false, compact = false }: Props) {
   const { button, pressed: pressedStyle, text } = KINDS[kind];
   return (
     <Pressable
+      accessibilityLabel={spokenLabel}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}

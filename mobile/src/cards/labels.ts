@@ -8,6 +8,10 @@ export const CARD_TYPES: Record<CardType, string> = {
   ADDITIONAL: 'Adicional',
 };
 
+/** For a choice between all of them. */
+export const options = <T extends string>(labels: Record<T, string>) =>
+  (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
+
 /** "$15,000.00". The amount is text from the API, and never becomes a number. */
 export const pesos = (amount: string): string => `$${amount.replace(/\B(?=(\d{3})+\.)/g, ',')}`;
 

@@ -1,4 +1,5 @@
-import type { Bank, CardType, NewCreditAccount } from '../api/generated';
+import type { Bank, CardType, CreditAccount, CreditAccountChanges, CreditCard, NewCreditAccount } from '../api/generated';
+import { pesos } from './labels';
 
 export const MAX_ACCOUNTS = 10;
 export const MAX_CARDS = 20;
@@ -125,3 +126,78 @@ export function toRequest(form: AccountForm, requestId: string, startsOn: string
     cards: form.cards.map(({ ending, type }) => ({ ending, type })),
   };
 }
+
+/** The current values of an account, without its cards, which have their own screen. */
+export const formOf = (account: CreditAccount): AccountForm => ({
+  bank: account.bank,
+  alias: account.alias,
+  cutoffDay: String(account.cutoffDay),
+  paymentDays: String(account.paymentDays),
+  limit: account.spendingLimit ? pesos(account.spendingLimit) : '',
+  notificationEnding: account.notificationEnding ?? '',
+  cards: [],
+});
+
+/** Only for a form without errors. */
+export function toChanges(form: AccountForm, version: number): CreditAccountChanges {
+  const { alias, notificationEnding, cutoffDay, paymentDays, spendingLimit } = toRequest(form, '', '');
+  return {
+    version,
+    alias,
+    ...(notificationEnding && { notificationEnding }),
+    cutoffDay,
+    paymentDays,
+    ...(spendingLimit && { spendingLimit }),
+  };
+}
+
+/** Whether the account already has those values, such as after a change whose answer was lost. */
+export const hasValues = (account: CreditAccount, changes: CreditAccountChanges): boolean =>
+  account.alias === changes.alias &&
+  account.notificationEnding === changes.notificationEnding &&
+  account.cutoffDay === changes.cutoffDay &&
+  account.paymentDays === changes.paymentDays &&
+  account.spendingLimit === changes.spendingLimit;
+
+/** What the person writes about one card. */
+export interface CardDetails {
+  ending: string;
+  type: CardType;
+  alias: string;
+}
+
+export const EMPTY_CARD: CardDetails = { ending: '', type: 'PHYSICAL', alias: '' };
+
+export const detailsOf = ({ ending, type, alias = '' }: CreditCard): CardDetails => ({ ending, type, alias });
+
+/** @param editing the card that keeps its place, or undefined for a new one */
+export function validateCard(details: CardDetails, account: CreditAccount, editing?: string): FormErrors {
+  const errors: FormErrors = {};
+  const digits = ENDING_DIGITS[account.bank];
+  const same = account.cards.find(({ id, ending }) => ending === details.ending && id !== editing);
+  if (details.ending.length !== digits || !/^\d+$/.test(details.ending)) {
+    errors.ending = `Escribe los últimos ${digits} dígitos.`;
+  } else if (same) {
+    errors.ending = same.active
+      ? 'Esta cuenta ya tiene una tarjeta con esa terminación.'
+      : 'Esa tarjeta ya está en la cuenta, desactivada. Regresa y actívala.';
+  }
+  if (!aliasIsAllowed(details.alias)) {
+    errors.alias = ALIAS_NOT_ALLOWED;
+  }
+  return errors;
+}
+
+/** Only for details without errors. */
+export const toCard = ({ ending, type, alias }: CardDetails) => ({
+  ending,
+  type,
+  ...(alias.trim() && { alias: alias.trim() }),
+});
+
+export const isSameCard = (card: CreditCard, details: CardDetails): boolean =>
+  card.ending === details.ending && card.type === details.type && (card.alias ?? '') === details.alias.trim();
+
+/** Banamex needs one to recognize its notifications. */
+export const isLastActive = (account: CreditAccount, card: CreditCard): boolean =>
+  account.bank === 'BANAMEX' && card.active && account.cards.filter(({ active }) => active).length === 1;
