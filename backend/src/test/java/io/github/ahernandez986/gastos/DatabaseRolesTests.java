@@ -85,7 +85,7 @@ class DatabaseRolesTests {
 				String.class);
 		assertThat(tables).contains("event_publication", "users", "user_identities", "sessions", "refresh_tokens",
 				"login_codes", "reauthentication_requests", "reauthentication_permissions", "security_events",
-				"credit_accounts", "cutoff_rules", "cards");
+				"credit_accounts", "cutoff_rules", "cards", "transactions");
 		// has_table_privilege is true if any listed privilege is held, so each one is checked alone.
 		for (String table : tables) {
 			for (String privilege : new String[] { "SELECT", "INSERT", "UPDATE", "DELETE" }) {

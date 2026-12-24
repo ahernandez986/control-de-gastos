@@ -120,7 +120,7 @@ class PurgeTests {
 	@BeforeEach
 	void emptyTables() throws Exception {
 		PurgeWorker.await(context);
-		jdbc.execute("TRUNCATE users, security_events, credit_accounts CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
 		Deletions.USERS.clear();
 		now = now.plus(Duration.ofDays(365));
 		clock.stopAt(now);
@@ -299,14 +299,17 @@ class PurgeTests {
 		Phone person = app().signIn(PERSON, "iPhone 12");
 		for (Phone phone : List.of(ended, active, person)) {
 			String account = CreditAccountTests.banamex(UUID.randomUUID(), "%tF".formatted(now.atOffset(ZoneOffset.UTC)));
-			assertThat(app().post(CreditAccountTests.PATH, account, phone.accessToken()).statusCode()).isEqualTo(201);
+			HttpResponse<String> created = app().post(CreditAccountTests.PATH, account, phone.accessToken());
+			assertThat(created.statusCode()).isEqualTo(201);
+			assertThat(app().post(TransactionTests.TRANSACTIONS, TransactionTests.purchaseIn(created), phone.accessToken())
+				.statusCode()).isEqualTo(201);
 		}
 		clock.stopAt(now.plus(Duration.ofHours(24)));
 
 		purge.purgeAll();
 
 		await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication") == 0);
-		for (String table : List.of("credit_accounts", "cutoff_rules", "cards")) {
+		for (String table : List.of("credit_accounts", "cutoff_rules", "cards", "transactions")) {
 			assertThat(jdbc.queryForList("SELECT user_id FROM " + table, UUID.class)).as(table)
 				.containsExactlyInAnyOrder(active.user(), person.user());
 		}

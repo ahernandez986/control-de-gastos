@@ -1,5 +1,6 @@
 package io.github.ahernandez986.gastos.cards.application;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -9,7 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
-import io.github.ahernandez986.gastos.cards.TransactionHistory;
+import io.github.ahernandez986.gastos.cards.TransactionHistory.LastUse;
 import io.github.ahernandez986.gastos.cards.application.AccountConflictException.Reason;
 import io.github.ahernandez986.gastos.cards.domain.BusinessCalendar;
 import io.github.ahernandez986.gastos.cards.domain.CreditAccount;
@@ -34,36 +35,43 @@ public class CreditAccounts {
 
 	private final CreditAccountStore accounts;
 
-	private final TransactionHistory history;
+	private final CurrentAccounts current;
 
 	private final BusinessCalendar calendar;
 
 	private final Clock clock;
 
-	CreditAccounts(CurrentSessions sessions, CreditAccountStore accounts, TransactionHistory history,
+	CreditAccounts(CurrentSessions sessions, CreditAccountStore accounts, CurrentAccounts current,
 			BusinessCalendar calendar, Clock clock) {
 		this.sessions = sessions;
 		this.accounts = accounts;
-		this.history = history;
+		this.current = current;
 		this.calendar = calendar;
 		this.clock = clock;
 	}
 
 	/**
 	 * An account with the period that is open today.
+	 * @param spent the total of that period
 	 * @param used the accounts and the cards of the user that have transactions
 	 */
-	public record Current(CreditAccount account, StatementPeriod period, Set<UUID> used) {
-
-		static Current of(CreditAccount account, LocalDate today, Set<UUID> used) {
-			return new Current(account, account.schedule().periodOf(today), used);
-		}
+	public record Current(CreditAccount account, StatementPeriod period, BigDecimal spent, Set<UUID> used) {
 
 		/** @param id of this account or of one of its cards */
 		public boolean hasTransactions(UUID id) {
 			return used.contains(id);
 		}
 
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Current";
+		}
+
+	}
+
+	/** @param lastUse null if the user has no transactions */
+	public record Overview(LocalDate today, LastUse lastUse, List<Current> accounts) {
 	}
 
 	/** @param created false if the same request had already created it */
@@ -76,11 +84,9 @@ public class CreditAccounts {
 
 	/** Several queries that must see the same data, also while another device creates an account. */
 	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-	public List<Current> list(UUID userId, UUID sessionId) {
+	public Overview list(UUID userId, UUID sessionId) {
 		sessions.requireOpen(userId, sessionId);
-		LocalDate today = today();
-		Set<UUID> used = history.accountsAndCardsOf(userId);
-		return accounts.findAll(userId).stream().map(account -> Current.of(account, today, used)).toList();
+		return current.of(userId, accounts.findAll(userId), today());
 	}
 
 	/** Stores nothing and does not use the database. */
@@ -107,7 +113,7 @@ public class CreditAccounts {
 			if (!existing.get().comesFrom(request)) {
 				throw new AccountConflictException(Reason.ALREADY_CREATED);
 			}
-			return new Creation(Current.of(existing.get(), today, history.accountsAndCardsOf(userId)), false);
+			return new Creation(current.of(userId, existing.get(), today), false);
 		}
 		if (accounts.count(userId) >= MAX_ACCOUNTS) {
 			throw new AccountConflictException(Reason.LIMIT_REACHED);
@@ -118,7 +124,7 @@ public class CreditAccounts {
 		}
 		CreditAccount account = CreditAccount.open(request, today, calendar);
 		accounts.add(userId, requestId, account, clock.instant());
-		return new Creation(Current.of(account, today, Set.of()), true);
+		return new Creation(CurrentAccounts.ofNew(account, today), true);
 	}
 
 	private LocalDate today() {

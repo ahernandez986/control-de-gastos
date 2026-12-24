@@ -3,14 +3,11 @@ package io.github.ahernandez986.gastos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.Mockito.when;
 
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
@@ -134,8 +131,7 @@ class AccountChangeTests extends CreditAccountApi {
 		Phone phone = signIn();
 		Map<String, Object> account = created(phone, twoCards());
 		String card = cardId(account, 0);
-		when(history.accountsAndCardsOf(phone.user()))
-			.thenReturn(Set.of(UUID.fromString((String) account.get("id")), UUID.fromString(card)));
+		bought(phone, account, card);
 
 		assertProblem(delete(phone, path(account), 1), 409, "/problems/has-transactions");
 		assertProblem(delete(phone, card(account, card), 1), 409, "/problems/has-transactions");
@@ -153,16 +149,16 @@ class AccountChangeTests extends CreditAccountApi {
 	}
 
 	@Test
-	void theTransactionsOfACardDoNotProtectTheOthers() throws Exception {
+	void theTransactionsOfACardOnlyProtectItAndItsAccount() throws Exception {
 		Phone phone = signIn();
-		Map<String, Object> used = created(phone, banamex());
-		Map<String, Object> account = created(phone, twoCards());
-		when(history.accountsAndCardsOf(phone.user())).thenReturn(Set.of(UUID.fromString((String) used.get("id")),
-				UUID.fromString(cardId(used, 0)), UUID.fromString(cardId(account, 0))));
+		Map<String, Object> used = created(phone, twoCards());
+		Map<String, Object> unused = created(phone, banamex());
+		bought(phone, used, cardId(used, 0));
 
-		ok(put(phone, card(account, cardId(account, 1)), CARD_CHANGES.formatted(1, "333", true)));
-		ok(delete(phone, card(account, cardId(account, 1)), 2));
-		assertThat(delete(phone, path(account), 3).statusCode()).isEqualTo(204);
+		ok(put(phone, card(used, cardId(used, 1)), CARD_CHANGES.formatted(1, "333", true)));
+		ok(delete(phone, card(used, cardId(used, 1)), 2));
+		assertProblem(delete(phone, path(used), 3), 409, "/problems/has-transactions");
+		assertThat(delete(phone, path(unused), 1).statusCode()).isEqualTo(204);
 
 		assertThat(accounts(list(phone))).extracting(found -> found.get("id")).containsExactly(used.get("id"));
 	}
@@ -462,50 +458,9 @@ class AccountChangeTests extends CreditAccountApi {
 		};
 	}
 
-	private static String twoCards() {
-		return banamex().replace("}]", "},{\"ending\":\"222\",\"type\":\"VIRTUAL\",\"alias\":\"En línea\"}]");
-	}
-
-	private Map<String, Object> created(Phone phone, String body) throws Exception {
-		HttpResponse<String> response = create(phone, body);
-		assertThat(response.statusCode()).isEqualTo(201);
-		return JSONObjectUtils.parse(response.body());
-	}
-
-	private static Map<String, Object> ok(HttpResponse<String> response) throws Exception {
-		assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
-		ContractTests.assertResponseMatches(response.request().uri().getPath(), response);
-		return JSONObjectUtils.parse(response.body());
-	}
-
-	private HttpResponse<String> put(Phone phone, String path, String body) throws Exception {
-		return app().call("PUT", path, body, phone.accessToken());
-	}
-
-	private HttpResponse<String> delete(Phone phone, String path, int version) throws Exception {
-		return app().call("DELETE", path + "?version=" + version, "", phone.accessToken());
-	}
-
 	private List<String> rules() {
 		return jdbc.queryForList("SELECT from_period || ':' || cutoff_day FROM cutoff_rules ORDER BY from_period",
 				String.class);
-	}
-
-	private static String path(Map<String, Object> account) {
-		return CreditAccountTests.PATH + "/" + account.get("id");
-	}
-
-	private static String card(Map<String, Object> account, String cardId) {
-		return path(account) + "/cards/" + cardId;
-	}
-
-	private static String cardId(Map<String, Object> account, int index) {
-		return (String) cards(account).get(index).get("id");
-	}
-
-	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> cards(Map<String, Object> account) {
-		return (List<Map<String, Object>>) account.get("cards");
 	}
 
 }

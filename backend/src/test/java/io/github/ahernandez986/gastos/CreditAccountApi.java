@@ -26,7 +26,6 @@ import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
-import io.github.ahernandez986.gastos.cards.TransactionHistory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,7 +40,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** What the tests of the credit accounts share. Both classes use the same application. */
+/** What the tests of the credit accounts and their purchases share. All of them use the same application. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({ BackendIntegrationTests.Database.class, FakeGoogle.Setup.class })
 @ExtendWith(OutputCaptureExtension.class)
@@ -59,10 +58,6 @@ abstract class CreditAccountApi {
 
 	@MockitoBean
 	PurgeExpiredData purge;
-
-	/** No account has transactions, unless a test says so. */
-	@MockitoBean
-	TransactionHistory history;
 
 	@LocalServerPort
 	int port;
@@ -90,7 +85,7 @@ abstract class CreditAccountApi {
 
 	@BeforeEach
 	void emptyTables() {
-		jdbc.execute("TRUNCATE users, security_events, credit_accounts CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
 		clock.stopAt(NOW);
 	}
 
@@ -145,7 +140,7 @@ abstract class CreditAccountApi {
 
 	void assertNothingLeft() {
 		awaitNoPendingEvents();
-		for (String table : List.of("users", "credit_accounts", "cutoff_rules", "cards")) {
+		for (String table : List.of("users", "credit_accounts", "cutoff_rules", "cards", "transactions")) {
 			assertThat(count(table)).as(table).isZero();
 		}
 	}
@@ -163,6 +158,58 @@ abstract class CreditAccountApi {
 
 	int count(String table) {
 		return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+	}
+
+	static String twoCards() {
+		return banamex().replace("}]", "},{\"ending\":\"222\",\"type\":\"VIRTUAL\",\"alias\":\"En línea\"}]");
+	}
+
+	Map<String, Object> created(Phone phone, String body) throws Exception {
+		HttpResponse<String> response = create(phone, body);
+		assertThat(response.statusCode()).isEqualTo(201);
+		return JSONObjectUtils.parse(response.body());
+	}
+
+	static Map<String, Object> ok(HttpResponse<String> response) throws Exception {
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+		ContractTests.assertResponseMatches(response.request().uri().getPath(), response);
+		return JSONObjectUtils.parse(response.body());
+	}
+
+	HttpResponse<String> put(Phone phone, String path, String body) throws Exception {
+		return app().call("PUT", path, body, phone.accessToken());
+	}
+
+	HttpResponse<String> delete(Phone phone, String path, int version) throws Exception {
+		return app().call("DELETE", path + "?version=" + version, "", phone.accessToken());
+	}
+
+	static String path(Map<String, Object> account) {
+		return CreditAccountTests.PATH + "/" + account.get("id");
+	}
+
+	static String card(Map<String, Object> account, String cardId) {
+		return path(account) + "/cards/" + cardId;
+	}
+
+	static String cardId(Map<String, Object> account, int index) {
+		return (String) cards(account).get(index).get("id");
+	}
+
+	@SuppressWarnings("unchecked")
+	static List<Map<String, Object>> cards(Map<String, Object> account) {
+		return (List<Map<String, Object>>) account.get("cards");
+	}
+
+	/** A purchase of 142 pesos today. Without a card if it is null. */
+	static String purchase(Map<String, Object> account, String cardId) {
+		return TransactionTests.purchase(UUID.randomUUID(), account.get("id"), cardId, "2026-12-23");
+	}
+
+	Map<String, Object> bought(Phone phone, Map<String, Object> account, String cardId) throws Exception {
+		HttpResponse<String> response = post(phone, TransactionTests.TRANSACTIONS, purchase(account, cardId));
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+		return JSONObjectUtils.parse(response.body());
 	}
 
 	@SuppressWarnings("unchecked")

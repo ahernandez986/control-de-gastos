@@ -51,6 +51,7 @@ class CreditAccountTests extends CreditAccountApi {
 		assertThat(account).containsEntry("bank", "BANAMEX")
 			.containsEntry("alias", "Inventada")
 			.containsEntry("startsOn", "2026-12-11")
+			.containsEntry("spent", "0.00")
 			.doesNotContainKeys("spendingLimit", "notificationEnding", "requestId");
 		assertThat(period(account)).containsEntry("number", 1L)
 			.containsEntry("start", "2026-12-11")
@@ -62,7 +63,7 @@ class CreditAccountTests extends CreditAccountApi {
 		assertThat(created.body()).contains("\"alias\":\"En línea\"", "\"type\":\"VIRTUAL\"");
 		HttpResponse<String> listed = list(phone);
 		ContractTests.assertResponseMatches(PATH, listed);
-		assertThat(listed.body()).isEqualTo("{\"accounts\":[" + created.body() + "]}");
+		assertThat(listed.body()).isEqualTo("{\"today\":\"2026-12-23\",\"accounts\":[" + created.body() + "]}");
 	}
 
 	/** Its cutoff moves forward and the payment counts from it. */
@@ -84,7 +85,7 @@ class CreditAccountTests extends CreditAccountApi {
 	@Test
 	void theListIsEmptyAtFirstAndFollowsTheDate() throws Exception {
 		Phone phone = signIn();
-		assertThat(list(phone).body()).isEqualTo("{\"accounts\":[]}");
+		assertThat(list(phone).body()).isEqualTo("{\"today\":\"2026-12-23\",\"accounts\":[]}");
 		create(phone, banamex());
 		clock.stopAt(NOW.plusSeconds(1));
 		create(phone, banorte());
