@@ -1,0 +1,29 @@
+package io.github.ahernandez986.gastos.transactions.domain;
+
+/** Says which rule was broken, and never the value, which could be the number of a card. */
+public class InvalidPurchaseException extends RuntimeException {
+
+	public enum Reason {
+
+		INVALID_DATA, MERCHANT_NOT_ALLOWED
+
+	}
+
+	private final Reason reason;
+
+	public InvalidPurchaseException(Reason reason) {
+		super(reason.name());
+		this.reason = reason;
+	}
+
+	public Reason reason() {
+		return reason;
+	}
+
+	static void require(boolean valid) {
+		if (!valid) {
+			throw new InvalidPurchaseException(Reason.INVALID_DATA);
+		}
+	}
+
+}

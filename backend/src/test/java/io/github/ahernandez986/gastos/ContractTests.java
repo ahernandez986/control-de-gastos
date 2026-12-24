@@ -131,6 +131,12 @@ class ContractTests {
 				"{\"version\":1,\"ending\":\"222\",\"type\":\"VIRTUAL\",\"active\":true}"));
 		examples.put("DELETE " + ACCOUNT + "/cards/{cardId}",
 				() -> change("DELETE", "/cards/{cardId}?version=1", ""));
+		examples.put("POST " + TransactionTests.TRANSACTIONS, () -> {
+			Example account = change("GET", "", "");
+			return new Example("POST", TransactionTests.TRANSACTIONS, TransactionTests.purchase(UUID.randomUUID(),
+					account.path().substring(CreditAccountTests.PATH.length() + 1), null, LoginFlow.today()), "",
+					account.token());
+		});
 		return examples;
 	}
 

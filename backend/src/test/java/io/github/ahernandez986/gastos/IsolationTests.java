@@ -94,7 +94,8 @@ class IsolationTests {
 			entry("POST " + ACCOUNT + "/cards", this::addACard),
 			entry("PUT " + ACCOUNT + CARD,
 					change("{\"version\":1,\"ending\":\"333\",\"type\":\"VIRTUAL\",\"active\":true}", 200)),
-			entry("DELETE " + ACCOUNT + CARD, change("", 200))));
+			entry("DELETE " + ACCOUNT + CARD, change("", 200)),
+			entry("POST " + TransactionTests.TRANSACTIONS, this::recordAPurchase)));
 
 	/** The operations that the current attack sent with the data of the victim. */
 	private final Set<String> attacked = new TreeSet<>();
@@ -145,9 +146,11 @@ class IsolationTests {
 	@CsvSource({ "false, false", "true, false", "false, true", "true, true" })
 	void nobodyReachesTheDataOfAnother(boolean attackerIsDemo, boolean victimIsDemo) throws Exception {
 		for (var attack : attacks.entrySet()) {
-			jdbc.execute("TRUNCATE users, security_events, credit_accounts CASCADE");
+			jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
 			Person attacker = person(attackerIsDemo, SUB, FakeGoogle.EMAIL, "Persona Propia", "Atacante");
 			Person victim = person(victimIsDemo, OTHER_SUB, FakeGoogle.OTHER_EMAIL, "Persona Ajena", "Victima");
+			// Only the victim: some changes need an account without transactions.
+			assertThat(buy(victim, UUID.randomUUID(), accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(201);
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
@@ -311,6 +314,40 @@ class IsolationTests {
 		assertThat(call("POST", own, replacing.formatted(cardOf(attacker)), attacker).statusCode()).isEqualTo(201);
 	}
 
+	/**
+	 * In the account of the victim, and in the one of the attacker with the card of the victim. With the
+	 * request of the victim, the attacker only records and reads their own purchase.
+	 */
+	private void recordAPurchase(Person attacker, Person victim) throws Exception {
+		String path = TransactionTests.TRANSACTIONS;
+		String inTheirAccount = TransactionTests.purchase(UUID.randomUUID(), accountOf(victim), cardOf(victim),
+				LoginFlow.today());
+		assertUnknown(attack("POST", path, inTheirAccount, attacker, victim), "POST", path,
+				TransactionTests.purchase(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), LoginFlow.today()),
+				attacker);
+		HttpResponse<String> withTheirCard = buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(victim));
+		assertUnknown(withTheirCard, "POST", path, TransactionTests.purchase(UUID.randomUUID(), accountOf(attacker),
+				UUID.randomUUID(), LoginFlow.today()), attacker);
+		UUID request = jdbc.queryForObject("SELECT request_id FROM transactions WHERE user_id = ?", UUID.class,
+				victim.phone().user());
+
+		HttpResponse<String> own = buy(attacker, request, accountOf(attacker), cardOf(attacker));
+
+		assertThat(own.statusCode()).isEqualTo(201);
+		assertThat(own.body()).doesNotContain(secretsOfTheVictim);
+		assertThat(jdbc.queryForList("SELECT user_id FROM transactions WHERE request_id = ?", UUID.class, request))
+			.containsExactlyInAnyOrder(attacker.phone().user(), victim.phone().user());
+		assertThat(call("GET", CreditAccountTests.PATH, attacker).body()).contains("\"spent\":\"142.00\"")
+			.doesNotContain(secretsOfTheVictim);
+	}
+
+	/** The merchant is the name of the device, which is a secret of the victim. */
+	private HttpResponse<String> buy(Person person, UUID request, UUID account, UUID card) throws Exception {
+		return call("POST", TransactionTests.TRANSACTIONS, TransactionTests
+			.purchase(request, account, card, LoginFlow.today())
+			.replace(TransactionTests.MERCHANT, person.device()), person);
+	}
+
 	private void assertUnknown(HttpResponse<String> ofTheVictim, String method, String path, String body,
 			Person attacker) throws Exception {
 		HttpResponse<String> ofNobody = call(method, at(path, UUID.randomUUID(), UUID.randomUUID()), body, attacker);
@@ -421,8 +458,9 @@ class IsolationTests {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
 		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions", "credit_accounts",
-				"cutoff_rules", "cards");
-		assertThat(rows.get("cards")).as("also the ones of a demo").isNotEmpty();
+				"cutoff_rules", "cards", "transactions");
+		assertThat(List.of(rows.get("cards"), rows.get("transactions"))).as("also the ones of a demo")
+			.doesNotContain(List.of());
 		if (!person.demo()) {
 			assertThat(rows).as("the victim has something to lose in every table")
 				.allSatisfy((table, found) -> assertThat(found).as(table).isNotEmpty());

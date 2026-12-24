@@ -8,6 +8,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.ahernandez986.gastos.cards.TransactionHistory.LastUse;
 import io.github.ahernandez986.gastos.cards.application.AccountChanges;
 import io.github.ahernandez986.gastos.cards.application.AccountChanges.NewTerms;
 import io.github.ahernandez986.gastos.cards.application.AccountChanges.Target;
@@ -16,6 +17,7 @@ import io.github.ahernandez986.gastos.cards.application.AccountNotFoundException
 import io.github.ahernandez986.gastos.cards.application.CreditAccounts;
 import io.github.ahernandez986.gastos.cards.application.CreditAccounts.Creation;
 import io.github.ahernandez986.gastos.cards.application.CreditAccounts.Current;
+import io.github.ahernandez986.gastos.cards.application.CreditAccounts.Overview;
 import io.github.ahernandez986.gastos.cards.application.CreditAccounts.Preview;
 import io.github.ahernandez986.gastos.cards.domain.Alias;
 import io.github.ahernandez986.gastos.cards.domain.Bank;
@@ -198,7 +200,7 @@ class CreditAccountController {
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record Account(UUID id, int version, Bank bank, String alias, String notificationEnding, int cutoffDay,
 			int paymentDays, String spendingLimit, LocalDate startsOn, boolean archived, boolean hasTransactions,
-			List<Card> cards, Period currentPeriod) {
+			List<Card> cards, Period currentPeriod, String spent) {
 
 		static Account of(Current current) {
 			CreditAccount account = current.account();
@@ -206,7 +208,8 @@ class CreditAccountController {
 					account.notificationEnding(), account.terms().day(), account.terms().paymentDays(),
 					account.spendingLimit() == null ? null : account.spendingLimit().toPlainString(),
 					account.schedule().startsOn(), account.archived(), current.hasTransactions(account.id()),
-					account.cards().stream().map(card -> Card.of(card, current)).toList(), Period.of(current.period()));
+					account.cards().stream().map(card -> Card.of(card, current)).toList(), Period.of(current.period()),
+					current.spent().toPlainString());
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -217,12 +220,26 @@ class CreditAccountController {
 
 	}
 
-	record AccountList(List<Account> accounts) {
+	/** The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record LastUsed(UUID accountId, UUID cardId) {
+
+		static LastUsed of(LastUse use) {
+			return use == null ? null : new LastUsed(use.accountId(), use.cardId());
+		}
+
+	}
+
+	/** The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record AccountList(LocalDate today, LastUsed lastUsed, List<Account> accounts) {
 	}
 
 	@GetMapping
 	AccountList list(@AuthenticationPrincipal Jwt token) {
-		return new AccountList(accounts.list(userId(token), sessionId(token)).stream().map(Account::of).toList());
+		Overview overview = accounts.list(userId(token), sessionId(token));
+		return new AccountList(overview.today(), LastUsed.of(overview.lastUse()),
+				overview.accounts().stream().map(Account::of).toList());
 	}
 
 	@PostMapping

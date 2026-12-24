@@ -35,12 +35,16 @@ public class AccountChanges {
 
 	private final TransactionHistory history;
 
+	private final CurrentAccounts current;
+
 	private final Clock clock;
 
-	AccountChanges(CurrentSessions sessions, CreditAccountStore accounts, TransactionHistory history, Clock clock) {
+	AccountChanges(CurrentSessions sessions, CreditAccountStore accounts, TransactionHistory history,
+			CurrentAccounts current, Clock clock) {
 		this.sessions = sessions;
 		this.accounts = accounts;
 		this.history = history;
+		this.current = current;
 		this.clock = clock;
 	}
 
@@ -122,7 +126,7 @@ public class AccountChanges {
 	private Current change(Target target, UnaryOperator<CreditAccount> change) {
 		CreditAccount changed = change.apply(lock(target));
 		accounts.update(target.userId(), changed, clock.instant());
-		return Current.of(changed, CreditAccounts.today(clock), history.accountsAndCardsOf(target.userId()));
+		return current.of(target.userId(), changed, CreditAccounts.today(clock));
 	}
 
 	private CreditAccount lock(Target target) {

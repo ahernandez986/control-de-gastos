@@ -1,0 +1,25 @@
+package io.github.ahernandez986.gastos.cards;
+
+import java.time.LocalDate;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+/** What the other modules need to know of an account to record something in it. */
+public interface AccountDays {
+
+	/**
+	 * An account of the user on that day, or empty if they have none with that identifier. The caller
+	 * has already checked the session, and locked the user if it is going to write.
+	 */
+	Optional<AccountDay> find(UUID userId, UUID accountId, LocalDate day);
+
+	/**
+	 * @param needsCard whether everything recorded in it says its card
+	 * @param cards also the inactive ones
+	 * @param periodNumber the period of that day, or null if the account had not started
+	 */
+	record AccountDay(boolean archived, boolean needsCard, Set<UUID> cards, Integer periodNumber) {
+	}
+
+}

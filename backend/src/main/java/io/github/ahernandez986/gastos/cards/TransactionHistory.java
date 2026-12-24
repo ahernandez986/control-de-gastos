@@ -1,5 +1,9 @@
 package io.github.ahernandez986.gastos.cards;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -15,5 +19,36 @@ public interface TransactionHistory {
 	 * cannot be missed.
 	 */
 	Set<UUID> accountsAndCardsOf(UUID userId);
+
+	/** @param periods the days to add up in each account, at most one per account */
+	Activity activityOf(UUID userId, List<Days> periods);
+
+	/** Both ends are included. */
+	record Days(UUID accountId, LocalDate first, LocalDate last) {
+	}
+
+	/**
+	 * @param used the same as {@link #accountsAndCardsOf}
+	 * @param spent by account, without the ones that spent nothing in those days
+	 * @param last null if the user has no transactions
+	 */
+	record Activity(Set<UUID> used, Map<UUID, BigDecimal> spent, LastUse last) {
+
+		public static final Activity NONE = new Activity(Set.of(), Map.of(), null);
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Activity";
+		}
+
+	}
+
+	/**
+	 * Where the last transaction was recorded.
+	 * @param cardId null if it has none
+	 */
+	record LastUse(UUID accountId, UUID cardId) {
+	}
 
 }
