@@ -68,6 +68,26 @@ describe('notice update', () => {
     expect(keychain.items.get('session')).toContain(REFRESH_2);
   });
 
+  it('does not ask again after accepting, when the person comes back to the app', async () => {
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    const { to } = fakeServer({
+      [ROUTES.me]: [profile('1'), profile('2')],
+      [ROUTES.notice]: [notice('2')],
+      [ROUTES.accept]: [noContent],
+      [ROUTES.refresh]: [renewed],
+    });
+    await open();
+    await press('Aceptar y continuar');
+    await screen.findByText(HOME);
+    const read = to(ROUTES.notice).length;
+    const changes = listen.mock.calls.filter(([type]) => type === 'change').map(([, listener]) => listener);
+    await act(async () => changes.forEach((listener) => listener('active')));
+
+    expect(to(ROUTES.notice).length).toBeGreaterThan(read);
+    expect(screen.queryByText(TITLE)).toBeNull();
+    expect(to(ROUTES.accept)).toHaveLength(1);
+  });
+
   it('notices the change when the person comes back to the app', async () => {
     const listen = jest.spyOn(AppState, 'addEventListener');
     const server = fakeServer({ [ROUTES.me]: [profile('1')], [ROUTES.notice]: [notice('1')] });
