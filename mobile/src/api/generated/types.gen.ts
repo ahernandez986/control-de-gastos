@@ -383,10 +383,89 @@ export type CreditAccount = {
     hasTransactions: boolean;
     cards: Array<CreditCard>;
     currentPeriod: StatementPeriod;
+    /**
+     * Total recorded in the current period, in pesos. Text, so that no client rounds it.
+     */
+    spent: string;
 };
 
 export type CreditAccountList = {
+    /**
+     * In Mexico City. The periods are the ones of this day.
+     */
+    today: string;
+    /**
+     * Where the last purchase was recorded. Absent if there is none.
+     */
+    lastUsed?: {
+        accountId: string;
+        /**
+         * Absent if that purchase has no card.
+         */
+        cardId?: string;
+    };
     accounts: Array<CreditAccount>;
+};
+
+/**
+ * In pesos, from 0.01 to 9999999.99. Text, so that no client rounds it.
+ */
+export type TransactionAmount = string;
+
+/**
+ * It cannot have 13 digits or more, which could be a card number.
+ */
+export type Merchant = string;
+
+export type Category = 'GROCERIES' | 'RESTAURANTS' | 'TRANSPORT' | 'HEALTH' | 'HOME' | 'ONLINE_SHOPPING' | 'CLOTHING' | 'ENTERTAINMENT' | 'SUBSCRIPTIONS' | 'EDUCATION' | 'TRAVEL' | 'OTHER';
+
+export type NewTransaction = {
+    /**
+     * Random, one per form. It keeps a retry from recording another purchase.
+     */
+    requestId: string;
+    accountId: string;
+    /**
+     * A card of the account, also an inactive one. Required in Banamex.
+     */
+    cardId?: string;
+    amount: TransactionAmount;
+    merchant: Merchant;
+    /**
+     * In Mexico City, from the start of the account to today.
+     */
+    date: string;
+    category?: Category;
+};
+
+export type Transaction = {
+    id: string;
+    accountId: string;
+    cardId?: string;
+    amount: TransactionAmount;
+    merchant: Merchant;
+    date: string;
+    category?: Category;
+    /**
+     * The period of the account that this purchase counts in.
+     */
+    periodNumber: number;
+};
+
+export type InvalidTransactionProblem = {
+    type?: '/problems/merchant-not-allowed';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+};
+
+export type TransactionConflictProblem = {
+    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
 };
 
 /**
@@ -1671,3 +1750,60 @@ export type UpdateCardResponses = {
 };
 
 export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];
+
+export type CreateTransactionData = {
+    body: NewTransaction;
+    path?: never;
+    query?: never;
+    url: '/api/v1/transactions';
+};
+
+export type CreateTransactionErrors = {
+    /**
+     * Invalid data. Only a merchant with a card number has a type. The value is never repeated.
+     */
+    400: InvalidTransactionProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The requestId recorded another purchase, the date is in the future or before the start of the account, the account is archived, or the user reached the maximum of the day
+     */
+    409: TransactionConflictProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreateTransactionError = CreateTransactionErrors[keyof CreateTransactionErrors];
+
+export type CreateTransactionResponses = {
+    /**
+     * This request had already recorded the purchase
+     */
+    200: Transaction;
+    /**
+     * Recorded
+     */
+    201: Transaction;
+};
+
+export type CreateTransactionResponse = CreateTransactionResponses[keyof CreateTransactionResponses];
