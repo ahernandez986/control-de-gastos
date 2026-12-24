@@ -150,9 +150,37 @@ class AccountChangeTests extends CreditAccountApi {
 		assertThat(cards(ok(put(phone, card(account, card), CARD_CHANGES.formatted(1, "111", false)))).getFirst())
 			.containsEntry("active", false);
 		ok(put(phone, path(account) + "/archived", ARCHIVE.formatted(2, true)));
-		// The other card has none.
-		assertThat(delete(phone, card(account, cardId(account, 1)), 3).statusCode()).as("the last active card")
-			.isEqualTo(409);
+	}
+
+	@Test
+	void theTransactionsOfACardDoNotProtectTheOthers() throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> used = created(phone, banamex());
+		Map<String, Object> account = created(phone, twoCards());
+		when(history.accountsAndCardsOf(phone.user())).thenReturn(Set.of(UUID.fromString((String) used.get("id")),
+				UUID.fromString(cardId(used, 0)), UUID.fromString(cardId(account, 0))));
+
+		ok(put(phone, card(account, cardId(account, 1)), CARD_CHANGES.formatted(1, "333", true)));
+		ok(delete(phone, card(account, cardId(account, 1)), 2));
+		assertThat(delete(phone, path(account), 3).statusCode()).isEqualTo(204);
+
+		assertThat(accounts(list(phone))).extracting(found -> found.get("id")).containsExactly(used.get("id"));
+	}
+
+	/** Also of the same person. */
+	@Test
+	void aCardIsOnlyKnownInItsAccount() throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> account = created(phone, twoCards());
+		Map<String, Object> other = created(phone, twoCards());
+		String card = card(account, cardId(other, 1));
+
+		assertProblem(put(phone, card, CARD_CHANGES.formatted(1, "333", true)), 404, null);
+		assertProblem(delete(phone, card, 1), 404, null);
+		assertProblem(post(phone, path(account) + "/cards",
+				CARD.formatted(1, "333").replace("}", ",\"replaces\":\"" + cardId(other, 1) + "\"}")), 404, null);
+
+		assertThat(accounts(list(phone))).containsExactlyInAnyOrder(account, other);
 	}
 
 	// The cards.
