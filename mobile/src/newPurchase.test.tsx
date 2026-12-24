@@ -1,11 +1,11 @@
 import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Alert, AppState } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import { accounts, accountsAfter, banamex, banorte, period, rejected } from './testing/accounts';
-import { ROUTES, chooseDay, demoProfile, notice, open, press, profile, storeSession } from './testing/app';
+import { ROUTES, chooseDay, chooseInAlert, demoProfile, notice, open, press, profile, storeSession } from './testing/app';
 import { BASE_URL, delayed, fakeServer, json, noAnswer } from './testing/fakeServer';
 import { dayOf } from './ui/dates';
 
@@ -101,7 +101,63 @@ describe('new purchase', () => {
     });
   });
 
+  it('opens the calendar when the date is before the other account started', async () => {
+    const later = { ...banorte, startsOn: '2026-12-20' };
+    fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex, later)] });
+    await open('/new-purchase');
+    await choose('Fecha: Otra fecha');
+    await chooseDay('2026-12-15');
+    await press(/^Tarjeta: /);
+    await choose('Tarjeta: Oro');
+    expect(screen.queryByTestId('calendar')).toBeNull();
+    await choose('Fecha: Otra fecha');
+    expect(screen.getByText('Fecha de la compra: 20 dic 2026')).toBeTruthy();
+    expect(dayOf(screen.getByTestId('calendar').props.minimumDate)).toBe('2026-12-20');
+  });
+
+  it('asks before leaving a purchase that may have been recorded', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)], [ROUTES.createPurchase]: [noAnswer] });
+    await fill();
+    await save();
+    await screen.findByText(/no sabemos si se guardó/);
+    await press('Regresar');
+    expect(jest.mocked(Alert.alert).mock.calls[0]![1]).toMatch(/podría duplicarse/);
+    expect(screen.getByLabelText('Comercio')).toBeTruthy();
+    await chooseInAlert('Salir');
+    expect(await screen.findByText('Gasto del corte')).toBeTruthy();
+    expect(screen.queryByLabelText('Comercio')).toBeNull();
+  });
+
+  it('never chooses another card when the chosen one is gone', async () => {
+    const { answer } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex, banorte)],
+      [ROUTES.createPurchase]: [rejected(404)],
+    });
+    await fill();
+    answer(ROUTES.accounts, accounts(banorte));
+    await save();
+    expect(await screen.findByRole('button', { name: 'Tarjeta: Elige una tarjeta' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Guardar compra' })).toBeDisabled();
+  });
+
+  it('opens one form with a double tap on the button of the bar', async () => {
+    fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)] });
+    await open();
+    const button = await screen.findByRole('button', { name: 'Registrar una compra' });
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+    });
+    await screen.findByLabelText('Comercio');
+    await press('Regresar');
+    expect(await screen.findByText('Gasto del corte')).toBeTruthy();
+    expect(screen.queryByLabelText('Comercio')).toBeNull();
+  });
+
   it('does not offer the days before the account started', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
     fakeServer({ ...person, [ROUTES.accounts]: [accounts({ ...banamex, startsOn: '2026-12-23' }, banorte)] });
     await open('/new-purchase');
     expect(await screen.findByRole('radio', { name: 'Fecha: Hoy' })).toBeChecked();
@@ -114,6 +170,7 @@ describe('new purchase', () => {
     await choose(/terminación 1 1 1/);
 
     expect(screen.getByText('Esta cuenta empieza el 23 dic 2026. Elige otra fecha.')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('Esta cuenta empieza el 23 dic 2026. Elige otra fecha.', { queue: true });
     expect(screen.getByRole('button', { name: 'Guardar compra' })).toBeDisabled();
     await choose('Fecha: Hoy');
     expect(screen.getByRole('button', { name: 'Guardar compra' })).toBeEnabled();
@@ -146,6 +203,31 @@ describe('new purchase', () => {
     await save();
 
     expect(await screen.findByText('Tu compra se guardó.')).toBeTruthy();
+    const [first, second] = to(ROUTES.createPurchase);
+    expect(second!.body).toEqual(first!.body);
+  });
+
+  it('retries the same purchase after the day or the last card used changes', async () => {
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    const { to, answer } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [ROUTES.createPurchase]: [noAnswer, json(saved, 200)],
+    });
+    await fill();
+    await save();
+    await screen.findByText(/no sabemos si se guardó/);
+    const lastUsed = { accountId: banamex.id, cardId: virtual!.id };
+    answer(ROUTES.accounts, json({ today: '2026-12-24', lastUsed, accounts: [banamex] }));
+    await act(async () =>
+      (['background', 'active'] as const).forEach((state) =>
+        listen.mock.calls.forEach(([, listener]) => listener(state)),
+      ),
+    );
+    expect(await screen.findByRole('radio', { name: 'Fecha: Ayer' })).toBeChecked();
+    await save();
+
+    await waitFor(() => expect(to(ROUTES.createPurchase)).toHaveLength(2));
     const [first, second] = to(ROUTES.createPurchase);
     expect(second!.body).toEqual(first!.body);
   });
@@ -207,12 +289,13 @@ describe('new purchase', () => {
   });
 
   it.each([
-    [429, '/problems/daily-limit-reached', /Ya registraste 200 compras hoy/, 0],
+    [409, '/problems/daily-limit-reached', /Ya registraste 200 compras hoy/, 0],
     [409, '/problems/transaction-date-out-of-range', /Esa fecha no se puede usar/, 1],
     [409, '/problems/account-archived', /Esa cuenta está archivada/, 1],
     [400, '/problems/merchant-not-allowed', /^Escribe el comercio sin números/, 0],
     [404, undefined, /ya no existe/, 1],
-    [500, undefined, /no pudo guardar la compra/, 0],
+    [400, undefined, /no pudo guardar la compra/, 0],
+    [502, undefined, /falló, así que no sabemos si se guardó/, 0],
   ])('explains %i %s and keeps what was written', async (status, type, text, loads) => {
     const { to } = fakeServer({
       ...person,

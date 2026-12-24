@@ -5,6 +5,7 @@ import { callApi } from '../api/callApi';
 import { createTransaction, type NewTransaction, type Transaction } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
+import { announce } from '../ui/useAnnouncement';
 import {
   EMPTY_PURCHASE,
   MERCHANT_NOT_ALLOWED,
@@ -15,6 +16,7 @@ import {
 } from './purchaseForm';
 
 const NO_ANSWER = 'El servidor no respondió, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
+const FAILED = 'El servidor falló, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
 const NOT_SAVED = 'El servidor no pudo guardar la compra. Inténtalo de nuevo en unos minutos.';
 const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
 
@@ -41,6 +43,8 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
   /** The same for every attempt, so that a retry does not record another purchase. */
   const [requestId] = useState(() => Crypto.randomUUID());
   const busy = useRef(false);
+  /** Whether leaving and writing it again could record it twice. */
+  const [uncertain, setUncertain] = useState(false);
   /** The attempts that may have arrived. */
   const unanswered = useRef<NewTransaction[]>([]);
 
@@ -63,7 +67,12 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
       const first = found.amount ?? found.merchant;
       if (first) {
         // The field may be out of view.
-        setMessage({ text: `Revisa los datos marcados. ${first}`, failed: true });
+        const text = `Revisa los datos marcados. ${first}`;
+        setMessage({ text, failed: true });
+        if (message?.text === text) {
+          // The same text does not change, so nobody would hear it again.
+          announce(text);
+        }
         return;
       }
       busy.current = true;
@@ -80,9 +89,11 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
         return;
       }
       const type = result.kind === 'error' ? (result.type ?? '') : '';
-      if (result.kind === 'no-answer') {
+      // Render may answer a 502 or a 504 for a purchase that was recorded.
+      if (result.kind === 'no-answer' || result.status >= 500) {
         unanswered.current.push(body);
-        setMessage({ text: NO_ANSWER, failed: true });
+        setUncertain(true);
+        setMessage({ text: result.kind === 'no-answer' ? NO_ANSWER : FAILED, failed: true });
       } else if (type === '/problems/transaction-already-created') {
         const attempts = new Set(unanswered.current.map((attempt) => JSON.stringify(attempt)));
         setRecorded(attempts.size === 1 ? unanswered.current[0]! : null);
@@ -90,7 +101,6 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
         setErrors({ merchant: MERCHANT_NOT_ALLOWED });
         setMessage({ text: MERCHANT_NOT_ALLOWED, failed: true });
       } else if (result.status === 404) {
-        setForm((current) => ({ ...current, payment: null }));
         setMessage({ text: UNKNOWN, failed: true });
         onOutdated();
       } else {
@@ -100,8 +110,8 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
         }
       }
     },
-    [client, form, onOutdated, onSaved, requestId],
+    [client, form, message, onOutdated, onSaved, requestId],
   );
 
-  return { form, change, errors, message, saving, recorded, save };
+  return { form, change, errors, message, saving, recorded, uncertain, save };
 }

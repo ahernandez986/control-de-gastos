@@ -13,16 +13,19 @@ import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 export function useAccounts(session: Session) {
   const [data, setData] = useState<CreditAccountList | null>(null);
   const [failure, setFailure] = useState<'offline' | 'unavailable' | null>(null);
+  const [loading, setLoading] = useState(true);
   const latest = useRef(0);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
+    setLoading(true);
     const { client } = session;
     const result = await callApi((signal) => listCreditAccounts({ client, signal }), SESSION_TIMEOUT_MS);
     // An older answer may arrive after a newer one, without the last account.
     if (request !== latest.current) {
       return;
     }
+    setLoading(false);
     if (result.kind === 'ok') {
       setData(result.data);
       setFailure(null);
@@ -56,5 +59,5 @@ export function useAccounts(session: Session) {
     void load();
   }, [load]);
 
-  return { data, accounts: data?.accounts ?? null, failure, retry, reload: load };
+  return { data, accounts: data?.accounts ?? null, failure, loading, retry, reload: load };
 }

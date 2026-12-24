@@ -51,6 +51,21 @@ describe('home', () => {
     expect(await screen.findByText('$3,482.50')).toBeTruthy();
   });
 
+  it('does not say that there are no purchases while it may be out of date', async () => {
+    const { answer } = fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)] });
+    await open();
+    await screen.findByText(/Aún no hay compras/);
+    const waiting = delayed();
+    answer(ROUTES.accounts, waiting.answer);
+    await act(async () => router.navigate('/settings'));
+    await act(async () => router.navigate('/'));
+    expect(await screen.findByText('Actualizando tu gasto…')).toBeTruthy();
+    expect(screen.queryByText(/Aún no hay compras/)).toBeNull();
+    await act(async () => waiting.send(problem(500)));
+    expect(await screen.findByText(/No pudimos actualizar tu gasto/)).toBeTruthy();
+    expect(screen.queryByText(/Aún no hay compras/)).toBeNull();
+  });
+
   it('leads to creating an account when there is none', async () => {
     fakeServer({ ...person });
     await open();

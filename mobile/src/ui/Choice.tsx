@@ -75,7 +75,8 @@ const styles = StyleSheet.create({
   label: { ...typography.label, color: colors.textMuted },
   // If they do not fit in a row, the last ones go below.
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
-  stacked: { flexDirection: 'column' },
+  // With wrap, each option would only be as wide as the longest one.
+  stacked: { flexDirection: 'column', flexWrap: 'nowrap' },
   option: {
     alignItems: 'center',
     backgroundColor: colors.surface,

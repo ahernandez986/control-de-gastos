@@ -44,8 +44,9 @@ export default function TabsLayout() {
         name="add"
         options={{
           title: 'Registrar una compra',
+          // `navigate`, so that a double tap opens one form.
           tabBarButton: () => (
-            <AddButton label="Registrar una compra" onPress={() => router.push('/new-purchase')} />
+            <AddButton label="Registrar una compra" onPress={() => router.navigate('/new-purchase')} />
           ),
         }}
       />
