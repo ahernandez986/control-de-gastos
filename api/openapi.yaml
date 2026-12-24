@@ -518,7 +518,7 @@ paths:
   /api/v1/credit-accounts:
     get:
       operationId: listCreditAccounts
-      summary: List the credit accounts of the user with their cards and current period
+      summary: List the credit accounts of the user with their cards, current period and spending
       responses:
         '200':
           description: Credit accounts, the oldest first, also the archived ones
@@ -842,6 +842,59 @@ paths:
           $ref: '#/components/responses/AccountNotFound'
         '409':
           $ref: '#/components/responses/AccountChangeConflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/transactions:
+    post:
+      operationId: createTransaction
+      summary: Record a purchase
+      description: >-
+        Sending the same requestId again returns the purchase that it recorded. A user can record up to 200
+        purchases a day.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTransaction'
+      responses:
+        '200':
+          description: This request had already recorded the purchase
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+        '400':
+          description: >-
+            Invalid data. Only a merchant with a card number has a type. The value is never repeated.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/InvalidTransactionProblem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          description: >-
+            The requestId recorded another purchase, the date is in the future or before the start of the
+            account, the account is archived, or the user reached the maximum of the day
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/TransactionConflictProblem'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         default:
@@ -1541,7 +1594,7 @@ components:
     CreditAccount:
       type: object
       required:
-        [id, version, bank, alias, cutoffDay, paymentDays, startsOn, archived, hasTransactions, cards, currentPeriod]
+        [id, version, bank, alias, cutoffDay, paymentDays, startsOn, archived, hasTransactions, cards, currentPeriod, spent]
       properties:
         id:
           type: string
@@ -1576,15 +1629,144 @@ components:
             $ref: '#/components/schemas/CreditCard'
         currentPeriod:
           $ref: '#/components/schemas/StatementPeriod'
+        spent:
+          type: string
+          description: Total recorded in the current period, in pesos. Text, so that no client rounds it.
+          pattern: '^(0|[1-9][0-9]*)\.[0-9]{2}$'
     CreditAccountList:
       type: object
-      required: [accounts]
+      required: [today, accounts]
       properties:
+        today:
+          type: string
+          format: date
+          description: In Mexico City. The periods are the ones of this day.
+        lastUsed:
+          type: object
+          description: Where the last purchase was recorded. Absent if there is none.
+          required: [accountId]
+          properties:
+            accountId:
+              type: string
+              format: uuid
+            cardId:
+              type: string
+              format: uuid
+              description: Absent if that purchase has no card.
         accounts:
           type: array
           maxItems: 10
           items:
             $ref: '#/components/schemas/CreditAccount'
+    TransactionAmount:
+      type: string
+      description: In pesos, from 0.01 to 9999999.99. Text, so that no client rounds it.
+      pattern: '^(0|[1-9][0-9]{0,6})\.[0-9]{2}$'
+    Merchant:
+      type: string
+      description: It cannot have 13 digits or more, which could be a card number.
+      minLength: 1
+      maxLength: 60
+    Category:
+      type: string
+      enum:
+        - GROCERIES
+        - RESTAURANTS
+        - TRANSPORT
+        - HEALTH
+        - HOME
+        - ONLINE_SHOPPING
+        - CLOTHING
+        - ENTERTAINMENT
+        - SUBSCRIPTIONS
+        - EDUCATION
+        - TRAVEL
+        - OTHER
+    NewTransaction:
+      type: object
+      required: [requestId, accountId, amount, merchant, date]
+      properties:
+        requestId:
+          type: string
+          format: uuid
+          description: Random, one per form. It keeps a retry from recording another purchase.
+        accountId:
+          type: string
+          format: uuid
+        cardId:
+          type: string
+          format: uuid
+          description: A card of the account, also an inactive one. Required in Banamex.
+        amount:
+          $ref: '#/components/schemas/TransactionAmount'
+        merchant:
+          $ref: '#/components/schemas/Merchant'
+        date:
+          type: string
+          format: date
+          description: In Mexico City, from the start of the account to today.
+        category:
+          $ref: '#/components/schemas/Category'
+    Transaction:
+      type: object
+      required: [id, accountId, amount, merchant, date, periodNumber]
+      properties:
+        id:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        cardId:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/TransactionAmount'
+        merchant:
+          $ref: '#/components/schemas/Merchant'
+        date:
+          type: string
+          format: date
+        category:
+          $ref: '#/components/schemas/Category'
+        periodNumber:
+          type: integer
+          description: The period of the account that this purchase counts in.
+          minimum: 1
+    InvalidTransactionProblem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          enum: [/problems/merchant-not-allowed]
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    TransactionConflictProblem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          enum:
+            - /problems/transaction-already-created
+            - /problems/transaction-date-out-of-range
+            - /problems/account-archived
+            - /problems/daily-limit-reached
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
     Jwk:
       type: object
       description: Public part of an ES256 key. The private field d is never allowed.
