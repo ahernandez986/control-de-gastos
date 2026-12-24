@@ -2,7 +2,10 @@ package io.github.ahernandez986.gastos.cards.domain;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * When an account closes and is paid.
@@ -53,6 +56,14 @@ public record CutoffTerms(int day, CutoffType type, int paymentDays) {
 			month = month.plusMonths(1);
 		}
 		return month;
+	}
+
+	/** The month that a real cutoff belongs to. */
+	YearMonth monthNearestTo(LocalDate realCutoff) {
+		YearMonth month = YearMonth.from(realCutoff);
+		return Stream.of(month, month.minusMonths(1), month.plusMonths(1))
+			.min(Comparator.comparingLong(near -> Math.abs(ChronoUnit.DAYS.between(nominalCutoff(near), realCutoff))))
+			.orElseThrow();
 	}
 
 }
