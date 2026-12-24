@@ -642,3 +642,21 @@ Desde el botón "+" se registra una compra, e Inicio muestra cuánto se lleva ga
 **El calendario.** `@react-native-community/datetimepicker` es la única dependencia nueva: es la que Expo indica para esta versión y funciona en Expo Go. `npm audit` no empeoró, con 25 alertas antes y 24 después.
 
 **Pendientes de la 3.3, resueltos.** El calendario reemplaza la lista de días al crear una cuenta, y los datos se actualizan al volver a la app.
+
+**Reglas rotas a propósito.** Doce en el backend y doce en la app. Una de la app no se detectó: un reintento podía cambiar de fecha o de tarjeta si los datos se actualizaban en medio. Ya tiene su prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `security` | Una compra con una fecha de millones de años ocupaba el servidor, porque se buscaba su periodo antes de rechazarla. Cinco bastaban para dejar a todos sin base | Se rechaza antes, y una prueba manda la mayor fecha que Java acepta |
+| `qa` | Salir después de una respuesta perdida y capturar otra vez duplicaba la compra | Pide confirmar y lo explica |
+| `qa`, `designer` | Inicio podía decir "Tu compra se guardó" y "Aún no hay compras" a la vez | Dice que está actualizando, y esa nota solo aparece con datos al día |
+| `qa` | "Otra fecha" no hacía nada si la otra cuenta empezó después | Abre el calendario en el primer día posible |
+| `qa` | Un error 502 afirmaba que la compra no se guardó | Dice que no se sabe |
+| `designer`, `security` | "Hoy" podía ser ayer si el formulario quedó abierto | La fecha se muestra siempre debajo |
+| `designer` | Si la cuenta elegida ya no existía, la app ponía otra sola | La persona elige |
+| `designer` | VoiceOver no decía por qué se apagaba Guardar, y con letra grande el monto se partía | Corregido; se confirma en el iPhone |
+| `security` | Un comercio podía ser un carácter invisible | Se rechaza |
+
+**Descartado por ahora.** Recargar el formulario a medianoche: la fecha ya está a la vista. La franja del demo y el título de Inicio siguen fijos arriba.
