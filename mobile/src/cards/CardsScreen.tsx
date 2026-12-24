@@ -201,15 +201,9 @@ interface EndingProps {
 
 function Ending({ name, ending, detail, type, inactive, onPress }: EndingProps) {
   const Icon = type === 'VIRTUAL' ? Smartphone : CreditCardIcon;
-  return (
-    <Pressable
-      accessibilityHint={onPress && 'Abre la tarjeta para editarla.'}
-      accessibilityLabel={[name, spokenEnding(ending), detail, inactive && 'desactivada'].filter(Boolean).join(', ')}
-      accessibilityRole={onPress && 'button'}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, cardDivider, pressed && styles.pressed]}
-    >
+  const spoken = [name, spokenEnding(ending), detail, inactive && 'desactivada'].filter(Boolean).join(', ');
+  const content = (
+    <>
       <Icon color={inactive ? colors.textMuted : colors.primary} size={20} strokeWidth={2} />
       <View style={styles.rowText}>
         <Text style={[styles.value, inactive && styles.inactive]}>
@@ -219,7 +213,22 @@ function Ending({ name, ending, detail, type, inactive, onPress }: EndingProps) 
         {inactive && <Text style={styles.detail}>Desactivada</Text>}
       </View>
       {onPress && <ChevronRight color={colors.textMuted} size={20} strokeWidth={2} />}
+    </>
+  );
+  return onPress ? (
+    <Pressable
+      accessibilityHint="Abre la tarjeta para editarla."
+      accessibilityLabel={spoken}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.row, cardDivider, pressed && styles.pressed]}
+    >
+      {content}
     </Pressable>
+  ) : (
+    <View accessibilityLabel={spoken} accessible style={[styles.row, cardDivider]}>
+      {content}
+    </View>
   );
 }
 
@@ -277,7 +286,13 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.tiny,
   },
   gap: { marginBottom: spacing.compact },
-  row: { alignItems: 'center', minHeight: minTouchTarget, flexDirection: 'row', gap: spacing.compact, paddingVertical: spacing.compact },
+  row: {
+    alignItems: 'center',
+    minHeight: minTouchTarget,
+    flexDirection: 'row',
+    gap: spacing.compact,
+    paddingVertical: spacing.compact,
+  },
   rowText: { flex: 1 },
   note: { ...typography.small, color: colors.textMuted },
 });

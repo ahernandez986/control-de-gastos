@@ -23,9 +23,18 @@ import { FormScreen } from '../ui/FormScreen';
 import { announce, useAnnouncement } from '../ui/useAnnouncement';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { AccountFields } from './AccountFields';
-import { formOf, hasValues, remainingErrors, toChanges, validate, type FormErrors } from './accountForm';
+import {
+  ALIAS_NOT_ALLOWED,
+  formOf,
+  hasValues,
+  remainingErrors,
+  toChanges,
+  UNSAVED,
+  validate,
+  type FormErrors,
+} from './accountForm';
 import { AccountStatus } from './AccountStatus';
-import { CALENDAR_UNKNOWN } from './CardsScreen';
+import { CALENDAR_UNKNOWN, ESTIMATED } from './CardsScreen';
 import { BANKS } from './labels';
 import { useAccountChange, type Change } from './useAccountChange';
 
@@ -53,7 +62,7 @@ export function EditAccountScreen({ session, accountId, onDone }: Props) {
     <ArchivedAccount {...props} />
   ) : (
     // With other values, the form starts again.
-    <EditForm {...props} key={state.account.version} setMessage={setMessage} />
+    <EditForm {...props} key={state.account.version} onReload={retry} setMessage={setMessage} />
   );
 }
 
@@ -62,14 +71,21 @@ interface AccountProps {
   account: CreditAccount;
   message: Message | null;
   saving: boolean;
-  change: (change: Change, savedText: string) => Promise<void>;
+  change: (change: Change, savedText: string, onNameRejected?: () => void) => Promise<void>;
   onDone: () => void;
 }
 
+const EDIT = 'Editar cuenta';
+
 const waitingMessage = (message: Message | null, slow: boolean) => message ?? (slow ? { text: SLOW_MESSAGE } : null);
 
-function EditForm(props: AccountProps & { setMessage: (message: Message | null) => void }) {
-  const { session, account, message, saving, change, onDone, setMessage } = props;
+interface EditProps extends AccountProps {
+  setMessage: (message: Message | null) => void;
+  onReload: () => void;
+}
+
+function EditForm(props: EditProps) {
+  const { session, account, message, saving, change, onDone, setMessage, onReload } = props;
   const { client } = session;
   const demo = useDemo();
   const [form, setForm] = useState(() => formOf(account));
@@ -88,10 +104,15 @@ function EditForm(props: AccountProps & { setMessage: (message: Message | null) 
         isDone: (current) => current !== undefined && hasValues(current, body),
       },
       'Guardamos los cambios de tu cuenta.',
+      () => {
+        // The name is in the first step.
+        setPeriod(null);
+        setErrors({ alias: ALIAS_NOT_ALLOWED });
+      },
     );
   };
 
-  const next = async () => {
+  const goOn = async () => {
     const found = validate(form);
     setErrors(found);
     const first = Object.values(found)[0];
@@ -117,8 +138,13 @@ function EditForm(props: AccountProps & { setMessage: (message: Message | null) 
     setAsking(false);
     if (result.kind === 'ok') {
       setPeriod(result.data);
+    } else if (result.kind === 'error' && result.status === 404) {
+      onReload();
     } else {
-      setMessage({ text: 'No pudimos calcular tus fechas nuevas. Tu cambio no se guardó. Inténtalo de nuevo.', failed: true });
+      setMessage({
+        text: 'No pudimos calcular tus fechas nuevas. Tu cambio no se guardó. Inténtalo de nuevo.',
+        failed: true,
+      });
     }
   };
 
@@ -130,6 +156,7 @@ function EditForm(props: AccountProps & { setMessage: (message: Message | null) 
         onBack={() => {
           setMessage(null);
           setPeriod(null);
+          announce(EDIT);
         }}
         onSave={save}
         period={period}
@@ -138,11 +165,13 @@ function EditForm(props: AccountProps & { setMessage: (message: Message | null) 
     );
   }
   const waiting = saving || asking;
+  const changed = JSON.stringify(form) !== JSON.stringify(formOf(account));
   return (
-    <FormScreen busy={waiting} message={waitingMessage(message, slow)} onBack={onDone}>
+    // Asking for the dates changes nothing, so the person can leave.
+    <FormScreen busy={saving} message={waitingMessage(message, slow)} onBack={onDone}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
-          Editar cuenta
+          {EDIT}
         </Text>
         <Text style={styles.lead}>
           {BANKS[account.bank]}. Cuenta tus gastos desde el {calendarDate(account.startsOn)}. El banco y esa fecha no se
@@ -155,29 +184,35 @@ function EditForm(props: AccountProps & { setMessage: (message: Message | null) 
           <AccountFields
             errors={errors}
             form={form}
-            onChange={(changed) => {
-              setErrors(remainingErrors(errors, form, changed));
+            onChange={(next) => {
+              setErrors(remainingErrors(errors, form, next));
               setMessage(null);
-              setForm(changed);
+              setForm(next);
             }}
           />
         </View>
       </Card>
-      <Button disabled={waiting} label={waiting ? 'Guardando…' : 'Guardar cambios'} onPress={() => void next()} />
-      <Button
-        disabled={waiting}
-        kind="secondary"
-        label="Archivar cuenta"
-        onPress={() =>
-          confirm(
-            '¿Archivar esta cuenta?',
-            'Conserva su historial y puedes restaurarla cuando quieras.',
-            'Archivar',
-            () => void change(archiving(props, true), 'Archivamos tu cuenta.'),
-          )
-        }
-      />
-      <DeleteAccount {...props} disabled={waiting} />
+      <View style={styles.actions}>
+        <Button
+          disabled={waiting}
+          label={asking ? 'Calculando fechas…' : saving ? 'Guardando…' : 'Guardar cambios'}
+          onPress={() => void goOn()}
+        />
+        <Button
+          disabled={waiting}
+          kind="secondary"
+          label="Archivar cuenta"
+          onPress={() =>
+            confirm(
+              '¿Archivar esta cuenta?',
+              `Conserva su historial y puedes restaurarla cuando quieras.${changed ? ` ${UNSAVED}` : ''}`,
+              'Archivar',
+              () => void change(archiving(props, true), 'Archivamos tu cuenta.'),
+            )
+          }
+        />
+        <DeleteAccount {...props} disabled={waiting} />
+      </View>
     </FormScreen>
   );
 }
@@ -265,7 +300,12 @@ function DatesStep({ account: { currentPeriod: old }, period, message, saving, o
   const text = moved
     ? `Tu corte actual pasa del ${calendarDate(old.cutoff)} al ${cutoff}.`
     : `Tu corte actual es el ${cutoff}.`;
-  useAnnouncement(`${DATES}. ${text}`);
+  const due = calendarDate(period.paymentDue);
+  const payment =
+    old.number === period.number && old.paymentDue !== period.paymentDue
+      ? `Tu pago estimado pasa del ${calendarDate(old.paymentDue)} al ${due}.`
+      : `Pago estimado: ${due}`;
+  useAnnouncement(`${DATES}. ${text} ${payment}`);
   return (
     <FormScreen busy={saving} message={message} onBack={onBack}>
       <Text accessibilityRole="header" style={styles.title}>
@@ -274,9 +314,9 @@ function DatesStep({ account: { currentPeriod: old }, period, message, saving, o
       <Card>
         <View style={styles.fields}>
           <Text style={styles.strong}>{text}</Text>
-          <Text style={styles.strong}>Pago estimado: {calendarDate(period.paymentDue)}</Text>
+          <Text style={styles.strong}>{payment}</Text>
           <Text style={styles.lead}>Los cortes anteriores no cambian.</Text>
-          <Text style={styles.lead}>Son estimadas. Confírmalas con tu estado de cuenta.</Text>
+          <Text style={styles.lead}>{ESTIMATED}</Text>
           {!period.calendarKnown && <Text style={styles.lead}>{CALENDAR_UNKNOWN}</Text>}
         </View>
       </Card>
@@ -286,6 +326,7 @@ function DatesStep({ account: { currentPeriod: old }, period, message, saving, o
 }
 
 const styles = StyleSheet.create({
+  actions: { gap: spacing.compact },
   heading: { gap: spacing.small },
   title: { ...typography.title, color: colors.text },
   lead: { ...typography.description, color: colors.textMuted },
