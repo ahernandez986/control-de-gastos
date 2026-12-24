@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
+import CreditCard from 'lucide-react-native/icons/credit-card';
 import Shield from 'lucide-react-native/icons/shield';
 import Smartphone from 'lucide-react-native/icons/smartphone';
 import Trash2 from 'lucide-react-native/icons/trash-2';
@@ -18,8 +19,9 @@ import { useAnnouncement } from '../ui/useAnnouncement';
 import { describeFailure } from './failures';
 import { useDeleteAccount } from './useDeleteAccount';
 
-/** Cards and purchases join the list when they exist, in phase 3. */
+/** Purchases join the list when they exist, later in phase 3. */
 const DELETED: { icon: LucideIcon; text: string }[] = [
+  { icon: CreditCard, text: 'Tus cuentas de crédito y tarjetas' },
   { icon: Smartphone, text: 'Todas tus sesiones, en todos tus dispositivos' },
   { icon: Shield, text: 'Tu perfil y tu actividad de seguridad' },
 ];

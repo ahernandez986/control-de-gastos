@@ -16,6 +16,9 @@ export const ROUTES = {
   sessions: 'GET /api/v1/sessions',
   revokeOthers: 'POST /api/v1/sessions/revoke-others',
   events: 'GET /api/v1/security-events',
+  accounts: 'GET /api/v1/credit-accounts',
+  createAccount: 'POST /api/v1/credit-accounts',
+  previewAccount: 'POST /api/v1/credit-accounts/preview',
   reauth: 'POST /api/v1/auth/reauth',
   reauthExchange: 'POST /api/v1/auth/reauth/exchange',
 } as const;

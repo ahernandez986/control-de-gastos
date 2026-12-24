@@ -1,9 +1,11 @@
-import { createHash, randomBytes, type BinaryToTextEncoding } from 'node:crypto';
+import { createHash, randomBytes, randomUUID as uuid, type BinaryToTextEncoding } from 'node:crypto';
 
 /** The real operations, made by Node instead of the phone. */
 export const CryptoDigestAlgorithm = { SHA256: 'SHA-256' };
 
 export const CryptoEncoding = { BASE64: 'base64' };
+
+export const randomUUID = () => uuid();
 
 export const getRandomBytesAsync = async (size: number) => new Uint8Array(randomBytes(size));
 

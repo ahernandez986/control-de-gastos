@@ -63,6 +63,8 @@ function Navigation() {
         <Stack.Protected guard={!noticeOutdated} redirectTo="notice-update">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="security" />
+          {/* Without the gesture: it would lose what the person wrote in the first step. */}
+          <Stack.Screen name="new-account" options={{ gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={noticeOutdated} redirectTo="(tabs)">
           <Stack.Screen name="notice-update" />
