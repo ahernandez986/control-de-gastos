@@ -196,6 +196,19 @@ export type AccountConflictProblem = {
     instance?: string;
 };
 
+export type AccountChangeProblem = {
+    type: '/problems/account-changed' | '/problems/has-transactions' | '/problems/card-ending-taken' | '/problems/card-limit-reached' | '/problems/last-active-card';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+};
+
+/**
+ * It grows with every change of the account or its cards. An older one is rejected.
+ */
+export type AccountVersion = number;
+
 export type Bank = 'BANAMEX' | 'BANORTE';
 
 /**
@@ -275,11 +288,60 @@ export type NewCreditAccount = {
     cards: Array<NewCard>;
 };
 
+export type CreditAccountChanges = {
+    version: AccountVersion;
+    alias: AccountAlias;
+    /**
+     * Required in Banorte, and not allowed in Banamex.
+     */
+    notificationEnding?: string;
+    cutoffDay: CutoffDay;
+    paymentDays: PaymentDays;
+    spendingLimit?: SpendingLimit;
+};
+
+export type CreditAccountNewTerms = {
+    cutoffDay: CutoffDay;
+    paymentDays: PaymentDays;
+};
+
+export type CreditAccountArchive = {
+    version: AccountVersion;
+    archived: boolean;
+};
+
+export type AddedCard = {
+    version: AccountVersion;
+    ending: CardEnding;
+    type: CardType;
+    alias?: AccountAlias;
+    /**
+     * The card that this one replaces.
+     */
+    replaces?: string;
+};
+
+export type CardChanges = {
+    version: AccountVersion;
+    ending: CardEnding;
+    type: CardType;
+    alias?: AccountAlias;
+    /**
+     * Banamex needs at least one active card.
+     */
+    active: boolean;
+};
+
 export type CreditCard = {
     id: string;
     ending: CardEnding;
     type: CardType;
     alias?: AccountAlias;
+    active: boolean;
+    /**
+     * True if it cannot be deleted.
+     */
+    hasTransactions: boolean;
 };
 
 /**
@@ -306,6 +368,7 @@ export type StatementPeriod = {
 
 export type CreditAccount = {
     id: string;
+    version: AccountVersion;
     bank: Bank;
     alias: AccountAlias;
     notificationEnding?: string;
@@ -313,6 +376,11 @@ export type CreditAccount = {
     paymentDays: PaymentDays;
     spendingLimit?: SpendingLimit;
     startsOn: string;
+    archived: boolean;
+    /**
+     * True if it cannot be deleted.
+     */
+    hasTransactions: boolean;
     cards: Array<CreditCard>;
     currentPeriod: StatementPeriod;
 };
@@ -337,6 +405,15 @@ export type Jwk = {
 export type JwkSet = {
     keys: Array<Jwk>;
 };
+
+export type AccountId = string;
+
+export type CardId = string;
+
+/**
+ * The version of the account that the person saw.
+ */
+export type AccountVersion2 = AccountVersion;
 
 export type GetHealthData = {
     body?: never;
@@ -1105,7 +1182,7 @@ export type ListCreditAccountsError = ListCreditAccountsErrors[keyof ListCreditA
 
 export type ListCreditAccountsResponses = {
     /**
-     * Credit accounts, the oldest first
+     * Credit accounts, the oldest first, also the archived ones
      */
     200: CreditAccountList;
 };
@@ -1209,3 +1286,388 @@ export type PreviewCreditAccountResponses = {
 };
 
 export type PreviewCreditAccountResponse = PreviewCreditAccountResponses[keyof PreviewCreditAccountResponses];
+
+export type DeleteCreditAccountData = {
+    body?: never;
+    path: {
+        accountId: string;
+    };
+    query: {
+        /**
+         * The version of the account that the person saw.
+         */
+        version: AccountVersion;
+    };
+    url: '/api/v1/credit-accounts/{accountId}';
+};
+
+export type DeleteCreditAccountErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, which includes its cards, or it does not allow the change
+     */
+    409: AccountChangeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteCreditAccountError = DeleteCreditAccountErrors[keyof DeleteCreditAccountErrors];
+
+export type DeleteCreditAccountResponses = {
+    /**
+     * Deleted
+     */
+    204: void;
+};
+
+export type DeleteCreditAccountResponse = DeleteCreditAccountResponses[keyof DeleteCreditAccountResponses];
+
+export type UpdateCreditAccountData = {
+    body: CreditAccountChanges;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}';
+};
+
+export type UpdateCreditAccountErrors = {
+    /**
+     * Invalid data. Only a name with a card number or an expiry date has a type. The value is never repeated.
+     */
+    400: InvalidAccountProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, which includes its cards, or it does not allow the change
+     */
+    409: AccountChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpdateCreditAccountError = UpdateCreditAccountErrors[keyof UpdateCreditAccountErrors];
+
+export type UpdateCreditAccountResponses = {
+    /**
+     * The account as it is now
+     */
+    200: CreditAccount;
+};
+
+export type UpdateCreditAccountResponse = UpdateCreditAccountResponses[keyof UpdateCreditAccountResponses];
+
+export type PreviewCreditAccountChangesData = {
+    body: CreditAccountNewTerms;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}/preview';
+};
+
+export type PreviewCreditAccountChangesErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type PreviewCreditAccountChangesError = PreviewCreditAccountChangesErrors[keyof PreviewCreditAccountChangesErrors];
+
+export type PreviewCreditAccountChangesResponses = {
+    /**
+     * The current period with those terms
+     */
+    200: StatementPeriod;
+};
+
+export type PreviewCreditAccountChangesResponse = PreviewCreditAccountChangesResponses[keyof PreviewCreditAccountChangesResponses];
+
+export type ArchiveCreditAccountData = {
+    body: CreditAccountArchive;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}/archived';
+};
+
+export type ArchiveCreditAccountErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, which includes its cards, or it does not allow the change
+     */
+    409: AccountChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ArchiveCreditAccountError = ArchiveCreditAccountErrors[keyof ArchiveCreditAccountErrors];
+
+export type ArchiveCreditAccountResponses = {
+    /**
+     * The account as it is now
+     */
+    200: CreditAccount;
+};
+
+export type ArchiveCreditAccountResponse = ArchiveCreditAccountResponses[keyof ArchiveCreditAccountResponses];
+
+export type AddCardData = {
+    body: AddedCard;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}/cards';
+};
+
+export type AddCardErrors = {
+    /**
+     * Invalid data. Only a name with a card number or an expiry date has a type. The value is never repeated.
+     */
+    400: InvalidAccountProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, which includes its cards, or it does not allow the change
+     */
+    409: AccountChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type AddCardError = AddCardErrors[keyof AddCardErrors];
+
+export type AddCardResponses = {
+    /**
+     * The account as it is now
+     */
+    201: CreditAccount;
+};
+
+export type AddCardResponse = AddCardResponses[keyof AddCardResponses];
+
+export type DeleteCardData = {
+    body?: never;
+    path: {
+        accountId: string;
+        cardId: string;
+    };
+    query: {
+        /**
+         * The version of the account that the person saw.
+         */
+        version: AccountVersion;
+    };
+    url: '/api/v1/credit-accounts/{accountId}/cards/{cardId}';
+};
+
+export type DeleteCardErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, which includes its cards, or it does not allow the change
+     */
+    409: AccountChangeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteCardError = DeleteCardErrors[keyof DeleteCardErrors];
+
+export type DeleteCardResponses = {
+    /**
+     * The account as it is now
+     */
+    200: CreditAccount;
+};
+
+export type DeleteCardResponse = DeleteCardResponses[keyof DeleteCardResponses];
+
+export type UpdateCardData = {
+    body: CardChanges;
+    path: {
+        accountId: string;
+        cardId: string;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}/cards/{cardId}';
+};
+
+export type UpdateCardErrors = {
+    /**
+     * Invalid data. Only a name with a card number or an expiry date has a type. The value is never repeated.
+     */
+    400: InvalidAccountProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, which includes its cards, or it does not allow the change
+     */
+    409: AccountChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpdateCardError = UpdateCardErrors[keyof UpdateCardErrors];
+
+export type UpdateCardResponses = {
+    /**
+     * The account as it is now
+     */
+    200: CreditAccount;
+};
+
+export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];

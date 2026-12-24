@@ -521,7 +521,7 @@ paths:
       summary: List the credit accounts of the user with their cards and current period
       responses:
         '200':
-          description: Credit accounts, the oldest first
+          description: Credit accounts, the oldest first, also the archived ones
           content:
             application/json:
               schema:
@@ -560,13 +560,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CreditAccount'
         '400':
-          description: >-
-            Invalid data. Only a name with a card number or an expiry date has a type. The value is
-            never repeated.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/InvalidAccountProblem'
+          $ref: '#/components/responses/InvalidAccount'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -615,6 +609,243 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/{accountId}:
+    put:
+      operationId: updateCreditAccount
+      summary: Edit an account
+      description: >-
+        Replaces every value, so a missing spendingLimit removes it. With another cutoff day or days to pay,
+        closed periods keep their dates. The bank and the start date never change.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditAccountChanges'
+      responses:
+        '200':
+          description: The account as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '400':
+          $ref: '#/components/responses/InvalidAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          $ref: '#/components/responses/AccountChangeConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteCreditAccount
+      summary: Delete an account without transactions, with its cards
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/AccountVersion'
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          $ref: '#/components/responses/AccountChangeConflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/{accountId}/preview:
+    post:
+      operationId: previewCreditAccountChanges
+      summary: Estimate the current period of an account with other terms
+      description: >-
+        It stores nothing.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditAccountNewTerms'
+      responses:
+        '200':
+          description: The current period with those terms
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatementPeriod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/{accountId}/archived:
+    put:
+      operationId: archiveCreditAccount
+      summary: Archive an account or restore it
+      description: >-
+        An archived account keeps its history, and counts for the maximum of accounts.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditAccountArchive'
+      responses:
+        '200':
+          description: The account as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          $ref: '#/components/responses/AccountChangeConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/{accountId}/cards:
+    post:
+      operationId: addCard
+      summary: Add a card to an account, or replace one
+      description: >-
+        With replaces, that card is deactivated at the same time. An account has up to 20 cards, also counting
+        the inactive ones.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddedCard'
+      responses:
+        '201':
+          description: The account as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '400':
+          $ref: '#/components/responses/InvalidAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          $ref: '#/components/responses/AccountChangeConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/{accountId}/cards/{cardId}:
+    put:
+      operationId: updateCard
+      summary: Edit, deactivate or activate a card
+      description: >-
+        Replaces every value, so a missing alias removes it. The ending of a card with transactions cannot change.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/CardId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardChanges'
+      responses:
+        '200':
+          description: The account as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '400':
+          $ref: '#/components/responses/InvalidAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          $ref: '#/components/responses/AccountChangeConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: deleteCard
+      summary: Delete a card without transactions
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/CardId'
+        - $ref: '#/components/parameters/AccountVersion'
+      responses:
+        '200':
+          description: The account as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/AccountNotFound'
+        '409':
+          $ref: '#/components/responses/AccountChangeConflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     accessToken:
@@ -622,6 +853,28 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token of 15 minutes, signed with ES256.
+  parameters:
+    AccountId:
+      name: accountId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CardId:
+      name: cardId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    AccountVersion:
+      name: version
+      in: query
+      required: true
+      description: The version of the account that the person saw.
+      schema:
+        $ref: '#/components/schemas/AccountVersion'
   headers:
     NoStore:
       required: true
@@ -660,6 +913,28 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    InvalidAccount:
+      description: >-
+        Invalid data. Only a name with a card number or an expiry date has a type. The value is never
+        repeated.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/InvalidAccountProblem'
+    AccountNotFound:
+      description: Unknown account or card, or one of another user
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    AccountChangeConflict:
+      description: >-
+        The account changed since that version, which includes its cards, or it does not allow the
+        change
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/AccountChangeProblem'
     InvalidCode:
       description: Invalid request, or a code that is wrong, expired, used or does not match the verifier
       content:
@@ -1029,6 +1304,30 @@ components:
           type: string
         instance:
           type: string
+    AccountChangeProblem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          enum:
+            - /problems/account-changed
+            - /problems/has-transactions
+            - /problems/card-ending-taken
+            - /problems/card-limit-reached
+            - /problems/last-active-card
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+    AccountVersion:
+      type: integer
+      description: It grows with every change of the account or its cards. An older one is rejected.
+      minimum: 1
     Bank:
       type: string
       enum: [BANAMEX, BANORTE]
@@ -1130,9 +1429,74 @@ components:
           maxItems: 20
           items:
             $ref: '#/components/schemas/NewCard'
+    CreditAccountChanges:
+      type: object
+      required: [version, alias, cutoffDay, paymentDays]
+      properties:
+        version:
+          $ref: '#/components/schemas/AccountVersion'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+        notificationEnding:
+          type: string
+          description: Required in Banorte, and not allowed in Banamex.
+          pattern: '^[0-9]{4}$'
+        cutoffDay:
+          $ref: '#/components/schemas/CutoffDay'
+        paymentDays:
+          $ref: '#/components/schemas/PaymentDays'
+        spendingLimit:
+          $ref: '#/components/schemas/SpendingLimit'
+    CreditAccountNewTerms:
+      type: object
+      required: [cutoffDay, paymentDays]
+      properties:
+        cutoffDay:
+          $ref: '#/components/schemas/CutoffDay'
+        paymentDays:
+          $ref: '#/components/schemas/PaymentDays'
+    CreditAccountArchive:
+      type: object
+      required: [version, archived]
+      properties:
+        version:
+          $ref: '#/components/schemas/AccountVersion'
+        archived:
+          type: boolean
+    AddedCard:
+      type: object
+      required: [version, ending, type]
+      properties:
+        version:
+          $ref: '#/components/schemas/AccountVersion'
+        ending:
+          $ref: '#/components/schemas/CardEnding'
+        type:
+          $ref: '#/components/schemas/CardType'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+        replaces:
+          type: string
+          format: uuid
+          description: The card that this one replaces.
+    CardChanges:
+      type: object
+      required: [version, ending, type, active]
+      properties:
+        version:
+          $ref: '#/components/schemas/AccountVersion'
+        ending:
+          $ref: '#/components/schemas/CardEnding'
+        type:
+          $ref: '#/components/schemas/CardType'
+        alias:
+          $ref: '#/components/schemas/AccountAlias'
+        active:
+          type: boolean
+          description: Banamex needs at least one active card.
     CreditCard:
       type: object
-      required: [id, ending, type]
+      required: [id, ending, type, active, hasTransactions]
       properties:
         id:
           type: string
@@ -1143,6 +1507,11 @@ components:
           $ref: '#/components/schemas/CardType'
         alias:
           $ref: '#/components/schemas/AccountAlias'
+        active:
+          type: boolean
+        hasTransactions:
+          type: boolean
+          description: True if it cannot be deleted.
     StatementPeriod:
       type: object
       description: Both ends are included. Dates in Mexico City.
@@ -1171,11 +1540,14 @@ components:
           description: False if the bank holidays of those dates are not published yet.
     CreditAccount:
       type: object
-      required: [id, bank, alias, cutoffDay, paymentDays, startsOn, cards, currentPeriod]
+      required:
+        [id, version, bank, alias, cutoffDay, paymentDays, startsOn, archived, hasTransactions, cards, currentPeriod]
       properties:
         id:
           type: string
           format: uuid
+        version:
+          $ref: '#/components/schemas/AccountVersion'
         bank:
           $ref: '#/components/schemas/Bank'
         alias:
@@ -1192,6 +1564,11 @@ components:
         startsOn:
           type: string
           format: date
+        archived:
+          type: boolean
+        hasTransactions:
+          type: boolean
+          description: True if it cannot be deleted.
         cards:
           type: array
           maxItems: 20
