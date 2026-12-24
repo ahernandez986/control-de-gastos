@@ -301,6 +301,10 @@ class AuthSchemaTests {
 		List<String> tables = jdbc.queryForList(
 				"SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'user_id'",
 				String.class);
+		// Each of the other modules deletes its own (docs/adr/0011), and CreditAccountTests covers these.
+		List<String> ofOtherModules = List.of("credit_accounts", "cutoff_rules", "cards");
+		assertThat(tables).containsAll(ofOtherModules);
+		tables.removeAll(ofOtherModules);
 		assertThat(tables).containsExactlyInAnyOrder("user_identities", "sessions", "login_codes",
 				"reauthentication_requests", "reauthentication_permissions", "security_events");
 

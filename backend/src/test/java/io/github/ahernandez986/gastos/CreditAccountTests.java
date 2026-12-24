@@ -169,6 +169,7 @@ class CreditAccountTests {
 		Phone phone = signIn();
 		assertThat(list(phone).body()).isEqualTo("{\"accounts\":[]}");
 		create(phone, banamex());
+		clock.stopAt(NOW.plusSeconds(1));
 		create(phone, banorte());
 		// Still 8 January in Mexico City.
 		clock.stopAt(Instant.parse("2027-01-09T05:59:59Z"));
