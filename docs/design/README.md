@@ -9,7 +9,7 @@ Los mockups miden 390 pt de ancho y están al doble de tamaño. **Todos los nomb
 | Archivo | Origen |
 |---|---|
 | `Bienvenida`, `Inicio`, `Movimientos`, `Detalle y MSI`, `Por revisar`, `Tarjetas`, `Nueva cuenta`, `Seguridad` | Mockups del dueño |
-| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2: la barra lleva Inicio y Ajustes. Movimientos, "+" y Tarjetas llegan en la Fase 3, como en `Inicio` |
+| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2. Desde la tarea 3.3 la barra lleva Inicio, Tarjetas y Ajustes; Movimientos y "+" llegan después, en la Fase 3, como en `Inicio` |
 | `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo está en [`aviso-de-privacidad.md`](../aviso-de-privacidad.md). "Borrar mi cuenta" abre `Borrar cuenta`, con la misma reautenticación |
 | `Borrar cuenta`, `Confirmar borrado` | Propuesta. Entre una y otra, Google pide entrar de nuevo. El permiso vence 5 minutos después de ese login: si vence, la app lo anuncia y regresa a `Borrar cuenta` |
 | `Carga`, `Vacio`, `Error` | Propuesta de los tres estados. `Vacio` muestra también la franja del modo demo |
@@ -25,7 +25,11 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo se muestra a quien ya había aceptado una versión. Quien nunca aceptó ninguna ve otro título y se le dice que su cuenta se borrará desde las 24 horas de su primer ingreso | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
 | `Aviso actualizado` | No lleva el resumen "Qué cambió", solo el enlace al texto completo | La API no tiene ese dato. El dueño lo dejó para cuando haya más usuarios; la versión 2 se publicó sin él |
 | `Aviso actualizado` | "No acepto" abre una confirmación con cerrar sesión, borrar la cuenta o cancelar | Sin sesión ya no se puede borrar la cuenta |
-| `Borrar cuenta` | No aparece "Tus tarjetas, compras y categorías" | Todavía no existen. Vuelve en la Fase 3 |
+| `Borrar cuenta` | Dice "Tus cuentas de crédito y tarjetas", sin compras ni categorías | Todavía no existen. Llegan más adelante en la Fase 3 |
+| `Nueva cuenta` | Tiene un segundo paso, "¿Desde cuándo cuenta?", con las fechas estimadas. Ninguna opción viene marcada | El dueño decidió que cada persona elige el inicio |
+| `Nueva cuenta` | Permite varias tarjetas desde el alta. Banorte pide aparte la terminación de la cuenta | Una física y una virtual comparten el corte; en Banorte la notificación muestra la cuenta |
+| `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
+| `Tarjetas` | Muestra las fechas de corte y de pago en lugar del gasto. Sin lápiz ni "Agregar tarjeta a esta cuenta" | El gasto llega en la 3.5 y editar, en la 3.4 |
 | `Vacio` | La franja dice que la cuenta de prueba "deja de funcionar a las 24 horas", no que se borra | Se borra después, en la siguiente limpieza ([ADR 0009](../adr/0009-purga-sin-sondeo.md)) |
 | `Seguridad` | Cerrar otras sesiones pide primero confirmar y después el código del iPhone. Sin código, basta confirmar. Cancelar no muestra nada; una interrupción o un fallo se explican en la franja, que queda fija arriba | Quien tome el teléfono desbloqueado no debe poder hacerlo |
 | `Seguridad` | La actividad muestra 10 eventos y "Ver más actividad" | Pueden ser hasta 100, y "Borrar mi cuenta" va al final |

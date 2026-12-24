@@ -4,7 +4,7 @@ Se actualiza al cerrar cada fase. **Implementado** indica la tarea que lo compru
 
 ## Activos y límites de confianza
 
-- **Activos:** compras y tarjetas por terminación; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud.
+- **Activos:** cuentas de crédito y tarjetas, con su nombre, terminación, fechas y límite de gasto; compras; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud.
 - **Límites de confianza:** el iPhone (Atajos y la app en Expo Go), internet, el backend en Render, la base en Neon, Google como proveedor de identidad, Gemini y GitHub con su CI.
 - **Fuera de alcance:** el banco y sus credenciales, que la app nunca pide, y un iPhone con jailbreak.
 
@@ -63,6 +63,17 @@ flowchart LR
 | E | Un token de renovación robado mantiene la sesión | Rotación en cada uso; si se reutiliza uno ya rotado, aunque haya vencido, se revoca toda la sesión. Los rotados se conservan mientras viva la sesión ([ADR 0009](adr/0009-purga-sin-sondeo.md)). La sesión termina 15 días después del login, y renovar no la alarga. Solo una sesión renovada por la versión anterior mientras se desplegaba la 2.18 podría durar más; se comprueba una vez en la base. Riesgo restante: si la víctima no vuelve a abrir la app, el ladrón sigue dentro hasta ese día, o hasta que ella cierre esa sesión desde la pantalla Seguridad. Borrar la cuenta o crear un token de captura exige login reciente. DPoP en la Fase 8 | Rotación y reúso: implementado (2.9). Pantalla: implementado (2.16). Duración máxima: implementado (2.18). DPoP: Fase 8 |
 | E | El token de una cuenta borrada o de una sesión cerrada sigue sirviendo hasta vencer | Lista en memoria de usuarios y sesiones revocados, revisada en cada petición durante 16 minutos ([ADR 0008](adr/0008-revocacion-en-memoria.md), [RA-02](#ra-02-un-token-revocado-puede-servir-tras-un-reinicio)) | Sesiones: implementado (2.9). Cuentas borradas: implementado (2.14) |
 
+### Cuentas de crédito y tarjetas (Fase 3)
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Alguien crea o lee cuentas de otra persona | El usuario y la sesión salen solo del token. Cada consulta filtra por usuario, y la base impide que una regla o una tarjeta cuelguen de la cuenta de otro. Repetir el `requestId` de otra persona crea una cuenta propia y no revela la ajena | Implementado (3.3) |
+| T | Un reintento o un doble toque crea dos cuentas | Un `requestId` por formulario, único por usuario. Con otros datos responde 409, sin cambiar la cuenta | Implementado (3.3) |
+| I | Alguien escribe el número completo o la vigencia en un nombre, el único texto libre | Se rechazan más de 4 dígitos, de cualquier alfabeto y aunque estén separados, y las fechas con forma de vigencia. El error dice la regla, nunca el valor. Riesgo restante: números escritos con letras, o repartidos entre varios nombres | Implementado (3.3) |
+| I | Un monto, un nombre o una terminación llega a los logs, también al leer un cuerpo mal formado | Los objetos no imprimen sus campos y los errores no llevan mensaje. Una prueba manda valores inválidos en cada campo y revisa la respuesta y el log | Implementado (3.3) |
+| D | Alguien llena la base con cuentas | 10 cuentas por usuario y 20 tarjetas por cuenta, contadas con el usuario bloqueado para que las altas simultáneas no pasen del máximo. Cuerpos de más de 4 KB, rechazados en todas las rutas | Implementado (3.3) |
+| E | Un alta simultánea al borrado de la cuenta deja datos sin dueño | El alta bloquea la fila del usuario antes de escribir ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (3.3) |
+
 ### Captura de notificaciones (Fase 5)
 
 | | Amenaza | Control | Estado |
@@ -89,14 +100,14 @@ flowchart LR
 
 | | Amenaza | Control | Estado |
 |---|---|---|---|
-| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado. `IsolationTests` exige un ataque entre dos usuarios, y con un demo, para cada operación con token. El demo usa usuarios aislados, que dejan de funcionar a las 24 h ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Implementado en las rutas que existen (2.17); el resto, Fase 3 |
-| I | Un usuario demo, que cualquiera puede crear, lee datos reales | El demo es un usuario más, con su propio UUID: aplica el mismo filtro que a todos. Pruebas de demo contra demo y de demo contra un usuario real | Implementado en las rutas que existen (2.13, 2.17); el resto, Fase 3 |
+| S | Un usuario ve datos de otro (BOLA) | Toda consulta de datos personales filtra por el usuario autenticado. `IsolationTests` exige un ataque entre dos usuarios, y con un demo, para cada operación con token. El demo usa usuarios aislados, que dejan de funcionar a las 24 h ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Implementado en las rutas que existen (2.17, 3.3); el resto, Fase 3 |
+| I | Un usuario demo, que cualquiera puede crear, lee datos reales | El demo es un usuario más, con su propio UUID: aplica el mismo filtro que a todos. Pruebas de demo contra demo y de demo contra un usuario real | Implementado en las rutas que existen (2.13, 2.17, 3.3); el resto, Fase 3 |
 | T | La base cambia fuera del control de versiones | Solo migraciones de Flyway, con un rol de migraciones dueño de la base que no crea roles ni bases. La app usa otro rol, que solo se conecta y lee y escribe datos | Flyway: implementado (1.4). Rol: configurado en Neon |
 | R | No queda rastro del borrado de una cuenta | Evento de seguridad con `user_id`, sesión y dispositivo nulos, guardado 90 días. Dice que se borró una cuenta y cuándo, no cuál ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (2.14) |
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
-| E | Inyección SQL | Consultas parametrizadas. `auth` usa `JdbcClient` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14); el resto, Fase 3 |
+| E | Inyección SQL | Consultas parametrizadas. Los módulos usan `JdbcClient` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14) y `cards` (3.3); el resto, Fase 3 |
 | E | Un fallo en la app daña el esquema | Flyway migra con el rol dueño de la base; la app usa otro rol que solo lee y escribe datos, sin acceso al historial de migraciones. Spring Modulith no crea tablas por su cuenta. El arranque falla si el rol de la app no existe. `DatabaseRolesTests` lo comprueba. Riesgo restante: Flyway corre al arrancar, así que la contraseña del rol de migraciones está en el proceso de la app; quien ejecute código ahí obtiene ese rol, que solo es dueño de esta base y no pertenece a `neon_superuser` | Implementado (1.13); en Neon, al configurar el rol |
 
 ### Desarrollo y cadena de suministro
@@ -136,10 +147,10 @@ flowchart LR
   - La renovación consulta la base, así que esa sesión nunca obtiene otro token.
   - Ver y cerrar sesiones, ver los eventos de seguridad, ver el perfil y aceptar el aviso también consultan la base. Un token robado de una sesión cerrada no puede cerrar las legítimas, y al intentarlo vuelve a la lista.
   - Borrar la cuenta y crear un token de captura exigen además un permiso de reautenticación, que se guarda en la base. Pedirlo, canjearlo y usarlo comprueban en la base que la sesión siga abierta. La base impide además que un permiso mezcle la sesión de otro usuario, y lo borra con su sesión.
-  - En la Fase 2, las filas de una cuenta borrada ya no existen: ese token no encuentra datos. Desde la Fase 3 puede haber datos de otros módulos pendientes de borrar, y ese token podría leerlos o crear filas huérfanas; esa fase debe resolverlo ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)).
-- **Riesgo restante:** quien tenga el token robado de una sesión cerrada puede leer y editar los datos de ese usuario durante esa ventana.
+  - Los demás módulos comprueban lo mismo con `CurrentSessions` antes de leer o escribir (tarea 3.3). Ese token no puede leer los datos de una cuenta borrada que aún esperen su limpieza, ni crear filas huérfanas ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)).
+- **Riesgo restante:** ninguna ruta actual entrega ni cambia datos con ese token. Una ruta nueva que olvide la comprobación sí lo permitiría durante esa ventana; se revisa en cada PR.
 - **Se elimina cuando:** la revocación se comparta entre reinicios, por ejemplo al consultar la base ([ADR 0008](adr/0008-revocacion-en-memoria.md)).
-- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás. `AuthSchemaTests` y `AccountDeletionTests` cubren el permiso.
+- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás. `AuthSchemaTests` y `AccountDeletionTests` cubren el permiso, y `CreditAccountTests`, las cuentas de crédito.
 
 ### RA-03: límites por IP que dependen del proxy de Render
 
@@ -172,10 +183,10 @@ flowchart LR
 - **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición que traiga un token de acceso válido y no sea rechazada por el aviso de privacidad, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte. Lo mismo pasa con quien nunca aceptó el aviso, que se borra desde las 24 horas: su fila sí tiene nombre, correo y `sub` de Google ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
 - **Controles:**
   - El demo deja de funcionar a las 24 horas exactas: el `exp` de sus tokens no pasa de esa hora y no tienen tolerancia de reloj ([ADR 0004](adr/0004-emision-propia-de-tokens.md)). Sus renovaciones también se rechazan, exista o no la fila.
-  - No guarda correo, nombre ni IP. Sí guarda el modelo del dispositivo, las fechas de uso y los eventos de seguridad, que se borran con el demo. Los gastos serán inventados.
+  - No guarda correo, nombre ni IP. Sí guarda el modelo del dispositivo, las fechas de uso y los eventos de seguridad, que se borran con el demo. Desde la tarea 3.3 una persona puede escribir sus propias cuentas y tarjetas en el demo: la app le pide usar datos inventados, pero no puede comprobarlo. Se borran al purgar el demo, con el mismo evento que las de una cuenta borrada.
 - **Riesgo restante:** ocupan espacio en la base. Los demos vencidos no cuentan para el tope de 50 activos.
 - **Se elimina cuando:** el proyecto use una base que no se suspenda y permita una tarea programada ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
-- **Verificación:** `PurgeTests` cubre la purga con un reloj inyectado, también contra un login simultáneo. También cubre la del demo y su evento, y la de quien no terminó el canje. `DemoTests` comprueba que deja de funcionar a las 24 horas exactas.
+- **Verificación:** `PurgeTests` cubre la purga con un reloj inyectado, también contra un login simultáneo. También cubre la del demo, sus cuentas de crédito y su evento, y la de quien no terminó el canje. `DemoTests` comprueba que deja de funcionar a las 24 horas exactas.
 
 ## Riesgos con controles
 
