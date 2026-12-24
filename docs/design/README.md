@@ -30,7 +30,10 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Nueva cuenta` | Permite varias tarjetas desde el alta. Banorte pide aparte la terminación de la cuenta | Una física y una virtual comparten el corte; en Banorte la notificación muestra la cuenta |
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
 | `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. Se revisa en la 3.5, al mostrar el gasto |
-| `Tarjetas` | Muestra las fechas de corte y de pago en lugar del gasto. Sin lápiz ni "Agregar tarjeta a esta cuenta" | El gasto llega en la 3.5 y editar, en la 3.4 |
+| `Tarjetas` | Muestra las fechas de corte y de pago en lugar del gasto | El gasto llega en la 3.5 |
+| `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
+| `Tarjetas` | Las cuentas archivadas van al final, en su propia sección, y una tarjeta desactivada lo dice con texto | No deben confundirse con las que se usan |
+| `Nueva cuenta` | Editar una cuenta usa los mismos campos, sin banco ni fecha de inicio, y muestra "Tus fechas nuevas" antes de guardar otro corte | El dueño decidió que esos dos datos quedan fijos |
 | `Vacio` | La franja dice que la cuenta de prueba "deja de funcionar a las 24 horas", no que se borra | Se borra después, en la siguiente limpieza ([ADR 0009](../adr/0009-purga-sin-sondeo.md)) |
 | `Seguridad` | Cerrar otras sesiones pide primero confirmar y después el código del iPhone. Sin código, basta confirmar. Cancelar no muestra nada; una interrupción o un fallo se explican en la franja, que queda fija arriba | Quien tome el teléfono desbloqueado no debe poder hacerlo |
 | `Seguridad` | La actividad muestra 10 eventos y "Ver más actividad" | Pueden ser hasta 100, y "Borrar mi cuenta" va al final |
