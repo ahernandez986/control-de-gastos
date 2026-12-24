@@ -109,6 +109,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Fase 3: eliminar un movimiento lo borra para siempre, con su historial |
 | 23 dic 2026 | Fase 3: Movimientos muestra una cuenta a la vez, sin buscador de comercio |
 | 23 dic 2026 | Fase 3: hasta la Fase 4, las compras a meses se registran completas |
+| 23 dic 2026 | Fase 3: el aviso pasa a la versión 3. Suma devoluciones, tipo de tarjeta, cortes confirmados, fecha de inicio e historial de cambios, y deja de mencionar el límite de crédito |
 
 ## Revisiones y hallazgos
 
@@ -569,3 +570,9 @@ El backend calcula a qué periodo pertenece una fecha, cuándo cierra y cuándo 
 En una segunda revisión, `qa` mostró que la primera corrección no bastaba: el resultado dependía de si se confirmaba antes o después de cambiar el día. Se cambió el criterio y se probó además con miles de cuentas y cambios al azar, sin encontrar otra falla.
 
 **Reglas rotas a propósito.** Veinticinco, en copias del código. Tres no hicieron fallar nada al principio, y se agregaron sus pruebas.
+
+### Versión 3 del aviso de privacidad (tarea 3.2)
+
+El aviso describe lo que guardará toda la Fase 3, para pedir una sola aceptación. No cambiaron el contrato, la base ni las pantallas. El dueño aprobó el texto antes de escribirlo.
+
+**Más allá del issue.** También menciona la fecha de inicio de cada cuenta, la terminación de la cuenta y que borrar un movimiento borra su historial, porque las tareas 3.3 a 3.7 dependen de eso.
