@@ -315,7 +315,8 @@ class LimitTests {
 	/** The connection stays open, so an answer proves that the rest was not awaited. */
 	@ParameterizedTest
 	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.DEMO, LoginFlow.REAUTH,
-			LoginFlow.REAUTH_EXCHANGE })
+			LoginFlow.REAUTH_EXCHANGE, CreditAccountTests.PATH, CreditAccountTests.PREVIEW, "/api/v1/auth/logout",
+			"/missing" })
 	void theRestOfALargeBodyIsNotAwaited(String path) throws Exception {
 		assertThat(statusOf(path, "Transfer-Encoding: chunked", "2000\r\n" + "x".repeat(5000))).contains(" 413");
 		assertThat(statusOf(path, "Content-Length: 1000000", "x")).contains(" 413");

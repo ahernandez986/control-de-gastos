@@ -15,28 +15,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Rejects large bodies on the routes that anyone can reach, where they could fill the memory, and on
- * those that only need a small one. It counts the bytes that arrive, because Content-Length can be
+ * Rejects large bodies in every route, because none needs one and they could fill the memory. It counts the bytes that arrive, because Content-Length can be
  * missing or false.
  */
 class BodySizeFilter extends OncePerRequestFilter {
 
 	static final int MAX_BYTES = 4096;
-
-	private final RequestMatcher routes;
-
-	BodySizeFilter(RequestMatcher routes) {
-		this.routes = routes;
-	}
-
-	@Override
-	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !routes.matches(request);
-	}
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

@@ -1,6 +1,7 @@
 package io.github.ahernandez986.gastos;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -119,7 +120,7 @@ class PurgeTests {
 	@BeforeEach
 	void emptyTables() throws Exception {
 		PurgeWorker.await(context);
-		jdbc.execute("TRUNCATE users, security_events CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts CASCADE");
 		Deletions.USERS.clear();
 		now = now.plus(Duration.ofDays(365));
 		clock.stopAt(now);
@@ -296,10 +297,19 @@ class PurgeTests {
 		clock.stopAt(now.plusSeconds(1));
 		Phone active = Phone.of(app().startDemo("iPad"));
 		Phone person = app().signIn(PERSON, "iPhone 12");
+		for (Phone phone : List.of(ended, active, person)) {
+			String account = CreditAccountTests.banamex(UUID.randomUUID(), "%tF".formatted(now.atOffset(ZoneOffset.UTC)));
+			assertThat(app().post(CreditAccountTests.PATH, account, phone.accessToken()).statusCode()).isEqualTo(201);
+		}
 		clock.stopAt(now.plus(Duration.ofHours(24)));
 
 		purge.purgeAll();
 
+		await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication") == 0);
+		for (String table : List.of("credit_accounts", "cutoff_rules", "cards")) {
+			assertThat(jdbc.queryForList("SELECT user_id FROM " + table, UUID.class)).as(table)
+				.containsExactlyInAnyOrder(active.user(), person.user());
+		}
 		assertThat(jdbc.queryForList("SELECT id FROM users", UUID.class)).containsExactlyInAnyOrder(active.user(),
 				person.user());
 		assertThat(jdbc.queryForList("SELECT id FROM sessions", UUID.class))

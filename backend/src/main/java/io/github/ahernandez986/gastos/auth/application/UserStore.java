@@ -37,6 +37,9 @@ public interface UserStore {
 	 */
 	boolean acceptPrivacyNotice(UUID userId, String version, Instant now);
 
+	/** Until the transaction ends nobody can delete or lock the user, if they still exist. */
+	void lock(UUID userId);
+
 	/** Whether this Google sub is the one of the user. */
 	boolean hasGoogleAccount(UUID userId, String sub);
 

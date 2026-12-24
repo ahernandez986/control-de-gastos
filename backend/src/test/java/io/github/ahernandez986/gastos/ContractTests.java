@@ -112,6 +112,11 @@ class ContractTests {
 			return new Example("DELETE", LoginFlow.ME, "", "", phone.accessToken(),
 					Map.of(LoginFlow.PERMISSION, new LoginFlow(port, google).permission(phone, PERSON)));
 		});
+		examples.put("GET " + CreditAccountTests.PATH, () -> new Example("GET", CreditAccountTests.PATH, phone()));
+		examples.put("POST " + CreditAccountTests.PATH, () -> new Example("POST", CreditAccountTests.PATH,
+				CreditAccountTests.banamex(UUID.randomUUID(), LoginFlow.today()), "", phone().accessToken()));
+		examples.put("POST " + CreditAccountTests.PREVIEW, () -> new Example("POST", CreditAccountTests.PREVIEW,
+				"{\"bank\":\"BANORTE\",\"cutoffDay\":5,\"paymentDays\":20}", "", phone().accessToken()));
 		return examples;
 	}
 

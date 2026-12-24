@@ -43,11 +43,6 @@ class SecurityConfiguration {
 	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
 			DemoController.PATH };
 
-	/** Small bodies too on the routes that need a token. */
-	private static final String[] LIMITED_BODY_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
-			DemoController.PATH, UserAccountController.ACCEPTANCE_PATH, ReauthenticationController.PATH,
-			ReauthenticationController.EXCHANGE_PATH };
-
 	/**
 	 * What a user can do without accepting the current privacy notice: read their profile, accept it,
 	 * or reject it by leaving or deleting the account. The contract lists the same operations.
@@ -90,8 +85,7 @@ class SecurityConfiguration {
 				.authenticationEntryPoint(unauthorized)
 				.accessDeniedHandler(forbidden))
 			.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-			.addFilterBefore(new BodySizeFilter(matcher(HttpMethod.POST, LIMITED_BODY_ROUTES)),
-					BearerTokenAuthenticationFilter.class)
+			.addFilterBefore(new BodySizeFilter(), BearerTokenAuthenticationFilter.class)
 			// Before the authorization, so that rejected requests count too.
 			.addFilterBefore(new SessionLimitFilter(limits), AuthorizationFilter.class)
 			.addFilterAfter(new PurgeFilter(purge), AuthorizationFilter.class)
