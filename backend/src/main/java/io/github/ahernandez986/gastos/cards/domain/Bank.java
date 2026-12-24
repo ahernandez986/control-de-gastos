@@ -23,7 +23,8 @@ public enum Bank {
 	}
 
 	boolean isEnding(String text) {
-		return text != null && text.matches("[0-9]{" + endingDigits + "}");
+		return text != null && text.length() == endingDigits
+				&& text.chars().allMatch(digit -> digit >= '0' && digit <= '9');
 	}
 
 }
