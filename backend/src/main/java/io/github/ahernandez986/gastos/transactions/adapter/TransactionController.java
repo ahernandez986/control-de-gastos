@@ -2,16 +2,36 @@ package io.github.ahernandez986.gastos.transactions.adapter;
 
 import java.math.BigDecimal;
 import java.net.URI;
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.ahernandez986.gastos.cards.AccountDays.AccountPeriod;
 import io.github.ahernandez986.gastos.transactions.application.AccountNotFoundException;
 import io.github.ahernandez986.gastos.transactions.application.PurchaseConflictException;
 import io.github.ahernandez986.gastos.transactions.application.RecordPurchase;
 import io.github.ahernandez986.gastos.transactions.application.RecordPurchase.Recorded;
+import io.github.ahernandez986.gastos.transactions.application.TransactionEdits;
+import io.github.ahernandez986.gastos.transactions.application.TransactionEdits.Target;
+import io.github.ahernandez986.gastos.transactions.application.TransactionNotFoundException;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.CategoryFilter;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Cursor;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Filter;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.PastChange;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Detail;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Page;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Query;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
+import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.InvalidPurchaseException;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
 import io.github.ahernandez986.gastos.transactions.domain.Purchase;
@@ -21,11 +41,18 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.ErrorResponseException;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** The user and the session always come from the access token, never from the request. */
 @RestController
@@ -34,20 +61,28 @@ class TransactionController {
 
 	private static final Pattern AMOUNT = Pattern.compile("(0|[1-9][0-9]{0,6})\\.[0-9]{2}");
 
+	/** What {@link #cursorOf} writes. */
+	private static final Pattern CURSOR = Pattern
+		.compile("([0-9]{4}-[0-9]{2}-[0-9]{2})_([0-9]{1,16})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
+
 	private final RecordPurchase purchases;
 
-	TransactionController(RecordPurchase purchases) {
+	private final TransactionEdits edits;
+
+	private final TransactionViews views;
+
+	TransactionController(RecordPurchase purchases, TransactionEdits edits, TransactionViews views) {
 		this.purchases = purchases;
+		this.edits = edits;
+		this.views = views;
 	}
 
 	record TransactionRequest(UUID requestId, UUID accountId, UUID cardId, String amount, String merchant,
 			LocalDate date, Category category) {
 
 		Purchase toDomain() {
-			if (requestId == null || amount == null || !AMOUNT.matcher(amount).matches()) {
-				throw new InvalidPurchaseException(InvalidPurchaseException.Reason.INVALID_DATA);
-			}
-			return new Purchase(accountId, cardId, new BigDecimal(amount), new Merchant(merchant), date, category);
+			require(requestId != null);
+			return purchase(accountId, cardId, amount, merchant, date, category);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -58,16 +93,32 @@ class TransactionController {
 
 	}
 
+	record ChangesRequest(Integer version, UUID accountId, UUID cardId, String amount, String merchant,
+			LocalDate date, Category category) {
+
+		Purchase toDomain() {
+			require(version != null);
+			return purchase(accountId, cardId, amount, merchant, date, category);
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "ChangesRequest";
+		}
+
+	}
+
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	record Transaction(UUID id, UUID accountId, UUID cardId, String amount, String merchant, LocalDate date,
+	record Transaction(UUID id, int version, UUID accountId, UUID cardId, String amount, String merchant, LocalDate date,
 			Category category, int periodNumber) {
 
-		static Transaction of(Recorded recorded) {
-			Purchase purchase = recorded.transaction().purchase();
-			return new Transaction(recorded.transaction().id(), purchase.accountId(), purchase.cardId(),
+		static Transaction of(Stored stored, int periodNumber) {
+			Purchase purchase = stored.purchase();
+			return new Transaction(stored.id(), stored.version(), purchase.accountId(), purchase.cardId(),
 					purchase.amount().toPlainString(), purchase.merchant().value(), purchase.date(), purchase.category(),
-					recorded.periodNumber());
+					periodNumber);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -78,17 +129,167 @@ class TransactionController {
 
 	}
 
+	record Period(int number, LocalDate start, LocalDate cutoff, boolean confirmed, boolean open) {
+
+		static Period of(AccountPeriod period) {
+			return new Period(period.number(), period.start(), period.cutoff(), period.confirmed(), period.open());
+		}
+
+	}
+
+	/** The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record TransactionList(LocalDate today, Period period, String spent, int count, String total,
+			List<Transaction> transactions, String nextCursor) {
+
+		static TransactionList of(Page page) {
+			AccountPeriod period = page.period();
+			return new TransactionList(page.today(), Period.of(period), page.totals().spent().toPlainString(), page.totals().count(), page.totals().matching().toPlainString(),
+					page.transactions().stream().map(stored -> Transaction.of(stored, period.number())).toList(),
+					cursorOf(page.next()));
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "TransactionList";
+		}
+
+	}
+
+	/** The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record Change(FieldChange.Field field, String oldValue, String newValue, Instant changedAt) {
+
+		static Change of(PastChange past) {
+			return new Change(past.change().field(), past.change().oldValue(), past.change().newValue(),
+					past.changedAt());
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Change";
+		}
+
+	}
+
+	record TransactionDetail(Transaction transaction, Period period, List<Change> changes) {
+
+		static TransactionDetail of(Detail detail) {
+			return new TransactionDetail(Transaction.of(detail.transaction(), detail.period().number()),
+					Period.of(detail.period()),
+					detail.changes().stream().map(Change::of).toList());
+		}
+
+	}
+
+	@GetMapping
+	TransactionList list(@AuthenticationPrincipal Jwt token, @RequestParam UUID accountId,
+			@RequestParam(required = false) Integer period, @RequestParam(required = false) UUID cardId,
+			@RequestParam(required = false) String category, @RequestParam(required = false) String cursor) {
+		return TransactionList.of(views.list(userId(token), sessionId(token),
+				new Query(accountId, period, new Filter(cardId, categoryFilter(category)), cursor(cursor))));
+	}
+
+	@GetMapping("/{transactionId}")
+	TransactionDetail find(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId) {
+		return TransactionDetail.of(views.find(userId(token), sessionId(token), transactionId));
+	}
+
+	@PutMapping("/{transactionId}")
+	TransactionDetail edit(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId,
+			@RequestBody ChangesRequest body) {
+		Purchase edited = body.toDomain();
+		return TransactionDetail
+			.of(edits.edit(new Target(userId(token), sessionId(token), transactionId, body.version()), edited));
+	}
+
+	@DeleteMapping("/{transactionId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId, @RequestParam int version) {
+		edits.delete(new Target(userId(token), sessionId(token), transactionId, version));
+	}
+
 	@PostMapping
 	ResponseEntity<Transaction> create(@AuthenticationPrincipal Jwt token, @RequestBody TransactionRequest body) {
-		Recorded recorded = purchases.add(UUID.fromString(token.getSubject()),
-				UUID.fromString(token.getClaimAsString("sid")), body.requestId(), body.toDomain());
+		Recorded recorded = purchases.add(userId(token), sessionId(token), body.requestId(), body.toDomain());
 		return ResponseEntity.status(recorded.created() ? HttpStatus.CREATED : HttpStatus.OK)
-			.body(Transaction.of(recorded));
+			.body(Transaction.of(recorded.transaction(), recorded.periodNumber()));
+	}
+
+	private static UUID userId(Jwt token) {
+		return UUID.fromString(token.getSubject());
+	}
+
+	private static UUID sessionId(Jwt token) {
+		return UUID.fromString(token.getClaimAsString("sid"));
+	}
+
+	private static Purchase purchase(UUID accountId, UUID cardId, String amount, String merchant, LocalDate date,
+			Category category) {
+		require(amount != null && AMOUNT.matcher(amount).matches());
+		return new Purchase(accountId, cardId, new BigDecimal(amount), new Merchant(merchant), date, category);
+	}
+
+	/** Only the names of the contract: Spring would also accept others, such as an empty one. */
+	private static CategoryFilter categoryFilter(String name) {
+		if (name == null) {
+			return null;
+		}
+		if (name.equals("NONE")) {
+			return new CategoryFilter(null);
+		}
+		return new CategoryFilter(Stream.of(Category.values())
+			.filter(category -> category.name().equals(name))
+			.findFirst()
+			.orElseThrow(TransactionController::invalid));
+	}
+
+	private static String cursorOf(Cursor cursor) {
+		return cursor == null ? null : "%s_%d_%s".formatted(cursor.date(),
+				ChronoUnit.MICROS.between(Instant.EPOCH, cursor.createdAt()), cursor.id());
+	}
+
+	private static Cursor cursor(String text) {
+		if (text == null) {
+			return null;
+		}
+		Matcher parts = CURSOR.matcher(text);
+		require(parts.matches());
+		try {
+			return new Cursor(LocalDate.parse(parts.group(1)),
+					Instant.EPOCH.plus(Long.parseLong(parts.group(2)), ChronoUnit.MICROS), UUID.fromString(parts.group(3)));
+		}
+		catch (DateTimeException ex) {
+			throw invalid();
+		}
+	}
+
+	private static void require(boolean valid) {
+		if (!valid) {
+			throw invalid();
+		}
+	}
+
+	private static InvalidPurchaseException invalid() {
+		return new InvalidPurchaseException(InvalidPurchaseException.Reason.INVALID_DATA);
+	}
+
+	@ExceptionHandler
+	ErrorResponseException unknown(TransactionNotFoundException ex) {
+		return problem(HttpStatus.NOT_FOUND, null);
 	}
 
 	@ExceptionHandler
 	ErrorResponseException unknown(AccountNotFoundException ex) {
 		return problem(HttpStatus.NOT_FOUND, null);
+	}
+
+	/** Spring would repeat the value of the parameter. */
+	@ExceptionHandler
+	ErrorResponseException unreadable(MethodArgumentTypeMismatchException ex) {
+		return problem(HttpStatus.BAD_REQUEST, null);
 	}
 
 	@ExceptionHandler
@@ -103,9 +304,11 @@ class TransactionController {
 	ErrorResponseException conflicting(PurchaseConflictException ex) {
 		return problem(HttpStatus.CONFLICT, switch (ex.reason()) {
 			case ALREADY_CREATED -> "/problems/transaction-already-created";
+			case CHANGED -> "/problems/transaction-changed";
 			case DATE_OUT_OF_RANGE -> "/problems/transaction-date-out-of-range";
 			case ACCOUNT_ARCHIVED -> "/problems/account-archived";
 			case DAILY_LIMIT_REACHED -> "/problems/daily-limit-reached";
+			case DAILY_EDIT_LIMIT_REACHED -> "/problems/daily-edit-limit-reached";
 		});
 	}
 

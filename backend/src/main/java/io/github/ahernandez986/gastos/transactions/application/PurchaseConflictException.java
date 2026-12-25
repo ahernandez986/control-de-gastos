@@ -1,11 +1,11 @@
 package io.github.ahernandez986.gastos.transactions.application;
 
-/** The purchase is valid, but it cannot be recorded in that account now. */
+/** The purchase is valid, but it cannot be recorded or edited like that now. */
 public class PurchaseConflictException extends RuntimeException {
 
 	public enum Reason {
 
-		ALREADY_CREATED, DATE_OUT_OF_RANGE, ACCOUNT_ARCHIVED, DAILY_LIMIT_REACHED
+		ALREADY_CREATED, CHANGED, DATE_OUT_OF_RANGE, ACCOUNT_ARCHIVED, DAILY_LIMIT_REACHED, DAILY_EDIT_LIMIT_REACHED
 
 	}
 

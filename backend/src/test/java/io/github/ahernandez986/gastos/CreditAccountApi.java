@@ -140,7 +140,8 @@ abstract class CreditAccountApi {
 
 	void assertNothingLeft() {
 		awaitNoPendingEvents();
-		for (String table : List.of("users", "credit_accounts", "cutoff_rules", "cards", "transactions")) {
+		for (String table : List.of("users", "credit_accounts", "cutoff_rules", "cards", "transactions",
+				"transaction_changes")) {
 			assertThat(count(table)).as(table).isZero();
 		}
 	}
