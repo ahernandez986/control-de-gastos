@@ -6,7 +6,8 @@ import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import { accounts, banamex, banorte, bought, openPeriod, rejected } from './testing/accounts';
 import { ROUTES, chooseDay, chooseInAlert, noContent, notice, open, press, profile, storeSession } from './testing/app';
-import { BASE_URL, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
+import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
+import { SLOW_MESSAGE } from './ui/useSlow';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
@@ -65,7 +66,7 @@ describe('one purchase', () => {
     });
     await show();
 
-    expect(await screen.findByRole('header', { name: '$142.50' })).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Café Ejemplo, $142.50' })).toBeTruthy();
     for (const label of [
       'Fecha: 23 dic 2026',
       'Cuenta: Clásica',
@@ -87,7 +88,7 @@ describe('one purchase', () => {
     const earlier = { ...openPeriod, number: 1, start: '2026-11-11', cutoff: '2026-12-10', open: false };
     const { to } = server({
       [READ]: [detail({ periodNumber: 2 })],
-      [EDIT]: [detail({ version: 2, amount: '99.50', periodNumber: 1 }, [], earlier)],
+      [EDIT]: [detail({ version: 2, amount: '99.50', merchant: 'Otra', periodNumber: 1 }, [], earlier)],
     });
     await show();
     await press('Editar compra');
@@ -105,7 +106,7 @@ describe('one purchase', () => {
     expect(
       await screen.findByText('Tu cambio se guardó. La compra ahora cuenta en el corte del 11 nov a 10 dic 2026.'),
     ).toBeTruthy();
-    expect(screen.getByRole('header', { name: '$99.50' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Otra, $99.50' })).toBeTruthy();
     expect(to(EDIT).map(({ body }) => body)).toEqual([
       {
         version: 1,
@@ -140,7 +141,7 @@ describe('one purchase', () => {
     expect(alert.mock.calls[0]![0]).toBe('¿Descartar tus cambios?');
     await chooseInAlert('Descartar');
 
-    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Café Ejemplo, $142.50' })).toBeTruthy();
     expect(to(EDIT)).toEqual([]);
   });
 
@@ -268,7 +269,53 @@ describe('one purchase', () => {
     answer(READ, detail({ version: 2, amount: '7.00' }));
     await chooseInAlert('Borrar');
     expect(await screen.findByText(/no se borró/)).toBeTruthy();
-    expect(screen.getByRole('header', { name: '$7.00' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Café Ejemplo, $7.00' })).toBeTruthy();
+  });
+
+  it('says that it could not check after a rejected deletion', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { answer } = server({ [remove(1)]: [rejected(409, '/problems/transaction-changed')] });
+    await show();
+    await press('Borrar compra');
+    answer(READ, noAnswer);
+    await chooseInAlert('Borrar');
+    expect(await screen.findByText(/no se borró\. No pudimos cargar los datos actuales/)).toBeTruthy();
+  });
+
+  it('loads what the server has when leaving without knowing if it was saved', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { answer } = server({ [EDIT]: [noAnswer] });
+    await show();
+    await editAmount();
+    await screen.findByText(/no sabemos si se guardó/);
+    await press('Regresar');
+    expect(alert.mock.calls.at(-1)![0]).toBe('No sabemos si se guardó');
+    answer(READ, detail({ version: 2, amount: '99.50' }));
+    await chooseInAlert('Salir');
+    expect(await screen.findByRole('header', { name: 'Café Ejemplo, $99.50' })).toBeTruthy();
+  });
+
+  it('does not overwrite an edit that arrived during a rejected one', async () => {
+    const { answer } = server({ [EDIT]: [rejected(409, '/problems/account-archived')] });
+    await show();
+    await screen.findByRole('button', { name: 'Editar compra' });
+    answer(READ, detail({ version: 2, amount: '7.00' }));
+    await editAmount();
+    expect(await screen.findByText(/cambió en otro dispositivo/)).toBeTruthy();
+    expect(field('Monto en pesos')).toBe('7.00');
+  });
+
+  it('says that the server is slow while it saves', async () => {
+    const waiting = delayed();
+    server({ [EDIT]: [waiting.answer] });
+    await show();
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'setImmediate'] });
+    await editAmount();
+    await act(async () => jest.advanceTimersByTime(6000));
+    jest.useRealTimers();
+    expect(screen.getByText(SLOW_MESSAGE)).toBeTruthy();
+    await act(async () => waiting.send(detail({ version: 2, amount: '99.50' })));
+    expect(await screen.findByText('Tu cambio se guardó.')).toBeTruthy();
   });
 
   it('says that it no longer exists', async () => {
@@ -288,7 +335,7 @@ describe('one purchase', () => {
     expect(await screen.findByText(title)).toBeTruthy();
     answer(READ, detail());
     await press('Reintentar');
-    expect(await screen.findByRole('header', { name: '$142.50' })).toBeTruthy();
+    expect(await screen.findByRole('header', { name: 'Café Ejemplo, $142.50' })).toBeTruthy();
   });
 
   it('opens from the list, which loads again after a deletion', async () => {

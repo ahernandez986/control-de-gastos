@@ -46,6 +46,8 @@ const UNCERTAIN = 'El servidor no respondió, así que no sabemos si se guardó.
 const UNCERTAIN_DELETION = 'El servidor no respondió, así que no sabemos si se borró. Inténtalo de nuevo.';
 const NOT_SAVED = 'El servidor no pudo guardar el cambio. Inténtalo de nuevo en unos minutos.';
 const DELETION_FAILED = 'El servidor no pudo borrar la compra. Inténtalo de nuevo en unos minutos.';
+const NOT_DELETED_OR_LOADED =
+  'Esta compra cambió en otro dispositivo y no se borró. No pudimos cargar los datos actuales. Inténtalo de nuevo.';
 const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
 
 const PROBLEMS: Record<string, string> = {
@@ -73,6 +75,8 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
   const busy = useRef(false);
   /** The attempts without an answer, which may have arrived. */
   const unanswered = useRef<Values[]>([]);
+  /** Whether what this phone shows may be older than what was saved. */
+  const [uncertain, setUncertain] = useState(false);
 
   /** Returns the purchase, undefined if it is gone, or null if the server did not say. */
   const load = useCallback(async (): Promise<TransactionDetail | undefined | null> => {
@@ -126,7 +130,13 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
   const stopEditing = useCallback(() => {
     setMessage(null);
     setForm(null);
-  }, []);
+    if (unanswered.current.length > 0) {
+      // Only the server knows which values it has.
+      unanswered.current = [];
+      setUncertain(false);
+      retry();
+    }
+  }, [retry]);
 
   const saved = useCallback(
     (detail: TransactionDetail) => {
@@ -134,6 +144,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
       const moved = transaction?.accountId !== accountId || transaction.periodNumber !== periodNumber;
       const { start, cutoff } = detail.period;
       unanswered.current = [];
+      setUncertain(false);
       setForm(null);
       setMessage({
         text: moved ? `${SAVED} La compra ahora cuenta en el corte del ${dateRange(start, cutoff)}.` : SAVED,
@@ -181,6 +192,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
       } else if (result.kind === 'no-answer' || result.status >= 500) {
         // Render may answer a 502 or a 504 for a change that was saved.
         unanswered.current.push(values);
+        setUncertain(true);
         setMessage({ text: UNCERTAIN, failed: true });
       } else if (type === '/problems/transaction-changed') {
         const current = await load();
@@ -192,6 +204,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
         } else if (current) {
           const earlier = unanswered.current.some((attempt) => isSame(current.transaction, attempt));
           unanswered.current = [];
+          setUncertain(false);
           setForm(formOf(current.transaction));
           setMessage({ text: earlier ? EARLIER_SAVED : CHANGED, failed: true });
         }
@@ -202,7 +215,14 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
         setMessage({ text: result.status === 404 ? UNKNOWN : (PROBLEMS[type] ?? NOT_SAVED), failed: true });
         if (result.status === 404 || result.status === 409) {
           // The purchase or the accounts are not as this phone thought.
-          await load();
+          const current = await load();
+          if (current && current.transaction.version !== version) {
+            // Saving again would overwrite what another phone just changed.
+            unanswered.current = [];
+            setUncertain(false);
+            setForm(formOf(current.transaction));
+            setMessage({ text: CHANGED, failed: true });
+          }
         }
       }
       busy.current = false;
@@ -239,13 +259,14 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
     } else if (result.kind === 'no-answer' || result.status >= 500) {
       setMessage({ text: UNCERTAIN_DELETION, failed: true });
     } else if (result.type === '/problems/transaction-changed') {
-      if (await load()) {
-        setMessage({ text: NOT_DELETED, failed: true });
+      const current = await load();
+      if (current !== undefined) {
+        setMessage({ text: current ? NOT_DELETED : NOT_DELETED_OR_LOADED, failed: true });
       }
     } else {
       setMessage({ text: DELETION_FAILED, failed: true });
     }
   }, [client, id, load, onDeleted, transaction]);
 
-  return { state, form, errors, message, working, retry, edit, change, stopEditing, save, remove };
+  return { state, form, errors, message, working, uncertain, retry, edit, change, stopEditing, save, remove };
 }

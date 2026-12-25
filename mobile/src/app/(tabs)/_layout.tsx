@@ -29,7 +29,8 @@ export default function TabsLayout() {
         // On iOS the labels keep their size unless it says so.
         tabBarAllowFontScaling: true,
         tabBarInactiveTintColor: colors.textMuted,
-        tabBarLabelStyle: typography.tab,
+        // "Movimientos" needs the whole width of its tab on a small iPhone.
+        tabBarLabelStyle: { ...typography.tab, marginHorizontal: -5 },
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border, height },
       }}
     >
