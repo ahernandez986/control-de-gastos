@@ -9,7 +9,7 @@ Los mockups miden 390 pt de ancho y están al doble de tamaño. **Todos los nomb
 | Archivo | Origen |
 |---|---|
 | `Bienvenida`, `Inicio`, `Movimientos`, `Detalle y MSI`, `Por revisar`, `Tarjetas`, `Nueva cuenta`, `Seguridad` | Mockups del dueño |
-| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2. Desde la tarea 3.5 la barra lleva Inicio, "+", Tarjetas y Ajustes; Movimientos llega en la 3.6, como en `Inicio`. "+" es un botón, no una pestaña |
+| `Ajustes` | Propuesta de la tarea 2.2, solo con lo que existe en la Fase 2. Desde la tarea 3.6 la barra lleva Inicio, Movimientos, "+", Tarjetas y Ajustes, como en `Inicio`. "+" es un botón, no una pestaña |
 | `Aviso de privacidad`, `Aviso actualizado` | Propuesta. El texto es de muestra; el definitivo está en [`aviso-de-privacidad.md`](../aviso-de-privacidad.md). "Borrar mi cuenta" abre `Borrar cuenta`, con la misma reautenticación |
 | `Borrar cuenta`, `Confirmar borrado` | Propuesta. Entre una y otra, Google pide entrar de nuevo. El permiso vence 5 minutos después de ese login: si vence, la app lo anuncia y regresa a `Borrar cuenta` |
 | `Carga`, `Vacio`, `Error` | Propuesta de los tres estados. `Vacio` muestra también la franja del modo demo |
@@ -35,6 +35,11 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Inicio` | Debajo del gasto dice "Es lo que has registrado; puede no coincidir con tu banco." | Es una suma de la app, no el saldo del banco |
 | Nueva compra | No tiene mockup. Vienen puestos hoy y la última tarjeta; la tarjeta y la categoría son listas plegadas, y la fecha son "Hoy", "Ayer" y "Otra fecha" | Lo normal es escribir solo el monto y el comercio. Las listas pueden pasar de 10 opciones |
 | Nueva compra, `Nueva cuenta` | "Otra fecha" abre el calendario de iOS, siempre en claro y con `primary` | La app no tiene tema oscuro |
+| `Movimientos` | Muestra una cuenta y un corte a la vez, con flechas para ver los anteriores. Los filtros por tarjeta y categoría son listas plegadas | Su total es el de Inicio. Las listas pasan de 10 opciones y se leen bien con letra grande |
+| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. MSI, devoluciones y canceladas llegan con su tarea |
+| `Movimientos` | Con un filtro, el total dice "$634.00 de $8,450.20" | El total del corte sigue a la vista |
+| `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente. MSI llega en la Fase 4 |
+| `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. Todas las compras se capturan a mano por ahora |
 | `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
 | `Tarjetas` | Las cuentas archivadas van al final, en su propia sección, y una tarjeta desactivada lo dice con texto | No deben confundirse con las que se usan |
 | `Nueva cuenta` | Editar una cuenta usa los mismos campos, sin banco ni fecha de inicio, y muestra "Tus fechas nuevas" antes de guardar otro corte | El dueño decidió que esos dos datos quedan fijos |
