@@ -2,6 +2,7 @@ package io.github.ahernandez986.gastos.cards.application;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -9,6 +10,7 @@ import io.github.ahernandez986.gastos.cards.AccountDays;
 import io.github.ahernandez986.gastos.cards.domain.Bank;
 import io.github.ahernandez986.gastos.cards.domain.CreditAccount;
 import io.github.ahernandez986.gastos.cards.domain.PeriodSchedule;
+import io.github.ahernandez986.gastos.cards.domain.StatementPeriod;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -25,11 +27,29 @@ class AccountsOnADay implements AccountDays {
 		return accounts.find(userId, accountId).map(account -> on(account, day));
 	}
 
+	@Override
+	public Optional<AccountPeriod> findPeriod(UUID userId, UUID accountId, Integer number, LocalDate today) {
+		return accounts.find(userId, accountId).flatMap(account -> {
+			int open = account.schedule().periodOf(today).number();
+			int wanted = number == null ? open : number;
+			if (wanted < 1 || wanted > open) {
+				return Optional.empty();
+			}
+			StatementPeriod period = account.schedule().period(wanted);
+			return Optional.of(new AccountPeriod(wanted, period.start(), period.cutoff(), period.confirmed(),
+					wanted == open, cardsOf(account)));
+		});
+	}
+
 	private static AccountDay on(CreditAccount account, LocalDate day) {
 		PeriodSchedule schedule = account.schedule();
 		return new AccountDay(account.archived(), account.bank() == Bank.BANAMEX,
-				account.cards().stream().map(CreditAccount.Card::id).collect(Collectors.toUnmodifiableSet()),
+				cardsOf(account),
 				day.isBefore(schedule.startsOn()) ? null : schedule.periodOf(day).number());
+	}
+
+	private static Set<UUID> cardsOf(CreditAccount account) {
+		return account.cards().stream().map(CreditAccount.Card::id).collect(Collectors.toUnmodifiableSet());
 	}
 
 }

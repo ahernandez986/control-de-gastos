@@ -3,7 +3,12 @@ package io.github.ahernandez986.gastos.transactions.domain;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
+
+import io.github.ahernandez986.gastos.transactions.domain.FieldChange.Field;
 
 /**
  * What a person bought with an account.
@@ -26,6 +31,23 @@ public record Purchase(UUID accountId, UUID cardId, BigDecimal amount, Merchant 
 			.require(amount.scale() <= 2 && amount.compareTo(MIN) >= 0 && amount.compareTo(MAX) <= 0);
 		// So that two equal amounts are always equal records.
 		amount = amount.setScale(2, RoundingMode.UNNECESSARY);
+	}
+
+	/** Only the fields that are different in the other one. */
+	public List<FieldChange> changesTo(Purchase edited) {
+		return Stream
+			.of(new FieldChange(Field.ACCOUNT, text(accountId), text(edited.accountId)),
+					new FieldChange(Field.CARD, text(cardId), text(edited.cardId)),
+					new FieldChange(Field.AMOUNT, amount.toPlainString(), edited.amount.toPlainString()),
+					new FieldChange(Field.MERCHANT, merchant.value(), edited.merchant.value()),
+					new FieldChange(Field.DATE, text(date), text(edited.date)),
+					new FieldChange(Field.CATEGORY, text(category), text(edited.category)))
+			.filter(change -> !Objects.equals(change.oldValue(), change.newValue()))
+			.toList();
+	}
+
+	private static String text(Object value) {
+		return value == null ? null : value.toString();
 	}
 
 	/** Records print their fields, and these are personal data. */

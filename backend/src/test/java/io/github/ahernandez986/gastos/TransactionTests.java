@@ -56,7 +56,7 @@ class TransactionTests extends CreditAccountApi {
 		Map<String, Object> recorded = JSONObjectUtils.parse(response.body());
 		assertThat(recorded.remove("id")).isNotNull();
 		assertThat(recorded).isEqualTo(Map.of("accountId", account.get("id"), "cardId", cardId(account, 0), "amount",
-				"142.00", "merchant", "Café Luna 🛒", "date", "2026-12-23", "category", "RESTAURANTS", "periodNumber", 1L));
+				"142.00", "merchant", "Café Luna 🛒", "date", "2026-12-23", "category", "RESTAURANTS", "periodNumber", 1L, "version", 1L));
 		HttpResponse<String> listed = list(phone);
 		ContractTests.assertResponseMatches(PATH, listed);
 		assertThat(accounts(listed)).singleElement().satisfies(found -> {

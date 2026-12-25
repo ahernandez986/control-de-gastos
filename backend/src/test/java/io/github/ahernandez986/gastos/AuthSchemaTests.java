@@ -302,7 +302,8 @@ class AuthSchemaTests {
 				"SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'user_id'",
 				String.class);
 		// Each of the other modules deletes its own (docs/adr/0011), and CreditAccountTests and TransactionTests cover these.
-		List<String> ofOtherModules = List.of("credit_accounts", "cutoff_rules", "cards", "transactions");
+		List<String> ofOtherModules = List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
+				"transaction_changes");
 		assertThat(tables).containsAll(ofOtherModules);
 		tables.removeAll(ofOtherModules);
 		assertThat(tables).containsExactlyInAnyOrder("user_identities", "sessions", "login_codes",

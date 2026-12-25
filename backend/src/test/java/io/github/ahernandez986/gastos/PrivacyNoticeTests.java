@@ -231,7 +231,7 @@ class PrivacyNoticeTests {
 				}
 			}
 		}
-		assertThat(refused).hasSize(15);
+		assertThat(refused).hasSize(19);
 		assertThat(allowed).containsExactlyInAnyOrder("GET " + ME, "DELETE " + ME, "POST " + ACCEPTANCE,
 				"POST /api/v1/auth/logout", "POST /api/v1/auth/reauth", "POST /api/v1/auth/reauth/exchange");
 		// A route that a later task adds is refused until someone decides otherwise.

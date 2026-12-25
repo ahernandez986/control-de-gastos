@@ -301,15 +301,23 @@ class PurgeTests {
 			String account = CreditAccountTests.banamex(UUID.randomUUID(), "%tF".formatted(now.atOffset(ZoneOffset.UTC)));
 			HttpResponse<String> created = app().post(CreditAccountTests.PATH, account, phone.accessToken());
 			assertThat(created.statusCode()).isEqualTo(201);
-			assertThat(app().post(TransactionTests.TRANSACTIONS, TransactionTests.purchaseIn(created), phone.accessToken())
-				.statusCode()).isEqualTo(201);
+			HttpResponse<String> bought = app().post(TransactionTests.TRANSACTIONS, TransactionTests.purchaseIn(created),
+					phone.accessToken());
+			assertThat(bought.statusCode()).isEqualTo(201);
+			Map<String, Object> purchase = JSONObjectUtils.parse(bought.body());
+			assertThat(app().call("PUT", TransactionTests.TRANSACTIONS + "/" + purchase.get("id"),
+					TransactionEditTests.changes(1, purchase.get("accountId"), purchase.get("cardId"), "143.00",
+							TransactionTests.MERCHANT, (String) purchase.get("date")),
+					phone.accessToken())
+				.statusCode()).isEqualTo(200);
 		}
 		clock.stopAt(now.plus(Duration.ofHours(24)));
 
 		purge.purgeAll();
 
 		await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication") == 0);
-		for (String table : List.of("credit_accounts", "cutoff_rules", "cards", "transactions")) {
+		for (String table : List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
+				"transaction_changes")) {
 			assertThat(jdbc.queryForList("SELECT user_id FROM " + table, UUID.class)).as(table)
 				.containsExactlyInAnyOrder(active.user(), person.user());
 		}

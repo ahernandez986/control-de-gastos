@@ -137,6 +137,15 @@ class ContractTests {
 					account.path().substring(CreditAccountTests.PATH.length() + 1), null, LoginFlow.today()), "",
 					account.token());
 		});
+		examples.put("GET " + TransactionTests.TRANSACTIONS, () -> {
+			Example account = change("GET", "", "");
+			return new Example("GET", TransactionTests.TRANSACTIONS + "?accountId="
+					+ account.path().substring(CreditAccountTests.PATH.length() + 1), "", "", account.token());
+		});
+		String purchase = TransactionTests.TRANSACTIONS + "/{transactionId}";
+		examples.put("GET " + purchase, () -> ofPurchase("GET", ""));
+		examples.put("PUT " + purchase, () -> ofPurchase("PUT", ""));
+		examples.put("DELETE " + purchase, () -> ofPurchase("DELETE", "?version=1"));
 		return examples;
 	}
 
@@ -160,6 +169,20 @@ class ContractTests {
 				body.replace("\"222\"", "\"2222\"")
 					.replace("\"Otra\"", "\"Otra\",\"notificationEnding\":\"4444\""),
 				"", token);
+	}
+
+	/** Of a new purchase. An edit changes its amount. */
+	private Example ofPurchase(String method, String query) throws Exception {
+		Example account = change("GET", "", "");
+		String accountId = account.path().substring(CreditAccountTests.PATH.length() + 1);
+		Map<String, Object> created = JSONObjectUtils.parse(new LoginFlow(port, google)
+			.post(TransactionTests.TRANSACTIONS,
+					TransactionTests.purchase(UUID.randomUUID(), accountId, null, LoginFlow.today()), account.token())
+			.body());
+		String body = method.equals("PUT")
+				? TransactionEditTests.changes(1, accountId, null, "143.00", "Otra", LoginFlow.today()) : "";
+		return new Example(method, TransactionTests.TRANSACTIONS + "/" + created.get("id") + query, body, "",
+				account.token());
 	}
 
 	private LoginFlow.Phone phone() throws Exception {
