@@ -155,6 +155,21 @@ class TransactionEditTests extends CreditAccountApi {
 		assertThat(listed(phone, account, "")).as("exactly one page").doesNotContainKey("nextCursor");
 	}
 
+	/** The identifiers are random, so enough of them to not be in order by chance. */
+	@Test
+	void theLastRecordedOfADayGoesFirst() throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> account = created(phone, banamex());
+		List<Object> recorded = new ArrayList<>();
+		for (int second = 0; second < 8; second++) {
+			clock.stopAt(Instant.parse("2026-12-23T18:00:00Z").plusSeconds(second));
+			recorded.addFirst(id(buy(phone, account, 0, "1.00", TODAY, null)));
+		}
+
+		assertThat(transactions(listed(phone, account, "")).stream().map(found -> found.get("id")).toList())
+			.isEqualTo(recorded);
+	}
+
 	// The edit and its history.
 
 	@Test
@@ -282,9 +297,12 @@ class TransactionEditTests extends CreditAccountApi {
 		Map<String, Object> archived = created(phone, banamex());
 		Map<String, Object> open = created(phone, banamex());
 		String inside = id(buy(phone, archived, 0, "142.00", TODAY, null));
+		String deleted = id(buy(phone, archived, 0, "8.00", TODAY, null));
 		String outside = id(buy(phone, open, 0, "142.00", TODAY, null));
 		ok(put(phone, path(archived) + "/archived", "{\"version\":1,\"archived\":true}"));
 
+		assertThat(listed(phone, archived, "")).containsEntry("spent", "150.00");
+		assertThat(delete(phone, purchasePath(deleted), 1).statusCode()).isEqualTo(204);
 		assertThat(listed(phone, archived, "")).containsEntry("spent", "142.00");
 		ok(edit(phone, inside, 1, archived, "1.00"));
 		assertProblem(edit(phone, outside, 1, archived, "142.00"), 409, "/problems/account-archived");
@@ -296,6 +314,8 @@ class TransactionEditTests extends CreditAccountApi {
 	/** The owner decided 5. An edit of several fields is one. */
 	@Test
 	void aPersonEditsFiveTimesADay() throws Exception {
+		// The night of the 23rd in Mexico, when it is already the 24th in UTC.
+		clock.stopAt(Instant.parse("2026-12-24T03:00:00Z"));
 		Phone phone = signIn();
 		Map<String, Object> account = created(phone, banamex());
 		String first = id(buy(phone, account, 0, "142.00", TODAY, null));
