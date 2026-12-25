@@ -1,0 +1,251 @@
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+
+import { callApi } from '../api/callApi';
+import {
+  deleteTransaction,
+  getTransaction,
+  listCreditAccounts,
+  updateTransaction,
+  type CreditAccountList,
+  type NewTransaction,
+  type Transaction,
+  type TransactionDetail,
+} from '../api/generated';
+import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
+import type { Message } from '../ui/Banner';
+import { dateRange } from '../ui/dates';
+import { announce } from '../ui/useAnnouncement';
+import {
+  MERCHANT_NOT_ALLOWED,
+  formOf,
+  validate,
+  valuesOf,
+  type PurchaseErrors,
+  type PurchaseForm,
+} from './purchaseForm';
+
+type State =
+  | { name: 'connecting' }
+  | { name: 'failed'; reason: 'offline' | 'unavailable' }
+  | { name: 'ready'; detail: TransactionDetail; accounts: CreditAccountList }
+  /** Another device deleted it. */
+  | { name: 'gone' };
+
+type Values = Omit<NewTransaction, 'requestId'>;
+
+const SAVED = 'Tu cambio se guardó.';
+const CHANGED =
+  'Esta compra cambió en otro dispositivo. Te mostramos los datos actuales; tu cambio no se guardó.';
+const NOT_DELETED = 'Esta compra cambió en otro dispositivo. Te mostramos los datos actuales; no se borró.';
+/** The first attempt arrived, but the person changed something before trying again. */
+const EARLIER_SAVED =
+  'Tu intento anterior sí se guardó, pero este no. Revisa los datos actuales y vuelve a hacer el cambio.';
+const NOT_CHECKED = 'No pudimos comprobar si tu cambio se guardó. Inténtalo de nuevo: no se duplicará.';
+const UNCERTAIN = 'El servidor no respondió, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
+const UNCERTAIN_DELETION = 'El servidor no respondió, así que no sabemos si se borró. Inténtalo de nuevo.';
+const NOT_SAVED = 'El servidor no pudo guardar el cambio. Inténtalo de nuevo en unos minutos.';
+const DELETION_FAILED = 'El servidor no pudo borrar la compra. Inténtalo de nuevo en unos minutos.';
+const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
+
+const PROBLEMS: Record<string, string> = {
+  '/problems/daily-edit-limit-reached': 'Ya hiciste 5 ediciones hoy, que es el máximo. Continúa mañana.',
+  '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
+  '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
+};
+
+const isSame = (transaction: Transaction, values: Values): boolean =>
+  transaction.accountId === values.accountId &&
+  transaction.cardId === values.cardId &&
+  transaction.amount === values.amount &&
+  transaction.merchant === values.merchant &&
+  transaction.date === values.date &&
+  transaction.category === values.category;
+
+/** Loads one purchase, and sends its changes one at a time. `onDeleted` runs once the server confirms it. */
+export function usePurchase({ client }: Session, id: string, onDeleted: () => void) {
+  const [state, setState] = useState<State>({ name: 'connecting' });
+  /** Null while the person only looks at it. */
+  const [form, setForm] = useState<PurchaseForm | null>(null);
+  const [errors, setErrors] = useState<PurchaseErrors>({});
+  const [message, setMessage] = useState<Message | null>(null);
+  const [working, setWorking] = useState<'saving' | 'deleting' | null>(null);
+  const busy = useRef(false);
+  /** The attempts without an answer, which may have arrived. */
+  const unanswered = useRef<Values[]>([]);
+
+  /** Returns the purchase, undefined if it is gone, or null if the server did not say. */
+  const load = useCallback(async (): Promise<TransactionDetail | undefined | null> => {
+    const [detail, accounts] = await Promise.all([
+      callApi((signal) => getTransaction({ client, path: { transactionId: id }, signal }), SESSION_TIMEOUT_MS),
+      callApi((signal) => listCreditAccounts({ client, signal }), SESSION_TIMEOUT_MS),
+    ]);
+    if (detail.kind === 'error' && detail.status === 404) {
+      setState({ name: 'gone' });
+      return undefined;
+    }
+    if (detail.kind !== 'ok' || accounts.kind !== 'ok') {
+      const reason = [detail, accounts].some(({ kind }) => kind === 'no-answer') ? 'offline' : 'unavailable';
+      setState((current) => (current.name === 'ready' ? current : { name: 'failed', reason }));
+      return null;
+    }
+    setState({ name: 'ready', detail: detail.data, accounts: accounts.data });
+    return detail.data;
+  }, [client, id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
+
+  const retry = useCallback(() => {
+    setState({ name: 'connecting' });
+    void load();
+  }, [load]);
+
+  const change = useCallback((changes: Partial<PurchaseForm>) => {
+    setErrors((current) => ({
+      amount: 'amount' in changes ? undefined : current.amount,
+      merchant: 'merchant' in changes ? undefined : current.merchant,
+    }));
+    setMessage(null);
+    setForm((current) => current && { ...current, ...changes });
+  }, []);
+
+  const transaction = state.name === 'ready' ? state.detail.transaction : null;
+
+  const edit = useCallback(() => {
+    if (transaction) {
+      setErrors({});
+      setMessage(null);
+      setForm(formOf(transaction));
+    }
+  }, [transaction]);
+
+  const stopEditing = useCallback(() => {
+    setMessage(null);
+    setForm(null);
+  }, []);
+
+  const saved = useCallback(
+    (detail: TransactionDetail) => {
+      const { accountId, periodNumber } = detail.transaction;
+      const moved = transaction?.accountId !== accountId || transaction.periodNumber !== periodNumber;
+      const { start, cutoff } = detail.period;
+      unanswered.current = [];
+      setForm(null);
+      setMessage({
+        text: moved ? `${SAVED} La compra ahora cuenta en el corte del ${dateRange(start, cutoff)}.` : SAVED,
+      });
+    },
+    [transaction],
+  );
+
+  const save = useCallback(
+    async (payment: string, date: string) => {
+      if (busy.current || !form || !transaction) {
+        return;
+      }
+      const found = validate(form);
+      setErrors(found);
+      const first = found.amount ?? found.merchant;
+      if (first) {
+        // The field may be out of view.
+        const text = `Revisa los datos marcados. ${first}`;
+        setMessage({ text, failed: true });
+        if (message?.text === text) {
+          // The same text does not change, so nobody would hear it again.
+          announce(text);
+        }
+        return;
+      }
+      const values = valuesOf(form, payment, date);
+      if (isSame(transaction, values) && unanswered.current.length === 0) {
+        stopEditing();
+        return;
+      }
+      busy.current = true;
+      setWorking('saving');
+      setMessage(null);
+      const { version } = transaction;
+      const result = await callApi(
+        (signal) =>
+          updateTransaction({ client, path: { transactionId: id }, body: { version, ...values }, signal }),
+        SESSION_TIMEOUT_MS,
+      );
+      const type = result.kind === 'error' ? (result.type ?? '') : '';
+      if (result.kind === 'ok') {
+        setState((current) => (current.name === 'ready' ? { ...current, detail: result.data } : current));
+        saved(result.data);
+      } else if (result.kind === 'no-answer' || result.status >= 500) {
+        // Render may answer a 502 or a 504 for a change that was saved.
+        unanswered.current.push(values);
+        setMessage({ text: UNCERTAIN, failed: true });
+      } else if (type === '/problems/transaction-changed') {
+        const current = await load();
+        if (current === null) {
+          setMessage({ text: NOT_CHECKED, failed: true });
+        } else if (current && isSame(current.transaction, values)) {
+          // It was the one of this phone, whose answer was lost.
+          saved(current);
+        } else if (current) {
+          const earlier = unanswered.current.some((attempt) => isSame(current.transaction, attempt));
+          unanswered.current = [];
+          setForm(formOf(current.transaction));
+          setMessage({ text: earlier ? EARLIER_SAVED : CHANGED, failed: true });
+        }
+      } else if (type === '/problems/merchant-not-allowed') {
+        setErrors({ merchant: MERCHANT_NOT_ALLOWED });
+        setMessage({ text: MERCHANT_NOT_ALLOWED, failed: true });
+      } else {
+        setMessage({ text: result.status === 404 ? UNKNOWN : (PROBLEMS[type] ?? NOT_SAVED), failed: true });
+        if (result.status === 404 || result.status === 409) {
+          // The purchase or the accounts are not as this phone thought.
+          await load();
+        }
+      }
+      busy.current = false;
+      setWorking(null);
+    },
+    [client, form, id, load, message, saved, stopEditing, transaction],
+  );
+
+  const remove = useCallback(async () => {
+    if (busy.current || !transaction) {
+      return;
+    }
+    busy.current = true;
+    setWorking('deleting');
+    setMessage(null);
+    const { version } = transaction;
+    const result = await callApi(
+      // The answer has no body.
+      async (signal) => {
+        const answer = await deleteTransaction({
+          client,
+          path: { transactionId: id },
+          query: { version },
+          signal,
+        });
+        return { ...answer, data: true };
+      },
+      SESSION_TIMEOUT_MS,
+    );
+    busy.current = false;
+    setWorking(null);
+    if (result.kind === 'ok' || (result.kind === 'error' && result.status === 404)) {
+      onDeleted();
+    } else if (result.kind === 'no-answer' || result.status >= 500) {
+      setMessage({ text: UNCERTAIN_DELETION, failed: true });
+    } else if (result.type === '/problems/transaction-changed') {
+      if (await load()) {
+        setMessage({ text: NOT_DELETED, failed: true });
+      }
+    } else {
+      setMessage({ text: DELETION_FAILED, failed: true });
+    }
+  }, [client, id, load, onDeleted, transaction]);
+
+  return { state, form, errors, message, working, retry, edit, change, stopEditing, save, remove };
+}

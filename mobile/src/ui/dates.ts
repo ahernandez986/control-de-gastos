@@ -32,6 +32,28 @@ export function fullDate(iso: string): string {
 /** "8 ene 2027", from a date without a time, such as 2027-01-08. */
 export const calendarDate = (date: string): string => fullDate(`${date}T12:00:00-06:00`);
 
+const WEEKDAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+/** "Hoy", "Ayer", "Lunes 14 dic" or "Lunes 14 dic 2026", from dates without a time. */
+export function dayHeading(date: string, today: string): string {
+  if (date === today) {
+    return 'Hoy';
+  }
+  if (date === addDays(today, -1)) {
+    return 'Ayer';
+  }
+  const { day, dayAndMonth, year } = local(atNoon(date).getTime());
+  // 1 January 1970 was a Thursday.
+  const weekday = WEEKDAYS[(day + 4) % 7];
+  return `${weekday} ${dayAndMonth}${date.slice(0, 4) === today.slice(0, 4) ? '' : ` ${year}`}`;
+}
+
+/** "11 dic 2026 a 8 ene 2027", or "11 nov a 10 dic 2026" in the same year. */
+export function dateRange(first: string, last: string): string {
+  const start = calendarDate(first);
+  return `${first.slice(0, 4) === last.slice(0, 4) ? start.slice(0, -5) : start} a ${calendarDate(last)}`;
+}
+
 /** Another date without a time, some days later or earlier. */
 export const addDays = (date: string, days: number): string =>
   new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
