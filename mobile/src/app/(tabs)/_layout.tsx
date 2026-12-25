@@ -7,7 +7,7 @@ import Settings from 'lucide-react-native/icons/settings';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, typography } from '../../theme/tokens';
+import { colors, minTouchTarget, typography } from '../../theme/tokens';
 import { AddButton } from '../../ui/AddButton';
 
 /** Room for the icon, without the label. */
@@ -54,6 +54,8 @@ export default function TabsLayout() {
         name="add"
         options={{
           title: 'Registrar una compra',
+          // As wide as its button, to leave room for the names of the tabs on a small iPhone.
+          tabBarItemStyle: { flex: 0, width: minTouchTarget + 4 },
           // `navigate`, so that a double tap opens one form.
           tabBarButton: () => (
             <AddButton label="Registrar una compra" onPress={() => router.navigate('/new-purchase')} />

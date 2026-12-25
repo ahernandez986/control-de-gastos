@@ -20,8 +20,7 @@ export function AddButton({ label, onPress }: { label: string; onPress: () => vo
 }
 
 const styles = StyleSheet.create({
-  // It takes no more than it needs, to leave room for the names of the tabs.
-  place: { alignItems: 'center', justifyContent: 'center' },
+  place: { alignItems: 'center', flex: 1, justifyContent: 'center' },
   button: {
     alignItems: 'center',
     backgroundColor: colors.primary,
