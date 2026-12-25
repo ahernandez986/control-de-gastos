@@ -679,7 +679,7 @@ La pestaña Movimientos muestra las compras de una cuenta en un corte, con filtr
 | `qa` | Al volver al corte actual, la lista se quedaba en ese número aunque abriera otro | Sigue al corte abierto |
 | `qa` | Salir después de una respuesta perdida decía que el cambio no se guardaría | Dice que no se sabe y carga los datos del servidor |
 | `qa` | Un borrado rechazado podía quedar sin mensaje, y un segundo intento podía pisar la edición de otro teléfono | Corregido, con sus pruebas |
-| `qa`, `security` | Borrar una compra editada devuelve sus ediciones del día | Documentado; lo decide el dueño |
+| `qa`, `security` | Borrar una compra editada devuelve sus ediciones del día | El dueño lo aceptó: solo afecta a los datos de esa persona. Tiene su prueba |
 | `security` | El modelo de amenazas decía de más sobre el límite y las direcciones | Corregido |
 | `designer` | "Movimientos" no cabía en la barra de un iPhone pequeño | Más espacio para los nombres; se confirma en el iPhone |
 | `designer` | "Ver más" mostraba su error lejos del botón, y VoiceOver no anunciaba el resultado | Corregido |

@@ -340,6 +340,23 @@ class TransactionEditTests extends CreditAccountApi {
 		assertThat(delete(signIn(), purchasePath(second), 2).statusCode()).isEqualTo(204);
 	}
 
+	/** Accepted by the owner: the history that counts them goes with the purchase. */
+	@Test
+	void aDeletedPurchaseGivesBackItsEditsOfTheDay() throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> account = created(phone, banamex());
+		String edited = id(buy(phone, account, 0, "142.00", TODAY, null));
+		String other = id(buy(phone, account, 0, "142.00", TODAY, null));
+		for (int version = 1; version <= 5; version++) {
+			ok(edit(phone, edited, version, account, version + ".00"));
+		}
+		assertProblem(edit(phone, other, 1, account, "1.00"), 409, "/problems/daily-edit-limit-reached");
+
+		assertThat(delete(phone, purchasePath(edited), 6).statusCode()).isEqualTo(204);
+
+		ok(edit(phone, other, 1, account, "1.00"));
+	}
+
 	// The deletion.
 
 	/** The privacy notice promises that the history goes too. */

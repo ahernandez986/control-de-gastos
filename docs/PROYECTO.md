@@ -452,7 +452,7 @@ Lista fija en el MVP: Supermercado, Restaurantes, Transporte y gasolina, Salud, 
 
 Se pueden cambiar comercio, categoría, fecha y monto. El valor original y cada cambio quedan en un historial.
 
-Cada usuario puede hacer hasta 5 ediciones al día. **[Decidido]** Borrar una compra no cuenta como edición: es definitivo y borra también su historial.
+Cada usuario puede hacer hasta 5 ediciones al día. **[Decidido]** Borrar una compra no cuenta como edición: es definitivo y borra también su historial. Por eso devuelve las ediciones que esa compra tuvo ese día. **[Decidido]**
 
 ### Casos de prueba obligatorios
 
