@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -331,6 +331,17 @@ export const updateCard = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
+ * List the transactions of an account in one period
+ *
+ * The newest first, up to 100. The filters change the list and its total, but not the total of the period.
+ */
+export const listTransactions = <ThrowOnError extends boolean = false>(options: Options<ListTransactionsData, ThrowOnError>): RequestResult<ListTransactionsResponses, ListTransactionsErrors, ThrowOnError> => (options.client ?? client).get<ListTransactionsResponses, ListTransactionsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/transactions',
+    ...options
+});
+
+/**
  * Record a purchase
  *
  * Sending the same requestId again returns the purchase that it recorded. A user can record up to 200 purchases a day.
@@ -338,6 +349,39 @@ export const updateCard = <ThrowOnError extends boolean = false>(options: Option
 export const createTransaction = <ThrowOnError extends boolean = false>(options: Options<CreateTransactionData, ThrowOnError>): RequestResult<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError> => (options.client ?? client).post<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/transactions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a transaction and its history for good
+ */
+export const deleteTransaction = <ThrowOnError extends boolean = false>(options: Options<DeleteTransactionData, ThrowOnError>): RequestResult<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/transactions/{transactionId}',
+    ...options
+});
+
+/**
+ * Read a transaction and its history
+ */
+export const getTransaction = <ThrowOnError extends boolean = false>(options: Options<GetTransactionData, ThrowOnError>): RequestResult<GetTransactionResponses, GetTransactionErrors, ThrowOnError> => (options.client ?? client).get<GetTransactionResponses, GetTransactionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/transactions/{transactionId}',
+    ...options
+});
+
+/**
+ * Edit a transaction
+ *
+ * Replaces every value, so a missing category or cardId removes it. The history keeps what changed. Without any difference nothing is stored. A user can edit up to 5 times a day.
+ */
+export const updateTransaction = <ThrowOnError extends boolean = false>(options: Options<UpdateTransactionData, ThrowOnError>): RequestResult<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError> => (options.client ?? client).put<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/transactions/{transactionId}',
     ...options,
     headers: {
         'Content-Type': 'application/json',

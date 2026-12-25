@@ -438,8 +438,14 @@ export type NewTransaction = {
     category?: Category;
 };
 
+/**
+ * It grows with every edit. An older one is rejected.
+ */
+export type TransactionVersion = number;
+
 export type Transaction = {
     id: string;
+    version: TransactionVersion;
     accountId: string;
     cardId?: string;
     amount: TransactionAmount;
@@ -450,6 +456,98 @@ export type Transaction = {
      * The period of the account that this purchase counts in.
      */
     periodNumber: number;
+};
+
+/**
+ * A category, or NONE for the transactions without one.
+ */
+export type CategoryFilter = 'NONE' | 'GROCERIES' | 'RESTAURANTS' | 'TRANSPORT' | 'HEALTH' | 'HOME' | 'ONLINE_SHOPPING' | 'CLOTHING' | 'ENTERTAINMENT' | 'SUBSCRIPTIONS' | 'EDUCATION' | 'TRAVEL' | 'OTHER';
+
+/**
+ * In pesos. Text, so that no client rounds it.
+ */
+export type TransactionTotal = string;
+
+/**
+ * Both ends are included. Dates in Mexico City.
+ */
+export type TransactionPeriod = {
+    number: number;
+    start: string;
+    cutoff: string;
+    /**
+     * False if the cutoff is estimated.
+     */
+    confirmed: boolean;
+    /**
+     * True if today is in it, so there is no later one yet.
+     */
+    open: boolean;
+};
+
+export type TransactionList = {
+    /**
+     * In Mexico City.
+     */
+    today: string;
+    period: TransactionPeriod;
+    spent: TransactionTotal;
+    /**
+     * How many match the filters, in every page.
+     */
+    count: number;
+    total: TransactionTotal;
+    transactions: Array<Transaction>;
+    /**
+     * Absent in the last page.
+     */
+    nextCursor?: string;
+};
+
+export type TransactionChanges = {
+    version: TransactionVersion;
+    accountId: string;
+    /**
+     * A card of the account, also an inactive one. Required in Banamex.
+     */
+    cardId?: string;
+    amount: TransactionAmount;
+    merchant: Merchant;
+    /**
+     * In Mexico City, from the start of the account to today.
+     */
+    date: string;
+    category?: Category;
+};
+
+/**
+ * One field of an edit. A missing value was empty.
+ */
+export type TransactionChange = {
+    field: 'ACCOUNT' | 'CARD' | 'AMOUNT' | 'MERCHANT' | 'DATE' | 'CATEGORY';
+    /**
+     * An identifier for ACCOUNT and CARD, which may no longer exist.
+     */
+    oldValue?: string;
+    newValue?: string;
+    changedAt: string;
+};
+
+export type TransactionDetail = {
+    transaction: Transaction;
+    period: TransactionPeriod;
+    /**
+     * The newest first.
+     */
+    changes: Array<TransactionChange>;
+};
+
+export type TransactionChangeProblem = {
+    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
 };
 
 export type InvalidTransactionProblem = {
@@ -488,6 +586,8 @@ export type JwkSet = {
 export type AccountId = string;
 
 export type CardId = string;
+
+export type TransactionId = string;
 
 /**
  * The version of the account that the person saw.
@@ -1751,6 +1851,66 @@ export type UpdateCardResponses = {
 
 export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];
 
+export type ListTransactionsData = {
+    body?: never;
+    path?: never;
+    query: {
+        accountId: string;
+        /**
+         * The number of the period, up to the open one, which is the default.
+         */
+        period?: number;
+        /**
+         * A card of the account.
+         */
+        cardId?: string;
+        category?: CategoryFilter;
+        /**
+         * The nextCursor of the previous page, with the same account, period and filters.
+         */
+        cursor?: string;
+    };
+    url: '/api/v1/transactions';
+};
+
+export type ListTransactionsErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account, card or period, or one of another user
+     */
+    404: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListTransactionsError = ListTransactionsErrors[keyof ListTransactionsErrors];
+
+export type ListTransactionsResponses = {
+    /**
+     * One page of the period
+     */
+    200: TransactionList;
+};
+
+export type ListTransactionsResponse = ListTransactionsResponses[keyof ListTransactionsResponses];
+
 export type CreateTransactionData = {
     body: NewTransaction;
     path?: never;
@@ -1807,3 +1967,161 @@ export type CreateTransactionResponses = {
 };
 
 export type CreateTransactionResponse = CreateTransactionResponses[keyof CreateTransactionResponses];
+
+export type DeleteTransactionData = {
+    body?: never;
+    path: {
+        transactionId: string;
+    };
+    query: {
+        /**
+         * The version of the transaction that the person saw.
+         */
+        version: TransactionVersion;
+    };
+    url: '/api/v1/transactions/{transactionId}';
+};
+
+export type DeleteTransactionErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown transaction, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, or the user reached the maximum of edits of the day
+     */
+    409: TransactionChangeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type DeleteTransactionError = DeleteTransactionErrors[keyof DeleteTransactionErrors];
+
+export type DeleteTransactionResponses = {
+    /**
+     * Deleted
+     */
+    204: void;
+};
+
+export type DeleteTransactionResponse = DeleteTransactionResponses[keyof DeleteTransactionResponses];
+
+export type GetTransactionData = {
+    body?: never;
+    path: {
+        transactionId: string;
+    };
+    query?: never;
+    url: '/api/v1/transactions/{transactionId}';
+};
+
+export type GetTransactionErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown transaction, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetTransactionError = GetTransactionErrors[keyof GetTransactionErrors];
+
+export type GetTransactionResponses = {
+    /**
+     * The transaction as it is now
+     */
+    200: TransactionDetail;
+};
+
+export type GetTransactionResponse = GetTransactionResponses[keyof GetTransactionResponses];
+
+export type UpdateTransactionData = {
+    body: TransactionChanges;
+    path: {
+        transactionId: string;
+    };
+    query?: never;
+    url: '/api/v1/transactions/{transactionId}';
+};
+
+export type UpdateTransactionErrors = {
+    /**
+     * Invalid data. Only a merchant with a card number has a type. The value is never repeated.
+     */
+    400: InvalidTransactionProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown transaction, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, or the user reached the maximum of edits of the day
+     */
+    409: TransactionChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type UpdateTransactionError = UpdateTransactionErrors[keyof UpdateTransactionErrors];
+
+export type UpdateTransactionResponses = {
+    /**
+     * The transaction as it is now
+     */
+    200: TransactionDetail;
+};
+
+export type UpdateTransactionResponse = UpdateTransactionResponses[keyof UpdateTransactionResponses];
