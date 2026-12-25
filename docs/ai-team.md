@@ -660,3 +660,28 @@ Desde el botón "+" se registra una compra, e Inicio muestra cuánto se lleva ga
 | `security` | Un comercio podía ser un carácter invisible | Se rechaza |
 
 **Descartado por ahora.** Recargar el formulario a medianoche: la fecha ya está a la vista. La franja del demo y el título de Inicio siguen fijos arriba.
+
+### Ver, editar y borrar compras (tarea 3.6)
+
+La pestaña Movimientos muestra las compras de una cuenta en un corte, con filtros por tarjeta y categoría. Desde el detalle se edita o se borra una compra y se ve su historial. El dueño aprobó antes el contrato, la migración V8 y los textos.
+
+**Decisiones del dueño.** Hasta 5 ediciones al día por usuario. Las compras de una cuenta archivada se ven, se editan y se borran, pero ninguna se mueve hacia ella. Conservar las compras movidas a mano pasa a la 3.8, que es la que permite moverlas.
+
+**Sin dependencias nuevas.** El detalle reutiliza el formulario de Nueva compra.
+
+**Reglas rotas a propósito.** Doce en el backend y seis en la app. Una no se detectó: contar las ediciones del día en UTC en lugar de la hora de México. Ya tiene su prueba, igual que dos reglas que `qa` halló sin cubrir: borrar en una cuenta archivada y el orden dentro de un día.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa`, `designer` | Si un corte no cargaba, desaparecían las flechas y no se podía volver | Las flechas y "Quitar filtros" siempre están |
+| `qa` | Al volver al corte actual, la lista se quedaba en ese número aunque abriera otro | Sigue al corte abierto |
+| `qa` | Salir después de una respuesta perdida decía que el cambio no se guardaría | Dice que no se sabe y carga los datos del servidor |
+| `qa` | Un borrado rechazado podía quedar sin mensaje, y un segundo intento podía pisar la edición de otro teléfono | Corregido, con sus pruebas |
+| `qa`, `security` | Borrar una compra editada devuelve sus ediciones del día | Documentado; lo decide el dueño |
+| `security` | El modelo de amenazas decía de más sobre el límite y las direcciones | Corregido |
+| `designer` | "Movimientos" no cabía en la barra de un iPhone pequeño | Más espacio para los nombres; se confirma en el iPhone |
+| `designer` | "Ver más" mostraba su error lejos del botón, y VoiceOver no anunciaba el resultado | Corregido |
+
+**Descartado por ahora.** Agrupar los filtros en un solo control: cambia el diseño y se decide al verlo en el iPhone. No hubo capturas de pantalla para `designer`, que revisó el código.
