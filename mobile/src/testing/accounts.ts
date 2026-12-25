@@ -45,6 +45,20 @@ export const preview = {
   calendarKnown: true,
 };
 
+/** The purchase of the tests, with a card of `banamex`. */
+export const bought = {
+  id: '0c7ad0b0-0000-4000-8000-000000000001',
+  version: 1,
+  accountId: banamex.id,
+  cardId: banamex.cards[0]!.id,
+  amount: '142.50',
+  merchant: 'Café Ejemplo',
+  date: '2026-12-23',
+  category: 'RESTAURANTS',
+  periodNumber: 1,
+};
+export const openPeriod = { number: 1, start: '2026-12-11', cutoff: '2027-01-08', confirmed: false, open: true };
+
 export const accounts = (...list: object[]) => json({ today: '2026-12-23', accounts: list });
 
 /** The purchase that the last account used belongs to. */

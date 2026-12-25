@@ -1,4 +1,4 @@
-import { addDays, atNoon, calendarDate, dateAndTime, dayOf, fullDate, recentDate, timeAgo } from './dates';
+import { addDays, atNoon, calendarDate, dateAndTime, dateRange, dayHeading, dayOf, fullDate, recentDate, timeAgo } from './dates';
 
 /** 23 December 2026, 10:00 in Mexico City. */
 const NOW = Date.parse('2026-12-23T16:00:00Z');
@@ -23,6 +23,19 @@ describe('dates', () => {
     expect(calendarDate('2027-01-08')).toBe('8 ene 2027');
     expect(addDays('2026-12-30', 2)).toBe('2027-01-01');
     expect(addDays('2027-01-01', -1)).toBe('2026-12-31');
+  });
+
+  it.each([
+    ['2026-12-23', 'Hoy'],
+    ['2026-12-22', 'Ayer'],
+    ['2026-12-21', 'Lunes 21 dic'],
+    ['2026-12-20', 'Domingo 20 dic'],
+    ['2025-12-31', 'Miércoles 31 dic 2025'],
+  ])('names the day %s as %s', (date, text) => expect(dayHeading(date, '2026-12-23')).toBe(text));
+
+  it('writes the year once if it is the same', () => {
+    expect(dateRange('2026-11-11', '2026-12-10')).toBe('11 nov a 10 dic 2026');
+    expect(dateRange('2026-12-11', '2027-01-08')).toBe('11 dic 2026 a 8 ene 2027');
   });
 
   it('reads the day of the calendar in Mexico City', () => {

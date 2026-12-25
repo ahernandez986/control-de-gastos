@@ -1,10 +1,9 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 
 import { callApi } from '../api/callApi';
 import { listCreditAccounts, type CreditAccountList } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
+import { useRefresh } from '../ui/useRefresh';
 
 /**
  * Loads the accounts and their spending each time that the person comes to the screen, also after adding
@@ -34,25 +33,12 @@ export function useAccounts(session: Session) {
     }
   }, [session]);
 
-  useFocusEffect(
-    useCallback(() => {
-      // It may no longer be empty, and saying so could make the person add the same account again.
-      setData((current) => (current?.accounts.length ? current : null));
-      setFailure(null);
-      void load();
-      // Not after `inactive`, such as when the person only looks at a notification.
-      let away = false;
-      const subscription = AppState.addEventListener('change', (state) => {
-        if (state === 'background') {
-          away = true;
-        } else if (state === 'active' && away) {
-          away = false;
-          void load();
-        }
-      });
-      return () => subscription.remove();
-    }, [load]),
-  );
+  const arrive = useCallback(() => {
+    // It may no longer be empty, and saying so could make the person add the same account again.
+    setData((current) => (current?.accounts.length ? current : null));
+    setFailure(null);
+  }, []);
+  useRefresh(load, arrive);
 
   const retry = useCallback(() => {
     setFailure(null);

@@ -1,5 +1,5 @@
-import type { Category, CreditAccount, CreditAccountList, CreditCard, NewTransaction } from '../api/generated';
-import { CARD_TYPES, spokenEnding } from '../cards/labels';
+import type { Category, CreditAccount, CreditAccountList, CreditCard, NewTransaction, Transaction } from '../api/generated';
+import { cardName, spokenCard } from '../cards/labels';
 import type { Option } from '../ui/Choice';
 import { parseAmount } from '../ui/money';
 
@@ -40,12 +40,11 @@ const valueOf = (accountId: string, cardId?: string) => (cardId ? `${accountId}/
 export function paymentOptions(accounts: CreditAccount[]): Option<string>[] {
   const open = accounts.filter(({ archived }) => !archived);
   const ofCard = (account: CreditAccount, card: CreditCard): Option<string> => {
-    const name = `${account.alias} · ${CARD_TYPES[card.type]}`;
     const inactive = card.active ? '' : ' (desactivada)';
     return {
       value: valueOf(account.id, card.id),
-      label: `${name} •• ${card.ending}${inactive}`,
-      spoken: `${account.alias}, ${CARD_TYPES[card.type]}, ${spokenEnding(card.ending)}${inactive && ', desactivada'}`,
+      label: `${account.alias} · ${cardName(card)}${inactive}`,
+      spoken: `${account.alias}, ${spokenCard(card)}${inactive && ', desactivada'}`,
     };
   };
   const cards = (active: boolean) => (account: CreditAccount) =>
@@ -72,6 +71,44 @@ export function usualPayment({ accounts, lastUsed }: CreditAccountList): string 
   )?.value ?? null;
 }
 
+export interface PurchaseChoices {
+  payments: Option<string>[];
+  /** Null until the person chooses one. */
+  payment: string | null;
+  today: string;
+  /** The first day that the account accepts. */
+  first: string;
+  date: string;
+  /** False if the account started after that date. */
+  valid: boolean;
+}
+
+/** What the form offers, and what is chosen in it. `usual` is the card of someone who chose none. */
+export function purchaseChoices(
+  { accounts, today }: CreditAccountList,
+  form: PurchaseForm,
+  usual: string | null,
+): PurchaseChoices {
+  const payments = paymentOptions(accounts);
+  // The chosen one may be gone after loading the accounts again. Then the person chooses, not the app.
+  const payment =
+    form.payment === null ? usual : (payments.find(({ value }) => value === form.payment)?.value ?? null);
+  const account = accounts.find(({ id }) => payment !== null && id === accountOf(payment));
+  const first = account?.startsOn ?? today;
+  const date = form.date ?? today;
+  // Another account may have started later.
+  return { payments, payment, today, first, date, valid: !account || (date >= first && date <= today) };
+}
+
+/** A purchase that already exists, to edit it. */
+export const formOf = ({ accountId, cardId, amount, merchant, date, category }: Transaction): PurchaseForm => ({
+  amount,
+  merchant,
+  payment: valueOf(accountId, cardId),
+  date,
+  category: category ?? 'NONE',
+});
+
 export const accountOf = (payment: string): string => payment.split('/')[0]!;
 
 export function validate({ amount, merchant }: PurchaseForm): PurchaseErrors {
@@ -89,10 +126,15 @@ export function validate({ amount, merchant }: PurchaseForm): PurchaseErrors {
 }
 
 /** Only for a form without errors, with its card and its date. */
-export function toRequest(form: PurchaseForm, payment: string, date: string, requestId: string): NewTransaction {
+export const toRequest = (form: PurchaseForm, payment: string, date: string, requestId: string): NewTransaction => ({
+  requestId,
+  ...valuesOf(form, payment, date),
+});
+
+/** Every value of a purchase, which is what an edit sends. */
+export function valuesOf(form: PurchaseForm, payment: string, date: string): Omit<NewTransaction, 'requestId'> {
   const [accountId, cardId] = payment.split('/');
   return {
-    requestId,
     accountId: accountId!,
     ...(cardId && { cardId }),
     amount: readAmount(form.amount)!,

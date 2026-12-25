@@ -1,0 +1,235 @@
+import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { useFonts } from 'expo-font';
+
+import * as keychain from '../__mocks__/expo-secure-store';
+import { getBaseUrl } from './api/baseUrl';
+import { accounts, accountsAfter, banamex, banorte, bought, openPeriod, period, rejected } from './testing/accounts';
+import { ROUTES, notice, open, press, profile, storeSession } from './testing/app';
+import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
+
+jest.mock('expo-font');
+jest.mock('./api/baseUrl');
+
+const person = { [ROUTES.me]: [profile()], [ROUTES.notice]: [notice()] };
+const [physical, virtual] = banamex.cards;
+
+const listOf = (account: { id: string }, filters = '') =>
+  `GET /api/v1/transactions?accountId=${account.id}${filters}`;
+
+const listed = (transactions: object[], changes = {}) =>
+  json({
+    today: '2026-12-23',
+    period: openPeriod,
+    spent: '8450.20',
+    count: transactions.length,
+    total: '8450.20',
+    transactions,
+    ...changes,
+  });
+
+const choose = async (name: string | RegExp) => fireEvent.press(await screen.findByRole('radio', { name }));
+
+// The first test also loads the whole app.
+jest.setTimeout(15_000);
+
+describe('transactions', () => {
+  beforeEach(() => {
+    keychain.items.clear();
+    jest.clearAllMocks();
+    jest.mocked(useFonts).mockReturnValue([true, null]);
+    jest.mocked(getBaseUrl).mockReturnValue(BASE_URL);
+    storeSession();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('shows the purchases of the open period by day, with its total', async () => {
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [
+        listed([
+          bought,
+          { ...bought, id: 'b', merchant: 'Farmacia Luna', category: undefined, cardId: virtual!.id, date: '2026-12-22' },
+          { ...bought, id: 'c', merchant: 'Tienda Azul', amount: '1250.00', category: 'HOME', date: '2026-12-14' },
+        ]),
+      ],
+    });
+    await open('/transactions');
+
+    expect(await screen.findByText('$8,450.20')).toBeTruthy();
+    expect(screen.getByText('3 movimientos')).toBeTruthy();
+    expect(screen.getByText('11 dic 2026 a 8 ene 2027')).toBeTruthy();
+    expect(screen.getByText('Corte actual, fecha estimada')).toBeTruthy();
+    const days = ['Hoy', 'Ayer', 'Lunes 14 dic'];
+    expect(days.map((name) => screen.getByRole('header', { name }))).toHaveLength(3);
+    expect(screen.getByText('Restaurantes · Física •• 111')).toBeTruthy();
+    expect(screen.getByText('Sin categoría · Virtual •• 222')).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Tienda Azul, $1,250.00, Hogar y servicios, Física, terminación 1 1 1' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Cuenta/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
+  });
+
+  it('goes to an earlier period and back', async () => {
+    const third = { ...openPeriod, number: 3 };
+    const second = { number: 2, start: '2026-11-11', cutoff: '2026-12-10', confirmed: true, open: false };
+    const { to } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [listed([bought], { period: third })],
+      [listOf(banamex, '&period=2')]: [listed([], { period: second, spent: '0.00', total: '0.00' })],
+      [listOf(banamex, '&period=1')]: [listed([], { period: { ...second, number: 1 } })],
+      [listOf(banamex, '&period=3')]: [listed([bought], { period: third })],
+    });
+    await open('/transactions');
+    await screen.findByText('Café Ejemplo');
+    expect(screen.getByRole('button', { name: 'Corte siguiente' })).toBeDisabled();
+    await press('Corte anterior');
+
+    expect(await screen.findByText('11 nov a 10 dic 2026')).toBeTruthy();
+    expect(screen.getByText('No hay compras en este corte.')).toBeTruthy();
+    expect(screen.queryByText('Café Ejemplo')).toBeNull();
+    await press('Corte siguiente');
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+    expect(to(listOf(banamex, '&period=3'))).toHaveLength(1);
+    await press('Corte anterior');
+    await screen.findByText('11 nov a 10 dic 2026');
+    await press('Corte anterior');
+    expect(await screen.findByRole('button', { name: 'Corte anterior' })).toBeDisabled();
+  });
+
+  it('filters by card and category, and keeps the total of the period in view', async () => {
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [listed([bought])],
+      [listOf(banamex, `&cardId=${virtual!.id}`)]: [listed([bought], { total: '634.00' })],
+      [listOf(banamex, `&cardId=${virtual!.id}&category=NONE`)]: [listed([], { total: '0.00' })],
+    });
+    await open('/transactions');
+    await press('Tarjeta: Todas las tarjetas');
+    await choose('Tarjeta: Virtual, terminación 2 2 2');
+    expect(await screen.findByText(/^\$634\.00/)).toHaveTextContent('$634.00 de $8,450.20');
+    await press('Categoría: Todas las categorías');
+    await choose('Categoría: Sin categoría');
+
+    expect(await screen.findByText('Ninguna compra coincide con los filtros.')).toBeTruthy();
+    await press('Quitar filtros');
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Quitar filtros' })).toBeNull();
+  });
+
+  it('opens on the last account used, and shows the archived ones last', async () => {
+    const archived = { ...banamex, id: '0b7ad0b0-0000-4000-8000-000000000003', alias: 'Vieja', archived: true };
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accountsAfter({ accountId: banorte.id }, archived, banamex, banorte)],
+      [listOf(banorte)]: [listed([])],
+      [listOf(archived)]: [listed([{ ...bought, accountId: archived.id }])],
+    });
+    await open('/transactions');
+    await press('Cuenta: Oro · Banorte');
+    const names = screen.getAllByRole('radio', { name: /^Cuenta/ }).map((option) => option.props.accessibilityLabel);
+    expect(names).toEqual([
+      'Cuenta: Clásica · Banamex',
+      'Cuenta: Oro · Banorte',
+      'Cuenta: Vieja · Banamex (archivada)',
+    ]);
+    // Banorte has no cards, so there is nothing to filter by.
+    expect(screen.queryByRole('button', { name: /^Tarjeta:/ })).toBeNull();
+    await choose(/Vieja/);
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+  });
+
+  it('loads the next page after the first one', async () => {
+    const { to } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [listed([bought], { count: 2, nextCursor: 'next' })],
+      [listOf(banamex, '&cursor=next')]: [noAnswer, listed([{ ...bought, id: 'b', merchant: 'Otra' }], { count: 2 })],
+    });
+    await open('/transactions');
+    await press('Ver más');
+    expect(await screen.findByText(/No pudimos actualizar tus movimientos/)).toBeTruthy();
+    expect(screen.getByText('Café Ejemplo')).toBeTruthy();
+    await press('Ver más');
+
+    expect(await screen.findByText('Otra')).toBeTruthy();
+    expect(screen.getByText('Café Ejemplo')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ver más' })).toBeNull();
+    expect(to(listOf(banamex, '&cursor=next'))).toHaveLength(2);
+  });
+
+  it('ignores the answer of a filter that is no longer chosen', async () => {
+    const waiting = delayed();
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [listed([bought])],
+      [listOf(banamex, `&cardId=${physical!.id}`)]: [waiting.answer],
+      [listOf(banamex, `&cardId=${virtual!.id}`)]: [listed([{ ...bought, merchant: 'Con la virtual' }])],
+    });
+    await open('/transactions');
+    await press('Tarjeta: Todas las tarjetas');
+    await choose(/Física/);
+    expect(await screen.findByText('Actualizando tus movimientos…')).toBeTruthy();
+    expect(screen.queryByText('Café Ejemplo')).toBeNull();
+    await press(/^Tarjeta: Física/);
+    await choose(/Virtual/);
+    await screen.findByText('Con la virtual');
+    await act(async () => waiting.send(listed([{ ...bought, merchant: 'Con la física' }])));
+
+    expect(screen.getByText('Con la virtual')).toBeTruthy();
+    expect(screen.queryByText('Con la física')).toBeNull();
+  });
+
+  it.each([
+    ['no answer', noAnswer],
+    ['an error', problem(500)],
+    ['an unknown account', rejected(404)],
+  ])('says that it could not load after %s, and retries', async (_, failure) => {
+    const { answer } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [failure],
+    });
+    await open('/transactions');
+    expect(await screen.findByText(/No pudimos actualizar tus movimientos/)).toBeTruthy();
+    expect(screen.queryByText('No hay compras en este corte.')).toBeNull();
+    answer(listOf(banamex), listed([bought]));
+    await press('Reintentar');
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+    expect(screen.queryByText(/No pudimos actualizar/)).toBeNull();
+  });
+
+  it('shows the state of the accounts: loading, without network and none', async () => {
+    const waiting = delayed();
+    const { answer } = fakeServer({ ...person, [ROUTES.accounts]: [accounts()] });
+    await open();
+    await screen.findByText('Agrega tu tarjeta para empezar');
+    answer(ROUTES.accounts, waiting.answer);
+    await fireEvent.press(screen.getByLabelText('Movimientos, pestaña 2 de 4'));
+    expect((await screen.findAllByText('Conectando con el servidor…')).length).toBeGreaterThan(0);
+    await act(async () => waiting.send(problem(500)));
+    expect(await screen.findByText('Servidor no disponible')).toBeTruthy();
+    answer(ROUTES.accounts, accounts());
+    await press('Reintentar');
+    await press('Agregar mi tarjeta');
+    expect(await screen.findByLabelText('Nombre de la cuenta')).toBeTruthy();
+  });
+
+  it('keeps the same total as Inicio', async () => {
+    const account = { ...banamex, spent: '142.50', currentPeriod: period };
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(account)],
+      [listOf(banamex)]: [listed([bought], { spent: '142.50', total: '142.50' })],
+    });
+    await open();
+    expect(await screen.findByText('$142.50')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Movimientos, pestaña 2 de 4'));
+    expect(await screen.findByText('1 movimiento')).toBeTruthy();
+    expect(screen.getAllByText('$142.50')).toHaveLength(2);
+  });
+});
