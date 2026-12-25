@@ -2,9 +2,9 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import type { LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { CategoryFilter, CreditAccount, Transaction, TransactionList } from '../api/generated';
+import type { CategoryFilter, CreditAccount, StatementPeriod, Transaction, TransactionList } from '../api/generated';
 import { NoAccounts } from '../cards/NoAccounts';
 import { BANKS, cardName, options, spokenCard } from '../cards/labels';
 import { useAccounts } from '../cards/useAccounts';
@@ -21,6 +21,7 @@ import { ExpandableChoice } from '../ui/ExpandableChoice';
 import { pesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useAnnouncement } from '../ui/useAnnouncement';
 import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { CategoryIcon } from './CategoryIcon';
@@ -28,6 +29,7 @@ import { NO_CATEGORY } from './PurchaseFields';
 import { CATEGORIES } from './categories';
 import { useTransactions, type TransactionQuery } from './useTransactions';
 
+const NO_MORE = 'No pudimos cargar más movimientos. Inténtalo de nuevo.';
 const NOT_UPDATED = 'No pudimos actualizar tus movimientos. Quizá no veas los últimos cambios.';
 
 const ALL = 'ALL';
@@ -107,9 +109,15 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
     () => ({ accountId, period, cardId, category }),
     [accountId, period, cardId, category],
   );
-  const { list, failure, loading, retry, more } = useTransactions(session, query);
-  const slow = useSlow(loading && !list);
+  const { list, failure, loading, paging, retry, more } = useTransactions(session, query);
+  const slow = useSlow(loading);
   const filtered = cardId !== null || category !== null;
+  const refreshing = loading && !paging;
+  const problem = paging ? null : failure;
+  const connection = problem && CONNECTION_MESSAGES[problem];
+  // Without a list nothing is out of date: there is nothing to see.
+  const text = connection && !list ? `${connection.title}. ${connection.detail}` : NOT_UPDATED;
+  useAnnouncement(slow ? SLOW_MESSAGE : list && !loading ? summaryOf(list, filtered) : null);
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
@@ -126,7 +134,13 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
           value={accountId}
         />
       )}
-      {list && <Period list={list} onChange={(next) => onChoose({ accountId, period: next })} />}
+      <Period
+        chosen={period}
+        current={account.currentPeriod}
+        failed={failure !== null}
+        list={list}
+        onChange={(next) => onChoose({ accountId, period: next })}
+      />
       {cards.length > 0 && (
         <ExpandableChoice
           label="Tarjeta"
@@ -154,8 +168,16 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
         placeholder=""
         value={category ?? ALL}
       />
-      <Banner message={failure || onRetryAccounts ? { text: NOT_UPDATED, failed: true } : null} />
-      {(failure || onRetryAccounts) && (
+      {filtered && (
+        <Button
+          compact
+          kind="secondary"
+          label="Quitar filtros"
+          onPress={() => onChoose({ cardId: null, category: null })}
+        />
+      )}
+      <Banner message={problem || onRetryAccounts ? { text, failed: true } : null} />
+      {(problem || onRetryAccounts) && (
         <Button
           compact
           kind="secondary"
@@ -166,7 +188,12 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
           }}
         />
       )}
-      {loading && <Text style={styles.note}>{slow ? SLOW_MESSAGE : 'Actualizando tus movimientos…'}</Text>}
+      {refreshing && (
+        <View style={styles.loading}>
+          <ActivityIndicator accessibilityElementsHidden color={colors.primary} />
+          <Text style={[styles.note, styles.rowText]}>{slow ? SLOW_MESSAGE : 'Actualizando tus movimientos…'}</Text>
+        </View>
+      )}
       {list && (
         <>
           <Summary filtered={filtered} list={list} />
@@ -176,17 +203,15 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
               {filtered ? 'Ninguna compra coincide con los filtros.' : 'No hay compras en este corte.'}
             </Text>
           )}
-          {filtered && (
-            <Button
-              compact
-              kind="secondary"
-              label="Quitar filtros"
-              onPress={() => onChoose({ cardId: null, category: null })}
-            />
-          )}
           <Days account={account} list={list} onTransaction={onTransaction} />
+          {paging && <Banner message={failure ? { text: NO_MORE, failed: true } : null} />}
           {list.nextCursor && (
-            <Button disabled={loading} kind="secondary" label="Ver más" onPress={more} />
+            <Button
+              disabled={loading}
+              kind="secondary"
+              label={loading && paging ? 'Cargando…' : 'Ver más'}
+              onPress={more}
+            />
           )}
         </>
       )}
@@ -194,11 +219,24 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
   );
 }
 
-/** Null is the open period, also when it closes and another one opens. */
-function Period({ list: { period }, onChange }: { list: TransactionList; onChange: (period: number | null) => void }) {
-  const { number, start, cutoff, confirmed, open } = period;
-  const range = dateRange(start, cutoff);
-  const name = `${open ? 'Corte actual' : 'Corte anterior'}${confirmed ? '' : ', fecha estimada'}`;
+interface PeriodProps {
+  /** Null while it is not loaded. The arrows stay, so that nobody gets stuck in a period that fails. */
+  list: TransactionList | null;
+  /** Null for the open one. */
+  chosen: number | null;
+  current: StatementPeriod;
+  failed: boolean;
+  onChange: (period: number | null) => void;
+}
+
+function Period({ list, chosen, current, failed, onChange }: PeriodProps) {
+  const known = list?.period ?? (chosen === null ? current : null);
+  const number = known?.number ?? chosen ?? current.number;
+  const open = list ? list.period.open : number >= current.number;
+  const range = known ? dateRange(known.start, known.cutoff) : failed ? 'Corte sin cargar' : 'Cargando corte…';
+  const name = `${open ? 'Corte actual' : 'Corte cerrado'}${!known || known.confirmed ? '' : ', fecha estimada'}`;
+  // Null follows the open one, also when it closes and another one opens.
+  const next = () => onChange(number + 1 >= current.number ? null : number + 1);
   return (
     <View style={styles.period}>
       <Arrow
@@ -211,7 +249,7 @@ function Period({ list: { period }, onChange }: { list: TransactionList; onChang
         <Text style={styles.range}>{range}</Text>
         <Text style={styles.periodName}>{name}</Text>
       </View>
-      <Arrow disabled={open} icon={ChevronRight} label="Corte siguiente" onPress={() => onChange(number + 1)} />
+      <Arrow disabled={open} icon={ChevronRight} label="Corte siguiente" onPress={next} />
     </View>
   );
 }
@@ -238,14 +276,20 @@ function Arrow({ icon: Icon, label, disabled, onPress }: ArrowProps) {
   );
 }
 
-function Summary({ list: { count, total, spent }, filtered }: { list: TransactionList; filtered: boolean }) {
+const countOf = ({ count }: TransactionList) => (count === 1 ? '1 movimiento' : `${count} movimientos`);
+
+/** For VoiceOver, after another period or filter. */
+const summaryOf = (list: TransactionList, filtered: boolean) =>
+  `${countOf(list)}, ${pesos(list.total)}${filtered ? ` de ${pesos(list.spent)}` : ''}`;
+
+function Summary({ list, filtered }: { list: TransactionList; filtered: boolean }) {
   const largeText = useLargeText();
   return (
     <View accessible style={[styles.summary, largeText && styles.stacked]}>
-      <Text style={styles.count}>{count === 1 ? '1 movimiento' : `${count} movimientos`}</Text>
+      <Text style={styles.count}>{countOf(list)}</Text>
       <Text style={styles.total}>
-        {pesos(total)}
-        {filtered && <Text style={styles.count}> de {pesos(spent)}</Text>}
+        {pesos(list.total)}
+        {filtered && <Text style={styles.count}> de {pesos(list.spent)}</Text>}
       </Text>
     </View>
   );
@@ -347,8 +391,10 @@ const styles = StyleSheet.create({
     minHeight: minTouchTarget,
     paddingVertical: spacing.compact,
   },
-  rowContent: { alignItems: 'center', flex: 1, flexDirection: 'row', gap: spacing.small },
-  rowText: { flex: 1 },
+  loading: { alignItems: 'center', flexDirection: 'row', gap: spacing.small },
+  // A long amount goes below the merchant instead of leaving it without room.
+  rowContent: { alignItems: 'center', flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  rowText: { flexBasis: 120, flexGrow: 1, flexShrink: 1 },
   merchant: { ...typography.bodyStrong, color: colors.text },
   detail: { ...typography.small, color: colors.textMuted },
   amount: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },

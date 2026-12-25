@@ -93,14 +93,16 @@ function Summary({ detail: { transaction, period }, accounts }: { detail: Transa
   return (
     <>
       <View style={styles.heading}>
-        <Text style={styles.merchant}>{merchant}</Text>
-        <Text accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>
+        <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.merchant}>
+          {merchant}
+        </Text>
+        <Text accessibilityLabel={`${merchant}, ${pesos(amount)}`} accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>
           {pesos(amount)}
         </Text>
       </View>
       <Card>
         <Field label="Fecha" value={calendarDate(date)} />
-        <Field divided label="Cuenta" value={account ? `${account.alias}${account.archived ? ' (archivada)' : ''}` : ''} />
+        <Field divided label="Cuenta" value={account ? `${account.alias}${account.archived ? ' (archivada)' : ''}` : 'Cuenta no disponible'} />
         <Field
           divided
           label="Tarjeta"
@@ -206,7 +208,7 @@ interface EditorProps {
 }
 
 function Editor({ detail: { transaction }, accounts, form, message, purchase }: EditorProps) {
-  const { errors, change, stopEditing, save, working } = purchase;
+  const { errors, change, stopEditing, save, working, uncertain } = purchase;
   const saving = working !== null;
   // It can stay in its account, even if it is archived.
   const own = accounts.accounts.map((account) =>
@@ -217,7 +219,14 @@ function Editor({ detail: { transaction }, accounts, form, message, purchase }: 
   const original = formOf(transaction);
   const changed = (Object.keys(original) as (keyof PurchaseForm)[]).some((key) => original[key] !== form[key]);
   const leave = () =>
-    changed
+    uncertain
+      ? confirm(
+          'No sabemos si se guardó',
+          'Si sales, cargaremos los datos que tiene el servidor.',
+          'Salir',
+          stopEditing,
+        )
+      : changed
       ? confirm('¿Descartar tus cambios?', 'Lo que escribiste no se guardará.', 'Descartar', stopEditing)
       : stopEditing();
 

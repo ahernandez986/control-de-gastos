@@ -1,11 +1,14 @@
 import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 import { useFonts } from 'expo-font';
+import { AccessibilityInfo } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import { accounts, accountsAfter, banamex, banorte, bought, openPeriod, period, rejected } from './testing/accounts';
 import { ROUTES, notice, open, press, profile, storeSession } from './testing/app';
 import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
+import { SLOW_MESSAGE } from './ui/useSlow';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
@@ -76,11 +79,10 @@ describe('transactions', () => {
     const second = { number: 2, start: '2026-11-11', cutoff: '2026-12-10', confirmed: true, open: false };
     const { to } = fakeServer({
       ...person,
-      [ROUTES.accounts]: [accounts(banamex)],
+      [ROUTES.accounts]: [accounts({ ...banamex, currentPeriod: { ...period, number: 3 } })],
       [listOf(banamex)]: [listed([bought], { period: third })],
       [listOf(banamex, '&period=2')]: [listed([], { period: second, spent: '0.00', total: '0.00' })],
       [listOf(banamex, '&period=1')]: [listed([], { period: { ...second, number: 1 } })],
-      [listOf(banamex, '&period=3')]: [listed([bought], { period: third })],
     });
     await open('/transactions');
     await screen.findByText('Café Ejemplo');
@@ -92,7 +94,8 @@ describe('transactions', () => {
     expect(screen.queryByText('Café Ejemplo')).toBeNull();
     await press('Corte siguiente');
     expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
-    expect(to(listOf(banamex, '&period=3'))).toHaveLength(1);
+    // Without a number, so that it follows the open period.
+    expect(to(listOf(banamex)).length).toBeGreaterThan(1);
     await press('Corte anterior');
     await screen.findByText('11 nov a 10 dic 2026');
     await press('Corte anterior');
@@ -151,7 +154,7 @@ describe('transactions', () => {
     });
     await open('/transactions');
     await press('Ver más');
-    expect(await screen.findByText(/No pudimos actualizar tus movimientos/)).toBeTruthy();
+    expect(await screen.findByText(/No pudimos cargar más movimientos/)).toBeTruthy();
     expect(screen.getByText('Café Ejemplo')).toBeTruthy();
     await press('Ver más');
 
@@ -185,22 +188,22 @@ describe('transactions', () => {
   });
 
   it.each([
-    ['no answer', noAnswer],
-    ['an error', problem(500)],
-    ['an unknown account', rejected(404)],
-  ])('says that it could not load after %s, and retries', async (_, failure) => {
+    ['no answer', noAnswer, /Sin conexión con el servidor/],
+    ['an error', problem(500), /Servidor no disponible/],
+    ['an unknown account', rejected(404), /Servidor no disponible/],
+  ])('says that it could not load after %s, and retries', async (_, failure, text) => {
     const { answer } = fakeServer({
       ...person,
       [ROUTES.accounts]: [accounts(banamex)],
       [listOf(banamex)]: [failure],
     });
     await open('/transactions');
-    expect(await screen.findByText(/No pudimos actualizar tus movimientos/)).toBeTruthy();
+    expect(await screen.findByText(text)).toBeTruthy();
     expect(screen.queryByText('No hay compras en este corte.')).toBeNull();
     answer(listOf(banamex), listed([bought]));
     await press('Reintentar');
     expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
-    expect(screen.queryByText(/No pudimos actualizar/)).toBeNull();
+    expect(screen.queryByText(text)).toBeNull();
   });
 
   it('shows the state of the accounts: loading, without network and none', async () => {
@@ -217,6 +220,50 @@ describe('transactions', () => {
     await press('Reintentar');
     await press('Agregar mi tarjeta');
     expect(await screen.findByLabelText('Nombre de la cuenta')).toBeTruthy();
+  });
+
+  it('lets the person leave a period that does not load', async () => {
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts({ ...banamex, currentPeriod: { ...period, number: 2 } })],
+      [listOf(banamex)]: [listed([bought], { period: { ...openPeriod, number: 2 } })],
+      [listOf(banamex, '&period=1')]: [noAnswer],
+    });
+    await open('/transactions');
+    await screen.findByText('Café Ejemplo');
+    await press('Corte anterior');
+    expect(await screen.findByText('Corte sin cargar')).toBeTruthy();
+    await press('Corte siguiente');
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+  });
+
+  it('keeps an old list with a warning when it cannot be updated', async () => {
+    const { answer } = fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [listed([bought])],
+    });
+    await open('/transactions');
+    await screen.findByText('Café Ejemplo');
+    answer(listOf(banamex), noAnswer);
+    await act(async () => router.navigate('/settings'));
+    await act(async () => router.navigate('/transactions'));
+    expect(await screen.findByText(/No pudimos actualizar tus movimientos/)).toBeTruthy();
+    expect(screen.getByText('Café Ejemplo')).toBeTruthy();
+  });
+
+  it('says that the server is slow, and announces the result', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    const waiting = delayed();
+    fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)], [listOf(banamex)]: [waiting.answer] });
+    jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'setImmediate'] });
+    await open('/transactions');
+    await act(async () => jest.advanceTimersByTime(6000));
+    jest.useRealTimers();
+    expect(await screen.findByText(SLOW_MESSAGE)).toBeTruthy();
+    await act(async () => waiting.send(listed([bought])));
+    await screen.findByText('Café Ejemplo');
+    expect(announce).toHaveBeenCalledWith('1 movimiento, $8,450.20', { queue: true });
   });
 
   it('keeps the same total as Inicio', async () => {

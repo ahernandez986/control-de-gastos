@@ -26,12 +26,15 @@ export function useTransactions({ client }: Session, query: TransactionQuery | n
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<'offline' | 'unavailable' | null>(null);
   const [loading, setLoading] = useState(true);
+  /** Whether the last request asked for the next page, whose state goes at the end of the list. */
+  const [paging, setPaging] = useState(false);
   const latest = useRef(0);
 
   const request = useCallback(
     async (wanted: TransactionQuery, previous?: TransactionList) => {
       const attempt = ++latest.current;
       setLoading(true);
+      setPaging(previous !== undefined);
       setFailure(null);
       const { accountId, period, cardId, category } = wanted;
       const result = await callApi(
@@ -79,5 +82,5 @@ export function useTransactions({ client }: Session, query: TransactionQuery | n
     }
   }, [list, query, request]);
 
-  return { list, failure, loading, retry: load, more };
+  return { list, failure, loading, paging, retry: load, more };
 }
