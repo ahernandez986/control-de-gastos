@@ -38,6 +38,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Movimientos` | Muestra una cuenta y un corte a la vez, con flechas para ver los anteriores. Los filtros por tarjeta y categoría son listas plegadas | Su total es el de Inicio. Las listas pasan de 10 opciones y se leen bien con letra grande |
 | `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. MSI, devoluciones y canceladas llegan con su tarea |
 | `Movimientos` | Con un filtro, el total dice "$634.00 de $8,450.20" | El total del corte sigue a la vista |
+| `Movimientos` | El icono de cada compra mide 36 pt y la tarjeta conserva su margen de 20 pt | Son las medidas del resto de la app |
 | `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente. MSI llega en la Fase 4 |
 | `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. Todas las compras se capturan a mano por ahora |
 | `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
