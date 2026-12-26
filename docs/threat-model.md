@@ -4,8 +4,8 @@ Se actualiza al cerrar cada fase. **Implementado** indica la tarea que lo compru
 
 ## Activos y límites de confianza
 
-- **Activos:** cuentas de crédito y tarjetas, con su nombre, terminación, fechas y límite de gasto; compras y devoluciones; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud.
-- **Límites de confianza:** el iPhone (Atajos y la app en Expo Go), internet, el backend en Render, la base en Neon, Google como proveedor de identidad, Gemini y GitHub con su CI.
+- **Activos:** cuentas de crédito y tarjetas, con su nombre, terminación, fechas y límite de gasto; compras y devoluciones; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud. El DSN de Sentry no es un secreto: solo permite enviar errores.
+- **Límites de confianza:** el iPhone (Atajos y la app en Expo Go), internet, el backend en Render, la base en Neon, Google como proveedor de identidad, Gemini, Sentry y GitHub con su CI.
 - **Fuera de alcance:** el banco y sus credenciales, que la app nunca pide, y un iPhone con jailbreak.
 
 ```mermaid
@@ -20,6 +20,7 @@ flowchart LR
   API -->|OIDC| G
   API -->|TLS| DB[(Neon)]
   API -->|solo el comercio| AI[Gemini]
+  API -->|tipo y lugar del error| ER[Sentry]
   GH[GitHub y CI] -->|despliegue| API
 ```
 
@@ -48,7 +49,7 @@ flowchart LR
 | I | El permiso para borrar la cuenta, o el nombre y el correo, quedan guardados en el teléfono | Solo viven en memoria. El Keychain guarda los tokens y si la sesión es un demo | Implementado (2.16) |
 | R | La app dice que la cuenta se borró cuando no fue así, o al revés | Solo lo afirma con la respuesta del servidor. Si se pierde, lo dice y permite comprobarlo | Implementado (2.16) |
 | E | Quien toma el iPhone desbloqueado cierra las demás sesiones para que su dueño no lo note en otro dispositivo | La app pide el código del iPhone antes de cerrarlas. Riesgo restante: lo comprueba el teléfono, así que no detiene a quien robe un token y llame directo a la API. Un iPhone sin código no lo pide | Implementado (2.18) |
-| R | Un ataque contra el login pasa sin dejar rastro | Cada rechazo suma a una métrica por tipo y deja como máximo una línea por minuto y tipo en el log, con cuántos hubo. Nunca dice quién ni con qué. Riesgo restante: nadie recibe una alerta; el log de Render se revisa a mano. Sentry (3.11) avisará de errores, no de estos rechazos | Implementado (2.18) |
+| R | Un ataque contra el login pasa sin dejar rastro | Cada rechazo suma a una métrica por tipo y deja como máximo una línea por minuto y tipo en el log, con cuántos hubo. Nunca dice quién ni con qué. Riesgo restante: nadie recibe una alerta de estos rechazos; el log de Render se revisa a mano. Sentry solo avisa de errores inesperados | Implementado (2.18) |
 | S | Alguien entra con Google y no termina el canje, y su nombre y correo quedan guardados sin aceptar el aviso | La purga lo borra desde las 24 horas, cuando ya no tiene códigos ni sesiones ([RA-05](#ra-05-filas-demo-vencidas-que-tardan-en-borrarse)) | Implementado (2.11) |
 | R | El usuario niega un inicio de sesión o una revocación | Eventos de seguridad sin datos sensibles, guardados 90 días y visibles en la pantalla Seguridad. Excepción: si alguien nunca aceptó el aviso y se queda sin sesiones, la purga borra su usuario y sus eventos desde las 24 horas, incluso el aviso de un token reutilizado. Los de un demo también se borran con él, desde las 24 horas. | Registro, consulta y purga: implementado (2.11). Reautenticación y cuenta borrada: implementado (2.14). Pantalla: implementado (2.16) |
 | I | Un token aparece en una URL, un log o el almacenamiento del teléfono | Nunca en la URL de regreso ni en logs; solo en SecureStore, ligado al servidor que los emitió, y no se pueden restaurar en otro teléfono; el de renovación se guarda como hash. Una prueba falla si la app usa otro almacenamiento o escribe en el log | Backend: implementado (2.9). App: implementado (2.15) |
@@ -148,6 +149,9 @@ flowchart LR
 | R | No queda rastro del borrado de una cuenta | Evento de seguridad con `user_id`, sesión y dispositivo nulos, guardado 90 días. Dice que se borró una cuenta y cuándo, no cuál ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)) | Implementado (2.14) |
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
+| I | Un error enviado a Sentry lleva datos de una persona | Cada evento se arma con una lista cerrada de campos: tipo del error, lugar en el código, versión, entorno, fecha e identificador. La librería nunca recibe la excepción, y lo que agrega por su cuenta se descarta. Una prueba lee los bytes que salen ([ADR 0015](adr/0015-monitoreo-de-errores.md)) | Backend: implementado (3.11) |
+| R | El servidor falla y nadie se entera | Sentry avisa por correo de los errores inesperados en peticiones, al guardar un login, en la purga y en los eventos entre módulos. Riesgo restante: no avisa de los pocos 500 que Spring responde por su cuenta, ni si el servidor está caído, sin memoria o no arranca, ni si Sentry falla | Implementado (3.11) |
+| D | Alguien repite un error, o usa el DSN, para agotar los 5,000 avisos gratuitos del mes | El backend envía el mismo error una vez por hora, y su DSN solo está en Render. Riesgo restante: quien obtenga el DSN envía directo a Sentry, sin ese límite. Se reemplaza en Sentry. Agotada la cuota, los errores solo quedan en el log de Render; no hay costo | Implementado (3.11) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
 | E | Inyección SQL | Consultas parametrizadas. Los módulos usan `JdbcClient` o `NamedParameterJdbcOperations` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14), `cards` (3.3, 3.4, 3.8) y `transactions` (3.5 a 3.10); el resto, Fase 3 |
 | E | Un fallo en la app daña el esquema | Flyway migra con el rol dueño de la base; la app usa otro rol que solo lee y escribe datos, sin acceso al historial de migraciones. Spring Modulith no crea tablas por su cuenta. El arranque falla si el rol de la app no existe. `DatabaseRolesTests` lo comprueba. Riesgo restante: Flyway corre al arrancar, así que la contraseña del rol de migraciones está en el proceso de la app; quien ejecute código ahí obtiene ese rol, que solo es dueño de esta base y no pertenece a `neon_superuser` | Implementado (1.13); en Neon, al configurar el rol |
@@ -248,15 +252,16 @@ flowchart LR
 
 ### RP-02: texto sensible en eventos guardados o en logs
 
-- **Estado:** controles implementados en la tarea 1.6.
+- **Estado:** controles implementados en las tareas 1.6 y 3.11.
 - **Riesgo:** los eventos entre módulos se guardan en PostgreSQL hasta procesarse. Si llevaran el texto de una notificación, sobreviviría al borrado de 30 días. Un error de la base también podría copiarlo a los logs.
 - **Controles:**
   - Los eventos son `record` con campos `UUID`. Las reglas de arquitectura lo comprueban en CI.
   - Los eventos terminados se borran.
   - El detalle de los errores de PostgreSQL, que puede incluir valores de la fila, no se registra.
   - Los mensajes de los errores inesperados en peticiones web se ocultan antes de llegar a los logs y a la respuesta. Se conservan el tipo de error y su ubicación en el código.
-- **Riesgo restante:** un evento que siempre falla queda guardado sin fecha límite, solo con su identificador. No habrá una cola de errores: el dueño la quitó del alcance el 26 de diciembre de 2026. El mensaje de un error en un listener sí llega a los logs, y un mensaje escrito en el código podría incluir texto; revisarlo en cada PR. El mensaje principal de PostgreSQL también puede citar un valor inválido; validar antes de convertir texto en SQL.
-- **Verificación:** `OutboxTests`, `ArchitectureTests` y `ContractTests`.
+  - Si falla un listener, el log dice cuál y el tipo del error, sin su mensaje.
+- **Riesgo restante:** un evento que siempre falla queda guardado sin fecha límite, solo con su identificador. No habrá una cola de errores: el dueño la quitó del alcance el 26 de diciembre de 2026. El mensaje principal de PostgreSQL puede citar un valor inválido; validar antes de convertir texto en SQL.
+- **Verificación:** `OutboxTests`, `ArchitectureTests`, `ContractTests` y `ErrorReportsTests`.
 
 ### RP-03: robo de `SONAR_TOKEN` en CI
 

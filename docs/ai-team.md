@@ -112,6 +112,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Fase 3: el aviso pasa a la versión 3. Suma devoluciones, tipo de tarjeta, cortes confirmados, fecha de inicio e historial de cambios, y deja de mencionar el límite de crédito |
 | 24 dic 2026 | Fase 3: una cuenta archivada se puede restaurar. La terminación de una tarjeta solo se corrige sin movimientos; después se reemplaza. El banco y la fecha de inicio quedan fijos |
 | 26 dic 2026 | Fase 3: el demo empieza con dos cuentas inventadas, una al 78 % de su límite, y guarda 200 movimientos en total. Su franja dice que los datos son inventados |
+| 26 dic 2026 | Fase 3: Sentry con sus datos en Estados Unidos, y el aviso pasa a la versión 4. Los errores de la app irán directo a Sentry, que ve la IP al recibirlos, y el aviso lo dice |
 | 26 dic 2026 | Fases 4 a 7: recortar el alcance para tener una app sencilla, agregar un demo web y conservar DPoP en la Fase 8 ([detalle](#alcance-de-las-fases-4-a-8)) |
 
 ## Revisiones y hallazgos
@@ -801,3 +802,25 @@ El demo abre con dos cuentas inventadas y 26 movimientos, con fechas calculadas 
 | `qa` | Ninguna prueba repetía una petición con el demo lleno | Agregada: responde con la compra ya guardada |
 | `security` | El modelo de amenazas no mencionaba la inserción por lotes | Corregido |
 | `product` | La suscripción se cobraba dos veces en 21 días | Se repite cerca de un mes después |
+
+### Sentry en el backend y versión 4 del aviso (tarea 3.11, primer PR)
+
+El backend avisa por correo de los errores inesperados, sin mensajes ni datos de nadie ([ADR 0015](adr/0015-monitoreo-de-errores.md)). La versión 4 del aviso nombra a Sentry, dice que Gemini solo recibe el comercio y explica las 24 horas del demo. El dueño aprobó antes el texto, la región y el envío directo desde la app, que llega en otro PR.
+
+**Una dependencia nueva,** la librería base de Sentry. Sin rutas, tablas ni cambios en el contrato.
+
+**Un riesgo anterior que se cerró.** RP-02 aceptaba que el mensaje de un error en un listener llegara al log, porque lo escribe Spring Modulith. Ahora el log solo dice qué listener falló y el tipo del error.
+
+**Memoria.** Con el límite de 512 MB: 199 MB antes, 187 MB con Sentry apagado y 191 MB encendido. La diferencia es menor que la variación entre arranques.
+
+**Reglas rotas a propósito.** Nueve, y todas se detectaron.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa`, `security` | Si la base falla al guardar un login, la persona vuelve a la app con un error y nadie recibe aviso | Se reporta, con su prueba |
+| `qa` | La utilidad de Spring que reconoce un teléfono desconectado también acepta una conexión perdida con la base, y no termina si un error se causa a sí mismo | Reemplazada por una comprobación propia. Las dos sospechas se confirmaron |
+| `qa` | Ninguna prueba mandaba un cuerpo en la petición que falla | Agregada |
+| `security` | El límite por hora no cubre a quien tenga el DSN, y algunos 500 los responde Spring | Riesgos documentados |
+| `product` | La guía no decía cómo preparar el proyecto en Sentry ni que un error repetido puede no mandar otro correo | Corregida |

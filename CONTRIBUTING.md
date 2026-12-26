@@ -152,6 +152,7 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 | `AUTH_APP_REDIRECT_URIS` | Addresses of the app that can receive a login code |
 | `AUTH_ALLOWED_EMAILS` | The only people who can sign in; see [Authorized emails](#authorized-emails) |
 | `PRIVACY_CONTACT_EMAIL` | The public contact of the [privacy notice](#privacy-notice) |
+| `SENTRY_DSN` | Where unexpected errors are sent; see [Error alerts](#error-alerts) |
 
 Create the application role with SQL, not in the Neon Console: roles created in the console or API join `neon_superuser`. Leave the password out of the statement and generate it with **Reset password** in the console, so it is not kept in the SQL history. The migration role must not belong to `neon_superuser` either.
 
@@ -215,6 +216,19 @@ A rejected attempt leaves no data of the person. Like every other rejected login
 3. When it is deployed, everyone must accept the new version before using the app again. Without it, the API only allows reading the notice and the profile, accepting it, signing out, refreshing, and deleting the account. While Render replaces the previous version, that one may still record the old notice; the person is simply asked to accept again.
 
 A new route needs the current notice by default. The exceptions are in `SecurityConfiguration`, and a test compares them with the 403 responses of the contract.
+
+### Error alerts
+
+With `SENTRY_DSN`, the backend sends unexpected errors to [Sentry](https://sentry.io), which emails the owner ([ADR 0015](docs/adr/0015-monitoreo-de-errores.md)). Without it, which is how it runs locally, in the tests and in CI, nothing is sent. The application does not start with a DSN that is not valid.
+
+- An event only carries the types of the error and of its causes, where they happened in the code, the release, the environment, the time, an identifier, the level, the platform and the name of the library. Never add another field without changing the privacy notice.
+- The same error is sent once per hour. Render writes all of them in its log, also without their messages.
+- To report an error that the code catches, call `ErrorReports.unexpected`. Never use the Sentry library directly.
+- It does not warn when the service is down, does not start or runs out of memory, nor when the monthly quota is used up.
+
+**The project in Sentry.** The organization keeps its data in the United States, which the privacy notice says and cannot be changed later. Before setting the DSN, turn on **Prevent Storing of IP Addresses** in *Settings → Security & Privacy*. The DSN is in *Project settings → Client Keys*; it can only send errors, but do not publish it.
+
+**To check that the alert arrives**, set `SENTRY_TEST_ALERT=true` in Render and deploy: each start sends one invented `TestAlertException`. Sentry groups equal errors and may send only one email for them: if none arrives, look for the event in Sentry, and resolve the issue before trying again. Remove the variable afterwards, because the service starts again every time that it wakes up.
 
 ### Signing keys
 
