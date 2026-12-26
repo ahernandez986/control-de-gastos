@@ -28,13 +28,13 @@ public class TransactionViews {
 
 	private final AccountDays accounts;
 
-	private final PurchaseRules rules;
+	private final MovementRules rules;
 
 	private final TransactionStore transactions;
 
 	private final Clock clock;
 
-	TransactionViews(CurrentSessions sessions, AccountDays accounts, PurchaseRules rules,
+	TransactionViews(CurrentSessions sessions, AccountDays accounts, MovementRules rules,
 			TransactionStore transactions, Clock clock) {
 		this.sessions = sessions;
 		this.accounts = accounts;
@@ -78,7 +78,7 @@ public class TransactionViews {
 		}
 		Stored last = found.get(PAGE - 1);
 		return new Page(today, period, totals, found.subList(0, PAGE),
-				new Cursor(last.purchase().date(), last.createdAt(), last.id()));
+				new Cursor(last.movement().date(), last.createdAt(), last.id()));
 	}
 
 	/** @throws TransactionNotFoundException if it is not of the user */
@@ -86,11 +86,11 @@ public class TransactionViews {
 	public Detail find(UUID userId, UUID sessionId, UUID id) {
 		sessions.requireOpen(userId, sessionId);
 		Stored stored = transactions.find(userId, id).orElseThrow(TransactionNotFoundException::new);
-		return new Detail(stored, rules.periodOf(userId, stored.purchase(), today()), transactions.changesOf(userId, id));
+		return new Detail(stored, rules.periodOf(userId, stored.movement(), today()), transactions.changesOf(userId, id));
 	}
 
 	private LocalDate today() {
-		return LocalDate.ofInstant(clock.instant(), PurchaseRules.ZONE);
+		return LocalDate.ofInstant(clock.instant(), MovementRules.ZONE);
 	}
 
 }

@@ -7,14 +7,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import io.github.ahernandez986.gastos.transactions.domain.InvalidPurchaseException.Reason;
+import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException.Reason;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-class PurchaseTests {
+class MovementTests {
 
 	private static final UUID ACCOUNT = UUID.randomUUID();
 
@@ -74,23 +74,23 @@ class PurchaseTests {
 	@Test
 	void theAccountTheMerchantAndTheDateAreRequired() {
 		BigDecimal amount = BigDecimal.ONE;
-		assertRejected(() -> new Purchase(null, null, amount, MERCHANT, DATE, null), Reason.INVALID_DATA);
-		assertRejected(() -> new Purchase(ACCOUNT, null, amount, null, DATE, null), Reason.INVALID_DATA);
-		assertRejected(() -> new Purchase(ACCOUNT, null, amount, MERCHANT, null, null), Reason.INVALID_DATA);
+		assertRejected(() -> new Movement(null, null, amount, MERCHANT, DATE, null), Reason.INVALID_DATA);
+		assertRejected(() -> new Movement(ACCOUNT, null, amount, null, DATE, null), Reason.INVALID_DATA);
+		assertRejected(() -> new Movement(ACCOUNT, null, amount, MERCHANT, null, null), Reason.INVALID_DATA);
 	}
 
 	@Test
 	void nothingPrintsWhatThePersonWrote() {
-		assertThat(purchase(BigDecimal.TEN)).hasToString("Purchase");
+		assertThat(purchase(BigDecimal.TEN)).hasToString("Movement");
 		assertThat(MERCHANT).hasToString("Merchant");
 	}
 
-	private static Purchase purchase(BigDecimal amount) {
-		return new Purchase(ACCOUNT, null, amount, MERCHANT, DATE, null);
+	private static Movement purchase(BigDecimal amount) {
+		return new Movement(ACCOUNT, null, amount, MERCHANT, DATE, null);
 	}
 
 	private static void assertRejected(ThrowingCallable attempt, Reason reason) {
-		assertThatExceptionOfType(InvalidPurchaseException.class).isThrownBy(attempt)
+		assertThatExceptionOfType(InvalidMovementException.class).isThrownBy(attempt)
 			.satisfies(ex -> assertThat(ex.reason()).isEqualTo(reason))
 			.withMessage(reason.name());
 	}

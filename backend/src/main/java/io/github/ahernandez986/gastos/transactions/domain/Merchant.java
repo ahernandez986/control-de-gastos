@@ -3,7 +3,7 @@ package io.github.ahernandez986.gastos.transactions.domain;
 import java.text.Normalizer;
 import java.util.regex.Pattern;
 
-import io.github.ahernandez986.gastos.transactions.domain.InvalidPurchaseException.Reason;
+import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException.Reason;
 
 /**
  * Where a purchase was made, as the person writes it. It is free text, so it cannot hold the number of a
@@ -23,13 +23,13 @@ public record Merchant(String value) {
 	private static final Pattern VISIBLE = Pattern.compile("[\\p{L}\\p{N}\\p{P}\\p{S}]");
 
 	public Merchant {
-		InvalidPurchaseException.require(value != null);
+		InvalidMovementException.require(value != null);
 		value = value.strip();
-		InvalidPurchaseException.require(
+		InvalidMovementException.require(
 				value.codePointCount(0, value.length()) <= MAX_LENGTH && PRINTABLE.matcher(value).matches());
-		InvalidPurchaseException.require(VISIBLE.matcher(value).find());
+		InvalidMovementException.require(VISIBLE.matcher(value).find());
 		if (digits(value) >= CARD_NUMBER_DIGITS) {
-			throw new InvalidPurchaseException(Reason.MERCHANT_NOT_ALLOWED);
+			throw new InvalidMovementException(Reason.MERCHANT_NOT_ALLOWED);
 		}
 	}
 

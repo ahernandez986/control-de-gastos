@@ -16,7 +16,7 @@ import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
-import io.github.ahernandez986.gastos.transactions.domain.Purchase;
+import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -130,7 +130,7 @@ class JdbcTransactionStore implements TransactionStore {
 
 	@Override
 	public void add(UUID userId, UUID requestId, Stored transaction) {
-		Purchase purchase = transaction.purchase();
+		Movement movement = transaction.movement();
 		jdbc.sql("""
 				INSERT INTO transactions (id, user_id, request_id, account_id, card_id, amount, merchant, date, category,
 				                          created_at)
@@ -139,19 +139,19 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("id", transaction.id())
 			.param("userId", userId)
 			.param("requestId", requestId)
-			.param("accountId", purchase.accountId())
-			.param("cardId", purchase.cardId())
-			.param("amount", purchase.amount())
-			.param("merchant", purchase.merchant().value())
-			.param("date", purchase.date())
-			.param("category", purchase.category() == null ? null : purchase.category().name())
+			.param("accountId", movement.accountId())
+			.param("cardId", movement.cardId())
+			.param("amount", movement.amount())
+			.param("merchant", movement.merchant().value())
+			.param("date", movement.date())
+			.param("category", movement.category() == null ? null : movement.category().name())
 			.param("now", transaction.createdAt().atOffset(ZoneOffset.UTC))
 			.update();
 	}
 
 	@Override
 	public void update(UUID userId, Stored transaction, List<FieldChange> changes, Instant now) {
-		Purchase purchase = transaction.purchase();
+		Movement movement = transaction.movement();
 		jdbc.sql("""
 				UPDATE transactions
 				SET version = :version, account_id = :accountId, card_id = :cardId, amount = :amount,
@@ -161,12 +161,12 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("id", transaction.id())
 			.param("userId", userId)
 			.param("version", transaction.version())
-			.param("accountId", purchase.accountId())
-			.param("cardId", purchase.cardId())
-			.param("amount", purchase.amount())
-			.param("merchant", purchase.merchant().value())
-			.param("date", purchase.date())
-			.param("category", purchase.category() == null ? null : purchase.category().name())
+			.param("accountId", movement.accountId())
+			.param("cardId", movement.cardId())
+			.param("amount", movement.amount())
+			.param("merchant", movement.merchant().value())
+			.param("date", movement.date())
+			.param("category", movement.category() == null ? null : movement.category().name())
 			.update();
 		for (FieldChange change : changes) {
 			jdbc.sql("""
@@ -203,7 +203,7 @@ class JdbcTransactionStore implements TransactionStore {
 	private static Stored stored(ResultSet row) throws SQLException {
 		String category = row.getString("category");
 		return new Stored(row.getObject("id", UUID.class), row.getInt("version"),
-				new Purchase(row.getObject("account_id", UUID.class), row.getObject("card_id", UUID.class),
+				new Movement(row.getObject("account_id", UUID.class), row.getObject("card_id", UUID.class),
 						row.getBigDecimal("amount"), new Merchant(row.getString("merchant")),
 						row.getObject("date", LocalDate.class), category == null ? null : Category.valueOf(category)),
 				instant(row, "created_at"));

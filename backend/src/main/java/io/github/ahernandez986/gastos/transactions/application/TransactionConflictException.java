@@ -1,7 +1,7 @@
 package io.github.ahernandez986.gastos.transactions.application;
 
 /** The purchase is valid, but it cannot be recorded or edited like that now. */
-public class PurchaseConflictException extends RuntimeException {
+public class TransactionConflictException extends RuntimeException {
 
 	public enum Reason {
 
@@ -11,7 +11,7 @@ public class PurchaseConflictException extends RuntimeException {
 
 	private final Reason reason;
 
-	public PurchaseConflictException(Reason reason) {
+	public TransactionConflictException(Reason reason) {
 		super(reason.name());
 		this.reason = reason;
 	}
