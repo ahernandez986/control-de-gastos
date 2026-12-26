@@ -44,10 +44,12 @@ class JdbcTransactionHistory implements TransactionHistory {
 		List<LastUse> uses = jdbc.sql("""
 				SELECT t.account_id, t.card_id,
 				       coalesce(sum(CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END)
-				                FILTER (WHERE t.date BETWEEN p.first_day AND p.last_day), 0) AS spent
+				                FILTER (WHERE t.moved_to_period = p.period OR (t.moved_to_period IS NULL
+				                               AND t.date BETWEEN p.first_day AND p.last_day)), 0) AS spent
 				FROM transactions t
-				LEFT JOIN unnest(CAST(ARRAY[:accounts] AS UUID[]), CAST(ARRAY[:first] AS DATE[]),
-				                 CAST(ARRAY[:last] AS DATE[])) AS p (account_id, first_day, last_day)
+				LEFT JOIN unnest(CAST(ARRAY[:accounts] AS UUID[]), CAST(ARRAY[:periods] AS INTEGER[]),
+				                 CAST(ARRAY[:first] AS DATE[]), CAST(ARRAY[:last] AS DATE[]))
+				          AS p (account_id, period, first_day, last_day)
 				  ON p.account_id = t.account_id
 				WHERE t.user_id = :userId
 				GROUP BY t.account_id, t.card_id
@@ -55,6 +57,7 @@ class JdbcTransactionHistory implements TransactionHistory {
 				""")
 			.param("userId", userId)
 			.param("accounts", periods.stream().map(Days::accountId).toList())
+			.param("periods", periods.stream().map(Days::period).toList())
 			.param("first", periods.stream().map(Days::first).toList())
 			.param("last", periods.stream().map(Days::last).toList())
 			.query((row, index) -> {

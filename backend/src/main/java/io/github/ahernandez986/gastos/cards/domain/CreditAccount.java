@@ -67,6 +67,10 @@ public record CreditAccount(UUID id, int version, Bank bank, Alias alias, String
 		return terms.equals(terms()) ? schedule : schedule.withTerms(terms, today);
 	}
 
+	public CreditAccount withSchedule(PeriodSchedule changed) {
+		return next(alias, notificationEnding, spendingLimit, changed, archived, cards);
+	}
+
 	public CreditAccount withArchived(boolean archived) {
 		return next(alias, notificationEnding, spendingLimit, schedule, archived, cards);
 	}

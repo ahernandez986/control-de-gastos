@@ -11,7 +11,9 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import io.github.ahernandez986.gastos.cards.AccountCutoffs.MovedDays;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
@@ -96,7 +98,7 @@ class JdbcTransactionStore implements TransactionStore {
 				      FROM transactions t
 				      LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
 				      WHERE t.user_id = :userId AND t.account_id = :accountId
-				        AND t.date BETWEEN :first AND :last) AS period
+				        AND (t.moved_to_period = :period OR (t.moved_to_period IS NULL AND t.date BETWEEN :first AND :last))) AS period
 				""").query((row, index) -> new Totals(money(row, "spent"), row.getInt("matching_count"),
 				money(row, "matching")))
 			.single();
@@ -107,7 +109,8 @@ class JdbcTransactionStore implements TransactionStore {
 		return in(days, filter, """
 				SELECT t.*, p.category AS purchase_category FROM transactions t
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
-				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.date BETWEEN :first AND :last
+				WHERE t.user_id = :userId AND t.account_id = :accountId
+				  AND (t.moved_to_period = :period OR (t.moved_to_period IS NULL AND t.date BETWEEN :first AND :last))
 				  AND (CAST(:cardId AS UUID) IS NULL OR t.card_id = CAST(:cardId AS UUID))
 				  AND (CAST(:category AS TEXT) IS NULL OR coalesce(t.category, p.category, 'NONE') = :category)
 				  AND (CAST(:afterId AS UUID) IS NULL
@@ -129,10 +132,72 @@ class JdbcTransactionStore implements TransactionStore {
 		return jdbc.sql(sql)
 			.param("userId", days.userId())
 			.param("accountId", days.accountId())
+			.param("period", days.period())
 			.param("first", days.first())
 			.param("last", days.last())
 			.param("cardId", filter.cardId())
 			.param("category", name);
+	}
+
+	@Override
+	public Relocations relocated(UUID userId, UUID accountId, List<MovedDays> days, int limit) {
+		if (days.isEmpty()) {
+			return new Relocations(0, List.of());
+		}
+		AtomicInteger count = new AtomicInteger();
+		List<Relocated> newest = jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category, d.from_period, d.to_period, count(*) OVER () AS total
+				FROM transactions t
+				JOIN unnest(CAST(ARRAY[:first] AS DATE[]), CAST(ARRAY[:last] AS DATE[]), CAST(ARRAY[:from] AS INTEGER[]),
+				            CAST(ARRAY[:to] AS INTEGER[])) AS d (first_day, last_day, from_period, to_period)
+				  ON t.date BETWEEN d.first_day AND d.last_day
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.moved_to_period IS NULL
+				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
+				LIMIT :limit
+				""")
+			.param("userId", userId)
+			.param("accountId", accountId)
+			.param("first", days.stream().map(MovedDays::first).toList())
+			.param("last", days.stream().map(MovedDays::last).toList())
+			.param("from", days.stream().map(MovedDays::fromPeriod).toList())
+			.param("to", days.stream().map(MovedDays::toPeriod).toList())
+			.param("limit", limit)
+			.query((row, index) -> {
+				count.set(row.getInt("total"));
+				return new Relocated(stored(row), row.getInt("from_period"), row.getInt("to_period"));
+			})
+			.list();
+		return new Relocations(count.get(), newest);
+	}
+
+	@Override
+	public List<Stored> movedTo(UUID userId, UUID accountId, List<Integer> periods, int limit) {
+		return jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category FROM transactions t
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.moved_to_period IN (:periods)
+				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
+				LIMIT :limit
+				""")
+			.param("userId", userId)
+			.param("accountId", accountId)
+			.param("periods", periods)
+			.param("limit", limit)
+			.query((row, index) -> stored(row))
+			.list();
+	}
+
+	@Override
+	public int lastPeriodMovedTo(UUID userId, UUID accountId) {
+		return jdbc.sql("""
+				SELECT coalesce(max(moved_to_period), 0) FROM transactions
+				WHERE user_id = :userId AND account_id = :accountId
+				""")
+			.param("userId", userId)
+			.param("accountId", accountId)
+			.query(Integer.class)
+			.single();
 	}
 
 	@Override
@@ -185,7 +250,7 @@ class JdbcTransactionStore implements TransactionStore {
 		jdbc.sql("""
 				UPDATE transactions
 				SET version = :version, account_id = :accountId, card_id = :cardId, amount = :amount,
-				    merchant = :merchant, date = :date, category = :category
+				    merchant = :merchant, date = :date, category = :category, moved_to_period = :movedToPeriod
 				WHERE id = :id AND user_id = :userId
 				""")
 			.param("id", transaction.id())
@@ -197,6 +262,7 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("merchant", movement.merchant().value())
 			.param("date", movement.date())
 			.param("category", movement.category() == null ? null : movement.category().name())
+			.param("movedToPeriod", transaction.movedToPeriod())
 			.update();
 		for (FieldChange change : changes) {
 			jdbc.sql("""
@@ -237,7 +303,8 @@ class JdbcTransactionStore implements TransactionStore {
 				new Movement(row.getObject("account_id", UUID.class), row.getObject("card_id", UUID.class),
 						row.getBigDecimal("amount"), new Merchant(row.getString("merchant")),
 						row.getObject("date", LocalDate.class), category),
-				kind.linked() ? category(row.getString("purchase_category")) : category, instant(row, "created_at"));
+				kind.linked() ? category(row.getString("purchase_category")) : category,
+				row.getObject("moved_to_period", Integer.class), instant(row, "created_at"));
 	}
 
 	private static Category category(String name) {

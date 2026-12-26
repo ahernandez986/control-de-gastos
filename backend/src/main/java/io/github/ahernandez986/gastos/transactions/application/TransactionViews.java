@@ -60,13 +60,21 @@ public class TransactionViews {
 	public record Page(LocalDate today, AccountPeriod period, Totals totals, List<Stored> transactions, Cursor next) {
 	}
 
+	/** To the next period, or back to the one of its date. */
+	public enum Move {
+
+		NEXT, BACK
+
+	}
+
 	/**
+	 * @param move what the person can do with its period, or null if nothing
 	 * @param purchase the one of a refund, or null if it has none
 	 * @param refunds the ones of a purchase, the newest first
 	 * @param refundable what is left to refund of a purchase, or null in a refund
 	 * @param changes the newest first
 	 */
-	public record Detail(Stored transaction, AccountPeriod period, Stored purchase, List<Stored> refunds,
+	public record Detail(Stored transaction, AccountPeriod period, Move move, Stored purchase, List<Stored> refunds,
 			BigDecimal refundable, List<PastChange> changes) {
 
 		/** Records print their fields, and these are personal data. */
@@ -88,7 +96,7 @@ public class TransactionViews {
 		if (card != null && !period.cards().contains(card)) {
 			throw new AccountNotFoundException();
 		}
-		Days days = new Days(userId, query.accountId(), period.start(), period.cutoff());
+		Days days = new Days(userId, query.accountId(), period.number(), period.start(), period.cutoff());
 		Totals totals = transactions.totals(days, query.filter());
 		// One more than the page, to know whether there is another.
 		List<Stored> found = transactions.list(days, query.filter(), query.after(), PAGE + 1);
@@ -114,8 +122,15 @@ public class TransactionViews {
 		List<Stored> found = refund ? List.of() : transactions.refundsOf(userId, stored.id());
 		BigDecimal refundable = refund ? null
 				: new PurchaseRefunds(stored.movement(), found.stream().map(Stored::movement).toList()).refundable();
-		return new Detail(stored, rules.periodOf(userId, stored.movement(), today),
+		return new Detail(stored, rules.periodOf(userId, stored, today), moveOf(userId, stored),
 				refunds.purchaseOf(userId, stored.kind()), found, refundable, transactions.changesOf(userId, stored.id()));
+	}
+
+	private Move moveOf(UUID userId, Stored stored) {
+		if (stored.movedToPeriod() != null) {
+			return Move.BACK;
+		}
+		return rules.nextPeriodOf(userId, stored.movement()) == null ? null : Move.NEXT;
 	}
 
 	private LocalDate today() {

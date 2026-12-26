@@ -498,6 +498,28 @@ class PeriodScheduleTests {
 	}
 
 	/** Created on its first day. */
+	/** Every day, against the period that each schedule gives it. */
+	@ParameterizedTest
+	@CsvSource({ "2, 2027-07-12", "2, 2027-07-20", "2, 2027-06-20", "1, 2027-06-17", "2, 2027-07-15" })
+	void theMovedDaysAreTheOnesInAnotherPeriod(int period, LocalDate cutoff) {
+		PeriodSchedule schedule = open("2027-06-01", 15, NEXT_BUSINESS_DAY);
+		LocalDate today = date("2027-10-01");
+		PeriodSchedule changed = schedule.withConfirmedCutoff(period, cutoff, today);
+
+		List<PeriodSchedule.MovedDays> moved = schedule.movedDays(changed, today);
+
+		for (LocalDate day = date("2027-06-01"); !day.isAfter(today); day = day.plusDays(1)) {
+			LocalDate each = day;
+			int before = schedule.periodOf(day).number();
+			int after = changed.periodOf(day).number();
+			assertThat(moved.stream().filter(days -> !each.isBefore(days.first()) && !each.isAfter(days.last())))
+				.as(day.toString())
+				.hasSize(before == after ? 0 : 1)
+				.allSatisfy(days -> assertThat(List.of(days.fromPeriod(), days.toPeriod())).containsExactly(before, after));
+		}
+		assertThat(moved).allSatisfy(days -> assertThat(days.last()).isBeforeOrEqualTo(today));
+	}
+
 	private static PeriodSchedule open(String startsOn, int day, CutoffType type) {
 		return PeriodSchedule.open(date(startsOn), terms(day, type), date(startsOn), CALENDAR);
 	}

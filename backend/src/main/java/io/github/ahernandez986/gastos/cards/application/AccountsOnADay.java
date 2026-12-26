@@ -35,17 +35,22 @@ class AccountsOnADay implements AccountDays {
 			if (wanted < 1 || wanted > open) {
 				return Optional.empty();
 			}
-			StatementPeriod period = account.schedule().period(wanted);
-			return Optional.of(new AccountPeriod(wanted, period.start(), period.cutoff(), period.confirmed(),
-					wanted == open, cardsOf(account)));
+			return Optional.of(period(account, wanted, today));
 		});
+	}
+
+	static AccountPeriod period(CreditAccount account, int number, LocalDate today) {
+		StatementPeriod period = account.schedule().period(number);
+		return new AccountPeriod(number, period.start(), period.cutoff(), period.confirmed(), period.contains(today),
+				cardsOf(account));
 	}
 
 	private static AccountDay on(CreditAccount account, LocalDate day) {
 		PeriodSchedule schedule = account.schedule();
-		return new AccountDay(account.archived(), account.bank() == Bank.BANAMEX,
-				cardsOf(account),
-				day.isBefore(schedule.startsOn()) ? null : schedule.periodOf(day).number());
+		StatementPeriod period = day.isBefore(schedule.startsOn()) ? null : schedule.periodOf(day);
+		return new AccountDay(account.archived(), account.bank() == Bank.BANAMEX, cardsOf(account),
+				period == null ? null : period.number(),
+				period != null && period.confirmed() && period.isNearCutoff(day));
 	}
 
 	private static Set<UUID> cardsOf(CreditAccount account) {

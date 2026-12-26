@@ -36,8 +36,11 @@ public interface AccountDays {
 	 * @param needsCard whether everything recorded in it says its card
 	 * @param cards also the inactive ones
 	 * @param periodNumber the period of that day, or null if the account had not started
+	 * @param nearConfirmedCutoff whether the bank may have charged it in the next period, once the person
+	 * confirmed the cutoff of this one
 	 */
-	record AccountDay(boolean archived, boolean needsCard, Set<UUID> cards, Integer periodNumber) {
+	record AccountDay(boolean archived, boolean needsCard, Set<UUID> cards, Integer periodNumber,
+			boolean nearConfirmedCutoff) {
 	}
 
 }

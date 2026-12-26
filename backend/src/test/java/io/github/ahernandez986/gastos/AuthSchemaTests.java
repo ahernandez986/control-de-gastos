@@ -303,7 +303,7 @@ class AuthSchemaTests {
 				String.class);
 		// Each of the other modules deletes its own (docs/adr/0011), and CreditAccountTests and TransactionTests cover these.
 		List<String> ofOtherModules = List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
-				"transaction_changes");
+				"transaction_changes", "statement_cutoffs");
 		assertThat(tables).containsAll(ofOtherModules);
 		tables.removeAll(ofOtherModules);
 		assertThat(tables).containsExactlyInAnyOrder("user_identities", "sessions", "login_codes",

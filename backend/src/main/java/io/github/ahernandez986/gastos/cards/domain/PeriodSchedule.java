@@ -26,6 +26,10 @@ public final class PeriodSchedule {
 
 	private final BusinessCalendar calendar;
 
+	/** Days, both included, that are in another period after a change. */
+	public record MovedDays(LocalDate first, LocalDate last, int fromPeriod, int toPeriod) {
+	}
+
 	/** From what was stored. */
 	public PeriodSchedule(LocalDate startsOn, List<CutoffRule> rules, Map<Integer, LocalDate> confirmedCutoffs,
 			BusinessCalendar calendar) {
@@ -148,6 +152,22 @@ public final class PeriodSchedule {
 			}
 		}
 		return changed;
+	}
+
+	/** The days until that one that are in another period in the changed schedule, in order. */
+	public List<MovedDays> movedDays(PeriodSchedule changed, LocalDate until) {
+		List<MovedDays> moved = new ArrayList<>();
+		LocalDate first = startsOn;
+		while (!first.isAfter(until)) {
+			StatementPeriod before = periodOf(first);
+			StatementPeriod after = changed.periodOf(first);
+			LocalDate last = Stream.of(before.cutoff(), after.cutoff(), until).min(LocalDate::compareTo).orElseThrow();
+			if (before.number() != after.number()) {
+				moved.add(new MovedDays(first, last, before.number(), after.number()));
+			}
+			first = last.plusDays(1);
+		}
+		return moved;
 	}
 
 	/** Of an estimated cutoff. Counts from the last confirmed one, or from the rule if it is newer. */

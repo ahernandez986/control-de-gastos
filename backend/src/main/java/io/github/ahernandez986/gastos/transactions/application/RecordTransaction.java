@@ -64,7 +64,7 @@ public class RecordTransaction {
 			if (!existing.get().kind().equals(kind) || !existing.get().movement().equals(movement)) {
 				throw new TransactionConflictException(Reason.ALREADY_CREATED);
 			}
-			return new Recorded(existing.get(), rules.periodNumberOf(userId, existing.get().movement()), false);
+			return new Recorded(existing.get(), rules.periodNumberOf(userId, existing.get()), false);
 		}
 		Instant now = clock.instant();
 		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
@@ -75,7 +75,7 @@ public class RecordTransaction {
 			throw new TransactionConflictException(Reason.DAILY_LIMIT_REACHED);
 		}
 		Stored recorded = new Stored(UUID.randomUUID(), 1, kind, movement,
-				purchase == null ? movement.category() : purchase.category(), now);
+				purchase == null ? movement.category() : purchase.category(), null, now);
 		transactions.add(userId, requestId, recorded);
 		return new Recorded(recorded, period, true);
 	}
