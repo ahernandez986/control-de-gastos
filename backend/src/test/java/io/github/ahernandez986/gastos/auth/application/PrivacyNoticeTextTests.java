@@ -30,7 +30,8 @@ class PrivacyNoticeTextTests {
 	private static final Map<String, String> VERSIONS = Map.of( //
 			"1", "918586ced240e0e5292ffd36695c6b8a551215a2f0de8418a31732be34038a52", //
 			"2", "0b146374b8262d7317a078d5a632ae2326a60e3119c4e1945f17015e8a496ace", //
-			"3", "669aff29a2a55a77f9ed32d3e7855626d6070014a4d1308224670ff2bde95095");
+			"3", "669aff29a2a55a77f9ed32d3e7855626d6070014a4d1308224670ff2bde95095", //
+			"4", "eca7f053d5f7450a52be0e4dc34eea816a36a4807657e21eb4af552208cb0bb9");
 
 	@Test
 	void theServedTextIsTheDocument() throws Exception {
