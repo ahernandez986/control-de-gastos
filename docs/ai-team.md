@@ -710,3 +710,28 @@ Una devolución es otro tipo de movimiento: su monto es positivo y se resta del 
 | `security` | Una compra no tiene un máximo de devoluciones | Riesgo documentado: haría falta un mes para juntar 6,000 |
 
 **Descartado.** Decir "saldo a favor" también con un filtro: ahí se comparan dos montos, y el signo se lee mejor.
+
+### Confirmar el corte real y mover compras (tarea 3.8)
+
+Un corte cerrado se confirma con la fecha del estado de cuenta, se corrige o vuelve a su estimado, y la app lista los movimientos que cambiaron de corte. Con el corte confirmado, una compra de sus últimos 3 días hábiles se puede pasar al siguiente y regresar. El dueño aprobó antes el contrato, la migración V10 y los textos.
+
+**Decisiones del dueño.** Las devoluciones también se mueven, porque el banco puede cargarlas días después. Mover no cuenta entre las 5 ediciones del día ni va al historial: la app ya dice "Movida a mano".
+
+**Sin dependencias nuevas.** El cálculo existía desde la 3.1. El cambio empieza en `transactions`, que pide a `cards` guardar el corte: así los dos módulos escriben en una sola transacción y ninguno depende del otro en círculo.
+
+**Para probarlo sin esperar un mes**, `scripts/try-cutoffs.sh` agrega al demo de la base local una cuenta inventada con cortes ya cerrados.
+
+**Reglas rotas a propósito.** Diez en el backend y ocho en la app. Las pruebas detectaron todas.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `security` | Al quitar cortes confirmados meses después, una compra movida podía quedar dos cortes adelante sin que la respuesta la mencionara | Aparece entre las movidas a mano, con su prueba |
+| `qa` | Si se perdía la respuesta y la persona elegía otro día, la app negaba un cambio que sí se guardó | Dice que el intento anterior se guardó |
+| `qa`, `designer` | Tras un cambio de otro teléfono, el calendario conservaba el día elegido, y otro toque lo pisaba | Muestra la fecha actual |
+| `qa`, `designer` | Cualquier error al mover culpaba a otro dispositivo | Cada caso tiene su texto |
+| `designer` | "Pasar al siguiente corte" aparecía sin decir cuándo conviene, y la lista no decía desde qué corte cambió cada compra | Corregido |
+| `security` | Un token robado puede cambiar cortes sin dejar rastro, y el modelo de amenazas no lo decía | Riesgo documentado |
+
+**Descartado.** Confirmar antes de "Volver a la fecha estimada": se deshace guardando otra vez la fecha del estado de cuenta.
