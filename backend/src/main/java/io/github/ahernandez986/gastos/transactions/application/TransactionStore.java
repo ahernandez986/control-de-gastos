@@ -20,6 +20,13 @@ public interface TransactionStore {
 	 * @param category the one that it counts in: a refund with a purchase uses the one of that purchase
 	 */
 	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Instant createdAt) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Stored";
+		}
+
 	}
 
 	/** The transactions of an account between two days, both included. */

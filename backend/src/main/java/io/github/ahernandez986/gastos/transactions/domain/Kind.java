@@ -15,8 +15,6 @@ public record Kind(Type type, UUID purchaseId) {
 
 	}
 
-	public static final Kind PURCHASE = new Kind(Type.PURCHASE, null);
-
 	public Kind {
 		InvalidMovementException.require(type != null && (type == Type.REFUND || purchaseId == null));
 	}

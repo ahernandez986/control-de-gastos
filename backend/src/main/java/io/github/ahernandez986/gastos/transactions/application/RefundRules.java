@@ -74,7 +74,7 @@ class RefundRules {
 	private static void check(Movement purchase, List<Movement> refunds) {
 		new PurchaseRefunds(purchase, refunds).mismatch().ifPresent(mismatch -> {
 			throw switch (mismatch) {
-				// The app never offers another account.
+				// The app offers no other account, unless the purchase has just moved.
 				case OTHER_ACCOUNT -> new InvalidMovementException(InvalidMovementException.Reason.INVALID_DATA);
 				case BEFORE_PURCHASE -> new TransactionConflictException(Reason.REFUND_BEFORE_PURCHASE);
 				case EXCEEDS_PURCHASE -> new TransactionConflictException(Reason.REFUND_EXCEEDS_PURCHASE);
