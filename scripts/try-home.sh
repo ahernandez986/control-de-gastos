@@ -16,16 +16,18 @@ CREATE TEMP TABLE today ON COMMIT DROP AS
 SELECT (now() AT TIME ZONE 'America/Mexico_City')::date AS day;
 
 -- The open period of the first account ends on the next weekday, today included. The last one of the others
--- ended on a weekday about 10 days ago, and is paid in about 2 days. A bank holiday can move these dates.
+-- ended on a weekday about 10 days ago, and is paid on the next weekday after today. A bank holiday can move these dates.
 CREATE TEMP TABLE sample ON COMMIT DROP AS
 SELECT gen_random_uuid() AS account_id, gen_random_uuid() AS card_id, gen_random_uuid() AS other_card_id,
        u.id AS user_id, a.alias, a.spending_limit, a.cutoff,
-       CASE WHEN a.cutoff < t.day THEN t.day + 2 - a.cutoff ELSE 20 END AS payment_days
+       CASE WHEN a.cutoff < t.day THEN c.payment - a.cutoff ELSE 20 END AS payment_days
 FROM (SELECT id FROM users WHERE is_demo ORDER BY created_at DESC LIMIT 1) u, today t,
      LATERAL (SELECT (SELECT min(d)::date FROM generate_series(t.day, t.day + 3, interval '1 day') d
                       WHERE extract(isodow FROM d) < 6) AS coming,
                      (SELECT max(d)::date FROM generate_series(t.day - 13, t.day - 10, interval '1 day') d
-                      WHERE extract(isodow FROM d) < 6) AS closed) c,
+                      WHERE extract(isodow FROM d) < 6) AS closed,
+                     (SELECT min(d)::date FROM generate_series(t.day + 1, t.day + 3, interval '1 day') d
+                      WHERE extract(isodow FROM d) < 6) AS payment) c,
      LATERAL (VALUES ('Cerca del corte', 1000.00, c.coming), ('Por pagar', 500.00, c.closed),
                      ('Sin avisos', NULL, c.closed)) AS a (alias, spending_limit, cutoff)
 WHERE NOT EXISTS (SELECT FROM credit_accounts e WHERE e.user_id = u.id AND e.alias = 'Cerca del corte');

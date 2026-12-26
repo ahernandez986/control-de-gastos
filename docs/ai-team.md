@@ -753,3 +753,30 @@ Un corte cerrado se confirma con la fecha del estado de cuenta, se corrige o vue
 | `security` | Un token robado puede cambiar cortes sin dejar rastro, y el modelo de amenazas no lo decía | Riesgo documentado |
 
 **Descartado.** Confirmar antes de "Volver a la fecha estimada": se deshace guardando otra vez la fecha del estado de cuenta.
+
+### Completar Inicio (tarea 3.9)
+
+Inicio muestra el límite, los días para el corte, los pagos pendientes, el gasto por tarjeta y categoría, los últimos movimientos y los que podrían pasar al siguiente corte. Todo llega de una ruta nueva de solo lectura. El dueño aprobó antes el contrato y los textos.
+
+**Decisiones del dueño.** El aviso de pago se oculta hasta cerrar la app, sin guardarlo: dura 4 días como máximo.
+
+**Sin dependencias, tablas ni migraciones nuevas.** El servidor calcula, porque en la app los montos son texto. La fila de un movimiento es la misma de Movimientos, y ahí se corrigió su altura con letra grande.
+
+**Para probarlo cualquier día**, `scripts/try-home.sh` agrega al demo de la base local tres cuentas inventadas, una por cada grupo de avisos.
+
+**Reglas rotas a propósito.** Nueve en el backend y catorce en la app. Tres no se detectaban y ya tienen su prueba: el primer día de "cerca del corte", la respuesta tardía de otra cuenta y pedir de nuevo los datos más de una vez. Una más no puede ocurrir: nada del corte abierto puede estar movido a otro.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa`, `product` | Si algo cambiaba entre las dos respuestas, la app decía que el gasto estaba actualizado sin estarlo | Vuelve a pedir las dos una vez. Si siguen distintas, lo dice |
+| `qa`, `security` | Después de cambiar el límite, un resumen anterior podía seguir avisando con el viejo | Compara también el límite y la fecha de pago |
+| `product` | El pago de un corte parcial no decía que lo era | Corregido |
+| `product`, `designer` | La lista cerca del corte podía empujar todo lo demás | Muestra 3 y "Ver más" |
+| `product` | "Tu corte va en ceros" aparecía aunque hubiera una compra y su devolución | Solo sin movimientos |
+| `designer` | "Reintentar" desaparecía sin que VoiceOver dijera nada | Anuncia que actualiza y que terminó |
+| `security` | La prueba de aislamiento no cubría la lista cerca del corte casi ningún día, y el modelo de amenazas prometía de más | Prueba con fecha fija, y texto corregido con su riesgo restante |
+| `qa` | El script no mostraba el aviso de pago los jueves | Usa el siguiente día hábil |
+
+**Descartado.** Subir el pago urgente por encima de los avisos: el orden es el que aprobó el dueño, y la pantalla saltaría al ocultarlo. Escribir el porcentaje junto a cada barra de categoría: el mockup no lo lleva, y la del límite se distingue por su texto. Mostrar la categoría en Inicio: el icono y VoiceOver la dicen, y el mockup tampoco la lleva. Avisar de otras cuentas en Inicio queda como idea.
