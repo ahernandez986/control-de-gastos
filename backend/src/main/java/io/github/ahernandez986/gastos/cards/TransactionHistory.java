@@ -20,16 +20,19 @@ public interface TransactionHistory {
 	 */
 	Set<UUID> accountsAndCardsOf(UUID userId);
 
-	/** @param periods the days to add up in each account, at most one per account */
+	/** @param periods the period to add up in each account, at most one per account */
 	Activity activityOf(UUID userId, List<Days> periods);
 
-	/** Both ends are included. */
-	record Days(UUID accountId, LocalDate first, LocalDate last) {
+	/**
+	 * Both ends are included.
+	 * @param period its number, for what the person moved there or away
+	 */
+	record Days(UUID accountId, int period, LocalDate first, LocalDate last) {
 	}
 
 	/**
 	 * @param used the same as {@link #accountsAndCardsOf}
-	 * @param spent by account, without the ones that spent nothing in those days
+	 * @param spent by account, without the ones that spent nothing in that period
 	 * @param last null if the user has no transactions
 	 */
 	record Activity(Set<UUID> used, Map<UUID, BigDecimal> spent, LastUse last) {

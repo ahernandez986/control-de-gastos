@@ -75,9 +75,36 @@ public class TransactionEdits {
 				today.atStartOfDay(MovementRules.ZONE).toInstant()) >= MAX_PER_DAY) {
 			throw new TransactionConflictException(Reason.DAILY_EDIT_LIMIT_REACHED);
 		}
+		// Another day or another account has another period, so nobody chose this one for it.
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), edited,
-				stored.kind().linked() ? stored.category() : edited.category(), stored.createdAt());
+				stored.kind().linked() ? stored.category() : edited.category(),
+				sameAccount && stored.movement().date().equals(edited.date()) ? stored.movedToPeriod() : null,
+				stored.createdAt());
 		transactions.update(userId, changed, changes, now);
+		return views.detail(userId, changed, today);
+	}
+
+	/**
+	 * To the period after the one of its date, or back. It is not an edit: it changes no value, so it has no
+	 * history and does not count for the maximum of the day.
+	 * @throws TransactionConflictException if it changed since that version, or it is not near a confirmed cutoff
+	 */
+	@Transactional
+	public Detail move(Target target, boolean moved) {
+		Stored stored = lock(target);
+		UUID userId = target.userId();
+		Instant now = clock.instant();
+		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
+		if (moved == (stored.movedToPeriod() != null)) {
+			return views.detail(userId, stored, today);
+		}
+		Integer next = moved ? rules.nextPeriodOf(userId, stored.movement()) : null;
+		if (moved && next == null) {
+			throw new TransactionConflictException(Reason.NOT_NEAR_CONFIRMED_CUTOFF);
+		}
+		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
+				stored.category(), next, stored.createdAt());
+		transactions.update(userId, changed, List.of(), now);
 		return views.detail(userId, changed, today);
 	}
 

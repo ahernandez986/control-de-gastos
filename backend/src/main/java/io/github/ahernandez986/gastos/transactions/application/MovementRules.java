@@ -8,6 +8,7 @@ import io.github.ahernandez986.gastos.cards.AccountDays;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountDay;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountPeriod;
 import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException.Reason;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Component;
@@ -47,13 +48,22 @@ class MovementRules {
 	}
 
 	/** Of a movement that is already stored. */
-	int periodNumberOf(UUID userId, Movement movement) {
-		return find(userId, movement).periodNumber();
+	int periodNumberOf(UUID userId, Stored stored) {
+		return stored.movedToPeriod() == null ? find(userId, stored.movement()).periodNumber() : stored.movedToPeriod();
+	}
+
+	/**
+	 * The period after the one of its date.
+	 * @return null if it cannot move there
+	 */
+	Integer nextPeriodOf(UUID userId, Movement movement) {
+		AccountDay account = find(userId, movement);
+		return account.nearConfirmedCutoff() ? account.periodNumber() + 1 : null;
 	}
 
 	/** Of a movement that is already stored. */
-	AccountPeriod periodOf(UUID userId, Movement movement, LocalDate today) {
-		return accounts.findPeriod(userId, movement.accountId(), periodNumberOf(userId, movement), today)
+	AccountPeriod periodOf(UUID userId, Stored stored, LocalDate today) {
+		return accounts.findPeriod(userId, stored.movement().accountId(), periodNumberOf(userId, stored), today)
 			.orElseThrow(AccountNotFoundException::new);
 	}
 

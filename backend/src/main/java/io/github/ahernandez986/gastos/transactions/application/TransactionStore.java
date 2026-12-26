@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.ahernandez986.gastos.cards.AccountCutoffs.MovedDays;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
@@ -18,8 +19,10 @@ public interface TransactionStore {
 	 * @param id of the transaction
 	 * @param version grows with every edit
 	 * @param category the one that it counts in: a refund with a purchase uses the one of that purchase
+	 * @param movedToPeriod where the person put it, or null if it counts in the period of its date
 	 */
-	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Instant createdAt) {
+	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Integer movedToPeriod,
+			Instant createdAt) {
 
 		/** Records print their fields, and these are personal data. */
 		@Override
@@ -29,8 +32,8 @@ public interface TransactionStore {
 
 	}
 
-	/** The transactions of an account between two days, both included. */
-	record Days(UUID userId, UUID accountId, LocalDate first, LocalDate last) {
+	/** The transactions of an account in one period. Both days are included. */
+	record Days(UUID userId, UUID accountId, int period, LocalDate first, LocalDate last) {
 	}
 
 	/**
@@ -49,7 +52,7 @@ public interface TransactionStore {
 	}
 
 	/**
-	 * @param spent in those days, whatever the filter. Negative if the refunds exceed the purchases
+	 * @param spent in that period, whatever the filter. Negative if the refunds exceed the purchases
 	 * @param count of the ones that match it
 	 * @param matching what those add up to
 	 */
@@ -61,6 +64,17 @@ public interface TransactionStore {
 			return "Totals";
 		}
 
+	}
+
+	/** One that counts in another period because the dates of the periods changed. */
+	record Relocated(Stored transaction, int fromPeriod, int toPeriod) {
+	}
+
+	/**
+	 * @param count of all of them
+	 * @param newest the first ones, the newest first
+	 */
+	record Relocations(int count, List<Relocated> newest) {
 	}
 
 	record PastChange(FieldChange change, Instant changedAt) {
@@ -84,6 +98,15 @@ public interface TransactionStore {
 	 * @param after null for the first page
 	 */
 	List<Stored> list(Days days, Filter filter, Cursor after, int limit);
+
+	/** The ones of an account in those days, without the ones moved by hand, which stay where they are. */
+	Relocations relocated(UUID userId, UUID accountId, List<MovedDays> days, int limit);
+
+	/** The ones of an account that the person moved to any of those periods, the newest first. */
+	List<Stored> movedTo(UUID userId, UUID accountId, List<Integer> periods, int limit);
+
+	/** The last period of an account with something moved by hand, or 0. */
+	int lastPeriodMovedTo(UUID userId, UUID accountId);
 
 	/** How many the user has recorded from that moment on. */
 	int countSince(UUID userId, Instant from);

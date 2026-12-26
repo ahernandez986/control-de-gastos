@@ -21,10 +21,10 @@ public interface CreditAccountStore {
 
 	void add(UUID userId, UUID requestId, CreditAccount account, Instant now);
 
-	/** Leaves the account and its cards as they are here. */
+	/** Leaves the account, its confirmed cutoffs and its cards as they are here. */
 	void update(UUID userId, CreditAccount account, Instant now);
 
-	/** With its rules and its cards. */
+	/** With its rules, its cutoffs and its cards. */
 	void delete(UUID userId, UUID accountId);
 
 	/** Everything that this module keeps about the user. Without anything it does nothing. */

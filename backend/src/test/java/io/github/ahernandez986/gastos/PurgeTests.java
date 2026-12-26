@@ -314,13 +314,17 @@ class PurgeTests {
 					purchase.get("accountId"), purchase.get("cardId"), "1.00", (String) purchase.get("date")),
 					phone.accessToken()).statusCode()).isEqualTo(201);
 		}
+		// Confirming one needs a period that has closed.
+		jdbc.update("""
+				INSERT INTO statement_cutoffs (user_id, account_id, period, cutoff)
+				SELECT user_id, id, 1, starts_on FROM credit_accounts""");
 		clock.stopAt(now.plus(Duration.ofHours(24)));
 
 		purge.purgeAll();
 
 		await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication") == 0);
 		for (String table : List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
-				"transaction_changes")) {
+				"transaction_changes", "statement_cutoffs")) {
 			assertThat(jdbc.queryForList("SELECT DISTINCT user_id FROM " + table, UUID.class)).as(table)
 				.containsExactlyInAnyOrder(active.user(), person.user());
 		}

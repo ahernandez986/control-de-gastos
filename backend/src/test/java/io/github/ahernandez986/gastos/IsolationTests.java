@@ -69,6 +69,8 @@ class IsolationTests {
 
 	private static final String PURCHASE = TransactionTests.TRANSACTIONS + "/{transactionId}";
 
+	private static final String CUTOFF = ACCOUNT + "/periods/{period}/cutoff";
+
 	private interface Attack {
 
 		void run(Person attacker, Person victim) throws Exception;
@@ -97,9 +99,11 @@ class IsolationTests {
 			entry("PUT " + ACCOUNT + CARD,
 					change("{\"version\":1,\"ending\":\"333\",\"type\":\"VIRTUAL\",\"active\":true}", 200)),
 			entry("DELETE " + ACCOUNT + CARD, change("", 200)),
+			entry("PUT " + CUTOFF, this::changeACutoff), entry("DELETE " + CUTOFF, this::changeACutoff),
 			entry("POST " + TransactionTests.TRANSACTIONS, this::recordAPurchase),
 			entry("GET " + TransactionTests.TRANSACTIONS, this::listThePurchases),
 			entry("GET " + PURCHASE, this::readAPurchase), entry("PUT " + PURCHASE, this::editAPurchase),
+			entry("PUT " + PURCHASE + "/period", this::moveAPurchase),
 			entry("DELETE " + PURCHASE, this::deleteAPurchase)));
 
 	/** The operations that the current attack sent with the data of the victim. */
@@ -158,6 +162,8 @@ class IsolationTests {
 			assertThat(buy(victim, UUID.randomUUID(), accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(201);
 			assertThat(edit(victim, purchaseOf(victim), 1, accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(200);
 			assertThat(refund(victim, purchaseOf(victim), accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(201);
+			jdbc.update("INSERT INTO statement_cutoffs SELECT user_id, id, 1, starts_on FROM credit_accounts WHERE user_id = ?",
+					victim.phone().user());
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
@@ -306,6 +312,56 @@ class IsolationTests {
 					attacker)
 				.statusCode()).as(operation).isEqualTo(success);
 		};
+	}
+
+	/** Of an account that started months ago, because only a closed period can change. */
+	private void changeACutoff(Person attacker, Person victim) throws Exception {
+		String method = currentAttack.split(" ")[0];
+		String body = method.equals("PUT") ? "{\"version\":1,\"cutoff\":\"%s\"}" : "";
+		String sent = body.formatted(LoginFlow.today());
+		assertUnknown(attack(method, CUTOFF, sent, attacker, victim), method, CUTOFF, sent, attacker);
+		startMonthsAgo(attacker);
+		String own = body.formatted(cutoffOf(attacker));
+
+		HttpResponse<String> response = call(method, at(CUTOFF, accountOf(attacker), null), own, attacker);
+
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+		assertThat(response.body()).doesNotContain(secretsOfTheVictim);
+	}
+
+	/** Of a purchase that the attacker made near a cutoff that they confirmed. */
+	private void moveAPurchase(Person attacker, Person victim) throws Exception {
+		String body = "{\"version\":2,\"moved\":true}";
+		HttpResponse<String> ofTheVictim = attack("PUT", PURCHASE + "/period", body, attacker, victim);
+		HttpResponse<String> ofNobody = call("PUT", purchasePath(UUID.randomUUID()) + "/period", body, attacker);
+		assertThat(List.of(ofTheVictim.statusCode(), ofNobody.statusCode())).containsExactly(404, 404);
+		assertThat(withoutInstance(ofTheVictim)).isEqualTo(withoutInstance(ofNobody));
+		startMonthsAgo(attacker);
+		String cutoff = cutoffOf(attacker);
+		assertThat(call("PUT", at(CUTOFF, accountOf(attacker), null),
+				"{\"version\":1,\"cutoff\":\"" + cutoff + "\"}", attacker).statusCode()).isEqualTo(200);
+		assertThat(call("POST", TransactionTests.TRANSACTIONS, TransactionTests.purchase(UUID.randomUUID(),
+				accountOf(attacker), cardOf(attacker), cutoff), attacker).statusCode()).isEqualTo(201);
+
+		assertThat(call("PUT", purchasePath(purchaseOf(attacker)) + "/period", body.replace("2", "1"), attacker)
+			.statusCode()).isEqualTo(200);
+	}
+
+	private void startMonthsAgo(Person person) {
+		UUID user = userOf(person);
+		jdbc.update("UPDATE credit_accounts SET starts_on = starts_on - 80 WHERE user_id = ?", user);
+		jdbc.update("UPDATE cutoff_rules SET first_month = first_month - interval '3 months' WHERE user_id = ?", user);
+	}
+
+	/** Of the first period. */
+	private String cutoffOf(Person person) throws Exception {
+		Map<?, ?> list = JSONObjectUtils
+			.parse(call("GET", TransactionTests.TRANSACTIONS + "?period=1&accountId=" + accountOf(person), person).body());
+		return (String) ((Map<?, ?>) list.get("period")).get("cutoff");
+	}
+
+	private static UUID userOf(Person person) {
+		return CreditAccountApi.userOf(person.phone());
 	}
 
 	/** Also with the card of the victim as the one to replace. */
@@ -481,7 +537,7 @@ class IsolationTests {
 
 	/** A deletion says its version in the address. */
 	private String at(String path, UUID account, UUID card) {
-		return path.replace("{accountId}", account.toString()).replace("{cardId}", String.valueOf(card))
+		return path.replace("{accountId}", account.toString()).replace("{cardId}", String.valueOf(card)).replace("{period}", "1")
 				+ (currentAttack.startsWith("DELETE") ? "?version=1" : "");
 	}
 
@@ -499,7 +555,8 @@ class IsolationTests {
 		String address = path.replace("{id}", session.toString())
 			.replace("{transactionId}", purchase.toString())
 			.replace("{accountId}", account.toString())
-			.replace("{cardId}", card.toString()) + "?version=%3$d&userId=%1$s&user_id=%1$s&sessionId=%2$s&session_id=%2$s&accountId=%4$s&cardId=%5$s"
+			.replace("{cardId}", card.toString())
+			.replace("{period}", "1") + "?version=%3$d&userId=%1$s&user_id=%1$s&sessionId=%2$s&session_id=%2$s&accountId=%4$s&cardId=%5$s"
 					.formatted(user, session, path.contains(PURCHASE) ? 2 : 1, account, card);
 		String fields = body.isEmpty() ? ""
 				: "{\"userId\":\"%s\",\"sessionId\":\"%s\",".formatted(user, session) + body.substring(1);
@@ -524,7 +581,7 @@ class IsolationTests {
 		secretsOfTheVictim.addAll(List.of(victim.device(), FakeGoogle.OTHER_EMAIL, OTHER_SUB, "Persona Ajena"));
 		for (List<String> table : rows.values()) {
 			for (String row : table) {
-				secretsOfTheVictim.add((String) JSONObjectUtils.parse(row).get("id"));
+				secretsOfTheVictim.add((String) JSONObjectUtils.parse(row).getOrDefault("id", victim.device()));
 			}
 		}
 		assertThat(secretsOfTheVictim).contains(victim.phone().user().toString(), victim.phone().session().toString());
@@ -566,8 +623,9 @@ class IsolationTests {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
 		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions", "credit_accounts",
-				"cutoff_rules", "cards", "transactions", "transaction_changes");
-		assertThat(List.of(rows.get("cards"), rows.get("transactions"), rows.get("transaction_changes"))).as("also the ones of a demo")
+				"cutoff_rules", "cards", "transactions", "transaction_changes", "statement_cutoffs");
+		assertThat(List.of(rows.get("cards"), rows.get("transactions"), rows.get("transaction_changes"),
+				rows.get("statement_cutoffs"))).as("also the ones of a demo")
 			.doesNotContain(List.of());
 		if (!person.demo()) {
 			assertThat(rows).as("the victim has something to lose in every table")

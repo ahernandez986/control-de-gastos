@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +50,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.server.PathContainer;
 import org.springframework.web.bind.annotation.RequestMethod;
@@ -125,6 +127,10 @@ class ContractTests {
 				() -> change("POST", "/preview", "{\"cutoffDay\":5,\"paymentDays\":20}"));
 		examples.put("PUT " + ACCOUNT + "/archived",
 				() -> change("PUT", "/archived", "{\"version\":1,\"archived\":true}"));
+		examples.put("PUT " + ACCOUNT + "/periods/{period}/cutoff",
+				() -> ofClosedPeriod("PUT", "", "{\"version\":1,\"cutoff\":\"%s\"}"));
+		examples.put("DELETE " + ACCOUNT + "/periods/{period}/cutoff",
+				() -> ofClosedPeriod("DELETE", "?version=1", ""));
 		examples.put("POST " + ACCOUNT + "/cards",
 				() -> change("POST", "/cards", "{\"version\":1,\"ending\":\"222\",\"type\":\"VIRTUAL\"}"));
 		examples.put("PUT " + ACCOUNT + "/cards/{cardId}", () -> change("PUT", "/cards/{cardId}",
@@ -145,6 +151,8 @@ class ContractTests {
 		String purchase = TransactionTests.TRANSACTIONS + "/{transactionId}";
 		examples.put("GET " + purchase, () -> ofPurchase("GET", ""));
 		examples.put("PUT " + purchase, () -> ofPurchase("PUT", ""));
+		examples.put("PUT " + purchase + "/period",
+				() -> ofPurchase("PUT", "/period", "{\"version\":1,\"moved\":false}"));
 		examples.put("DELETE " + purchase, () -> ofPurchase("DELETE", "?version=1"));
 		return examples;
 	}
@@ -171,15 +179,30 @@ class ContractTests {
 				"", token);
 	}
 
+	/** Of an account that started 40 days ago, so its first period has closed. It ends on its first day. */
+	private Example ofClosedPeriod(String method, String query, String body) throws Exception {
+		LocalDate start = LocalDate.parse(LoginFlow.today()).minusDays(40);
+		Example account = change(method, "/periods/1/cutoff" + query, body.formatted(start));
+		UUID id = UUID.fromString(account.path().split("/")[4]);
+		jdbc.update("UPDATE credit_accounts SET starts_on = ? WHERE id = ?", start, id);
+		jdbc.update("UPDATE cutoff_rules SET first_month = first_month - interval '2 months' WHERE account_id = ?", id);
+		return account;
+	}
+
 	/** Of a new purchase. An edit changes its amount. */
 	private Example ofPurchase(String method, String query) throws Exception {
+		return ofPurchase(method, query, null);
+	}
+
+	/** @param other what to send, or null for the edit */
+	private Example ofPurchase(String method, String query, String other) throws Exception {
 		Example account = change("GET", "", "");
 		String accountId = account.path().substring(CreditAccountTests.PATH.length() + 1);
 		Map<String, Object> created = JSONObjectUtils.parse(new LoginFlow(port, google)
 			.post(TransactionTests.TRANSACTIONS,
 					TransactionTests.purchase(UUID.randomUUID(), accountId, null, LoginFlow.today()), account.token())
 			.body());
-		String body = method.equals("PUT")
+		String body = other != null ? other : method.equals("PUT")
 				? TransactionEditTests.changes(1, accountId, null, "143.00", "Otra", LoginFlow.today()) : "";
 		return new Example(method, TransactionTests.TRANSACTIONS + "/" + created.get("id") + query, body, "",
 				account.token());
@@ -257,6 +280,9 @@ class ContractTests {
 
 	@Autowired
 	FakeGoogle google;
+
+	@Autowired
+	JdbcTemplate jdbc;
 
 	@Test
 	void routesAndContractDescribeTheSameOperations() {

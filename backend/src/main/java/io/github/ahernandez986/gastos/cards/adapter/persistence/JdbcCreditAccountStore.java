@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.cards.application.CreditAccountStore;
@@ -115,6 +116,7 @@ class JdbcCreditAccountStore implements CreditAccountStore {
 			.param("fromPeriod", last.fromPeriod())
 			.update();
 		addRule(userId, account.id(), last);
+		saveCutoffs(userId, account);
 		// PostgreSQL does not accept an empty list, and no card has this identifier.
 		List<UUID> kept = new ArrayList<>(account.cards().stream().map(Card::id).toList());
 		kept.add(account.id());
@@ -151,6 +153,27 @@ class JdbcCreditAccountStore implements CreditAccountStore {
 			.update();
 	}
 
+	/** Leaves only the confirmed ones that it has now. One statement writes all of them. */
+	private void saveCutoffs(UUID userId, CreditAccount account) {
+		jdbc.sql("DELETE FROM statement_cutoffs WHERE account_id = :accountId AND user_id = :userId")
+			.param("accountId", account.id())
+			.param("userId", userId)
+			.update();
+		Map<Integer, LocalDate> cutoffs = new TreeMap<>(account.schedule().confirmedCutoffs());
+		if (!cutoffs.isEmpty()) {
+			jdbc.sql("""
+					INSERT INTO statement_cutoffs (user_id, account_id, period, cutoff)
+					SELECT :userId, :accountId, c.period, c.cutoff
+					FROM unnest(CAST(ARRAY[:periods] AS INTEGER[]), CAST(ARRAY[:cutoffs] AS DATE[])) AS c (period, cutoff)
+					""")
+				.param("userId", userId)
+				.param("accountId", account.id())
+				.param("periods", cutoffs.keySet())
+				.param("cutoffs", cutoffs.values())
+				.update();
+		}
+	}
+
 	/** Creates the new ones. The others keep their date. */
 	private void saveCards(UUID userId, CreditAccount account, Instant now) {
 		for (Card card : account.cards()) {
@@ -173,7 +196,7 @@ class JdbcCreditAccountStore implements CreditAccountStore {
 		}
 	}
 
-	/** The rules and the cards go with their account. */
+	/** The rules, the cutoffs and the cards go with their account. */
 	@Override
 	public void deleteAll(UUID userId) {
 		jdbc.sql("DELETE FROM credit_accounts WHERE user_id = :userId").param("userId", userId).update();
@@ -189,6 +212,16 @@ class JdbcCreditAccountStore implements CreditAccountStore {
 				""")
 			.param("userId", userId)
 			.query((ResultSet row) -> add(rules, row, rule(row)));
+		Map<UUID, Map<Integer, LocalDate>> cutoffs = new HashMap<>();
+		jdbc.sql("""
+				SELECT s.* FROM statement_cutoffs s JOIN credit_accounts a ON a.id = s.account_id AND a.user_id = s.user_id
+				WHERE a.user_id = :userId
+				""")
+			.param("userId", userId)
+			.query((ResultSet row) -> {
+				cutoffs.computeIfAbsent(row.getObject("account_id", UUID.class), id -> new HashMap<>())
+					.put(row.getInt("period"), row.getObject("cutoff", LocalDate.class));
+			});
 		Map<UUID, List<Card>> cards = new HashMap<>();
 		jdbc.sql("""
 				SELECT c.* FROM cards c JOIN credit_accounts a ON a.id = c.account_id AND a.user_id = c.user_id
@@ -206,16 +239,17 @@ class JdbcCreditAccountStore implements CreditAccountStore {
 			.param("userId", userId)
 			.param("requestId", requestId)
 			.param("accountId", accountId)
-			.query((row, index) -> account(row, rules, cards))
+			.query((row, index) -> account(row, rules, cutoffs, cards))
 			.list();
 	}
 
-	private CreditAccount account(ResultSet row, Map<UUID, List<CutoffRule>> rules, Map<UUID, List<Card>> cards)
-			throws SQLException {
+	private CreditAccount account(ResultSet row, Map<UUID, List<CutoffRule>> rules,
+			Map<UUID, Map<Integer, LocalDate>> cutoffs, Map<UUID, List<Card>> cards) throws SQLException {
 		UUID id = row.getObject("id", UUID.class);
 		return new CreditAccount(id, row.getInt("version"), Bank.valueOf(row.getString("bank")),
 				new Alias(row.getString("alias")), row.getString("notification_ending"), row.getBigDecimal("spending_limit"),
-				new PeriodSchedule(row.getObject("starts_on", LocalDate.class), rules.get(id), Map.of(), calendar),
+				new PeriodSchedule(row.getObject("starts_on", LocalDate.class), rules.get(id),
+						cutoffs.getOrDefault(id, Map.of()), calendar),
 				row.getBoolean("archived"), cards.getOrDefault(id, List.of()));
 	}
 

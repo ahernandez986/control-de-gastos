@@ -28,6 +28,7 @@ import io.github.ahernandez986.gastos.transactions.application.TransactionStore.
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Detail;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Move;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Page;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Query;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
@@ -99,6 +100,9 @@ class TransactionController {
 
 	}
 
+	record MoveRequest(Integer version, Boolean moved) {
+	}
+
 	record ChangesRequest(Integer version, UUID accountId, UUID cardId, String amount, String merchant,
 			LocalDate date, Category category) {
 
@@ -118,14 +122,15 @@ class TransactionController {
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record Transaction(UUID id, int version, Kind.Type type, UUID purchaseId, UUID accountId, UUID cardId,
-			String amount, String merchant, LocalDate date, Category category, int periodNumber) {
+			String amount, String merchant, LocalDate date, Category category, int periodNumber,
+			boolean movedByHand) {
 
 		static Transaction of(Stored stored, int periodNumber) {
 			Movement movement = stored.movement();
 			return new Transaction(stored.id(), stored.version(), stored.kind().type(), stored.kind().purchaseId(),
 					movement.accountId(), movement.cardId(),
 					movement.amount().toPlainString(), movement.merchant().value(), movement.date(), stored.category(),
-					periodNumber);
+					periodNumber, stored.movedToPeriod() != null);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -200,12 +205,12 @@ class TransactionController {
 
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	record TransactionDetail(Transaction transaction, Period period, LinkedTransaction purchase,
+	record TransactionDetail(Transaction transaction, Period period, Move move, LinkedTransaction purchase,
 			List<LinkedTransaction> refunds, String refundable, List<Change> changes) {
 
 		static TransactionDetail of(Detail detail) {
 			return new TransactionDetail(Transaction.of(detail.transaction(), detail.period().number()),
-					Period.of(detail.period()), detail.purchase() == null ? null : LinkedTransaction.of(detail.purchase()),
+					Period.of(detail.period()), detail.move(), detail.purchase() == null ? null : LinkedTransaction.of(detail.purchase()),
 					detail.refunds().stream().map(LinkedTransaction::of).toList(),
 					detail.refundable() == null ? null : detail.refundable().toPlainString(),
 					detail.changes().stream().map(Change::of).toList());
@@ -240,6 +245,14 @@ class TransactionController {
 			.of(edits.edit(new Target(userId(token), sessionId(token), transactionId, body.version()), edited));
 	}
 
+	@PutMapping("/{transactionId}/period")
+	TransactionDetail move(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId,
+			@RequestBody MoveRequest body) {
+		require(body.version() != null && body.moved() != null);
+		return TransactionDetail
+			.of(edits.move(new Target(userId(token), sessionId(token), transactionId, body.version()), body.moved()));
+	}
+
 	@DeleteMapping("/{transactionId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId, @RequestParam int version) {
@@ -254,11 +267,11 @@ class TransactionController {
 			.body(Transaction.of(recorded.transaction(), recorded.periodNumber()));
 	}
 
-	private static UUID userId(Jwt token) {
+	static UUID userId(Jwt token) {
 		return UUID.fromString(token.getSubject());
 	}
 
-	private static UUID sessionId(Jwt token) {
+	static UUID sessionId(Jwt token) {
 		return UUID.fromString(token.getClaimAsString("sid"));
 	}
 
@@ -302,7 +315,7 @@ class TransactionController {
 		}
 	}
 
-	private static void require(boolean valid) {
+	static void require(boolean valid) {
 		if (!valid) {
 			throw invalid();
 		}
@@ -338,6 +351,10 @@ class TransactionController {
 
 	@ExceptionHandler
 	ErrorResponseException conflicting(TransactionConflictException ex) {
+		return conflict(ex);
+	}
+
+	static ErrorResponseException conflict(TransactionConflictException ex) {
 		return problem(HttpStatus.CONFLICT, switch (ex.reason()) {
 			case ALREADY_CREATED -> "/problems/transaction-already-created";
 			case CHANGED -> "/problems/transaction-changed";
@@ -348,10 +365,12 @@ class TransactionController {
 			case REFUND_EXCEEDS_PURCHASE -> "/problems/refund-exceeds-purchase";
 			case REFUND_BEFORE_PURCHASE -> "/problems/refund-before-purchase";
 			case PURCHASE_HAS_REFUNDS -> "/problems/purchase-has-refunds";
+			case NOT_NEAR_CONFIRMED_CUTOFF -> "/problems/not-near-confirmed-cutoff";
+			case MOVED_TO_FUTURE_PERIOD -> "/problems/moved-to-future-period";
 		});
 	}
 
-	private static ErrorResponseException problem(HttpStatus status, String type) {
+	static ErrorResponseException problem(HttpStatus status, String type) {
 		ProblemDetail problem = ProblemDetail.forStatus(status);
 		if (type != null) {
 			problem.setType(URI.create(type));
