@@ -234,7 +234,7 @@ class ContractTests {
 			"GET /actuator/health/**");
 
 	private static final Set<String> PROBE_ROUTES = Set.of("GET /probe/failure", "GET /probe/denied",
-			"POST /probe/input");
+			"POST /probe/input", "POST /probe/failure");
 
 	/** The only routes that answer without an access token, and what they say to an empty request. */
 	private static final Map<String, Integer> PUBLIC_ROUTES = Map.of("GET /actuator/health", 200,

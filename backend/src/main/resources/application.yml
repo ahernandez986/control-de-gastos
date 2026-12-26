@@ -92,6 +92,19 @@ auth:
   # Render sets RENDER to true in every service. Only then can the address of the client be read from
   # the header that its proxy writes; anywhere else a client could forge it.
   behind-render: ${RENDER:false}
+# Alerts about unexpected errors, without personal data (docs/adr/0015-monitoreo-de-errores.md).
+errors:
+  # Empty, nothing is sent. Only production has one.
+  sentry-dsn: ${SENTRY_DSN:}
+  # Sends one invented error at every start. Only to check that the alert arrives; then remove it.
+  test-alert: ${SENTRY_TEST_ALERT:false}
+  # Render sets it in every deployment.
+  commit: ${RENDER_GIT_COMMIT:}
+logging:
+  level:
+    # Writes the message of the error when a listener fails, which could hold personal data.
+    # ErrorReportsConfiguration logs the type instead.
+    "[org.springframework.modulith.events.support.CompletionRegisteringAdvisor$CompletionRegisteringMethodInterceptor]": "off"
 server:
   port: ${PORT:8080}
   # Only the login with Google uses an HTTP session, until the browser returns.

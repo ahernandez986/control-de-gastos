@@ -30,12 +30,15 @@ public class PurgeExpiredData {
 
 	private final Clock clock;
 
+	private final ErrorReports reports;
+
 	PurgeExpiredData(ExpiredData data, TransactionOperations transaction, ApplicationEventPublisher events,
-			Clock clock) {
+			Clock clock, ErrorReports reports) {
 		this.data = data;
 		this.transaction = transaction;
 		this.events = events;
 		this.clock = clock;
+		this.reports = reports;
 	}
 
 	public void purgeAll() {
@@ -55,6 +58,7 @@ public class PurgeExpiredData {
 		catch (RuntimeException ex) {
 			// Without its message, which could hold personal data.
 			log.warn("The purge of {} failed with {}", rows, ex.getClass().getName());
+			reports.unexpected(ex);
 		}
 	}
 
