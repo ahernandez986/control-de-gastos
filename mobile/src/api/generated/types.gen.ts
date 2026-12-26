@@ -480,6 +480,10 @@ export type Transaction = {
      * The period of the account that it counts in.
      */
     periodNumber: number;
+    /**
+     * True if the person chose its period. Otherwise it is the one of its date.
+     */
+    movedByHand: boolean;
 };
 
 /**
@@ -586,13 +590,62 @@ export type TransactionDetail = {
     transaction: Transaction;
     period: TransactionPeriod;
     /**
+     * To the next period, or back to the one of its date. Absent if it cannot move.
+     */
+    move?: 'NEXT' | 'BACK';
+    /**
      * The newest first.
      */
     changes: Array<TransactionChange>;
 };
 
+export type TransactionMove = {
+    version: TransactionVersion;
+    /**
+     * True for the period after the one of its date, and false for that one.
+     */
+    moved: boolean;
+};
+
+export type ConfirmedCutoff = {
+    version: AccountVersion;
+    /**
+     * The last day of the period, included.
+     */
+    cutoff: string;
+};
+
+export type RelocatedTransaction = {
+    transaction: Transaction;
+    previousPeriodNumber: number;
+};
+
+export type CutoffChange = {
+    period: TransactionPeriod;
+    /**
+     * How many transactions changed period.
+     */
+    changedCount: number;
+    /**
+     * The newest ones, up to 100.
+     */
+    changed: Array<RelocatedTransaction>;
+    /**
+     * The newest ones that the person moved into this period or out of it, up to 100. They did not change.
+     */
+    movedByHand: Array<Transaction>;
+};
+
+export type CutoffConflictProblem = {
+    type: '/problems/account-changed' | '/problems/period-open' | '/problems/cutoff-out-of-range' | '/problems/moved-to-future-period';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+};
+
 export type TransactionChangeProblem = {
-    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds';
+    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds' | '/problems/not-near-confirmed-cutoff';
     title: string;
     status: number;
     detail?: string;
@@ -637,6 +690,11 @@ export type AccountId = string;
 export type CardId = string;
 
 export type TransactionId = string;
+
+/**
+ * The number of the period in its account.
+ */
+export type PeriodNumber = number;
 
 /**
  * The version of the account that the person saw.
@@ -1900,6 +1958,125 @@ export type UpdateCardResponses = {
 
 export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];
 
+export type RemoveConfirmedCutoffData = {
+    body?: never;
+    path: {
+        accountId: string;
+        /**
+         * The number of the period in its account.
+         */
+        period: number;
+    };
+    query: {
+        /**
+         * The version of the account that the person saw.
+         */
+        version: AccountVersion;
+    };
+    url: '/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff';
+};
+
+export type RemoveConfirmedCutoffErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account, card or period, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, the period is still open, the cutoff is not before today and between the ones next to it, or a transaction moved by hand would be in a period that has not started
+     */
+    409: CutoffConflictProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RemoveConfirmedCutoffError = RemoveConfirmedCutoffErrors[keyof RemoveConfirmedCutoffErrors];
+
+export type RemoveConfirmedCutoffResponses = {
+    /**
+     * The period as it is now, and what changed
+     */
+    200: CutoffChange;
+};
+
+export type RemoveConfirmedCutoffResponse = RemoveConfirmedCutoffResponses[keyof RemoveConfirmedCutoffResponses];
+
+export type ConfirmCutoffData = {
+    body: ConfirmedCutoff;
+    path: {
+        accountId: string;
+        /**
+         * The number of the period in its account.
+         */
+        period: number;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff';
+};
+
+export type ConfirmCutoffErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account, card or period, or one of another user
+     */
+    404: Problem;
+    /**
+     * The account changed since that version, the period is still open, the cutoff is not before today and between the ones next to it, or a transaction moved by hand would be in a period that has not started
+     */
+    409: CutoffConflictProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ConfirmCutoffError = ConfirmCutoffErrors[keyof ConfirmCutoffErrors];
+
+export type ConfirmCutoffResponses = {
+    /**
+     * The period as it is now, and what changed
+     */
+    200: CutoffChange;
+};
+
+export type ConfirmCutoffResponse = ConfirmCutoffResponses[keyof ConfirmCutoffResponses];
+
 export type ListTransactionsData = {
     body?: never;
     path?: never;
@@ -2049,7 +2226,7 @@ export type DeleteTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, or a purchase and its refunds would no longer match
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, or it is not near a confirmed cutoff
      */
     409: TransactionChangeProblem;
     /**
@@ -2147,7 +2324,7 @@ export type UpdateTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, or a purchase and its refunds would no longer match
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, or it is not near a confirmed cutoff
      */
     409: TransactionChangeProblem;
     /**
@@ -2174,3 +2351,58 @@ export type UpdateTransactionResponses = {
 };
 
 export type UpdateTransactionResponse = UpdateTransactionResponses[keyof UpdateTransactionResponses];
+
+export type MoveTransactionData = {
+    body: TransactionMove;
+    path: {
+        transactionId: string;
+    };
+    query?: never;
+    url: '/api/v1/transactions/{transactionId}/period';
+};
+
+export type MoveTransactionErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown transaction, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, or it is not near a confirmed cutoff
+     */
+    409: TransactionChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type MoveTransactionError = MoveTransactionErrors[keyof MoveTransactionErrors];
+
+export type MoveTransactionResponses = {
+    /**
+     * The transaction as it is now
+     */
+    200: TransactionDetail;
+};
+
+export type MoveTransactionResponse = MoveTransactionResponses[keyof MoveTransactionResponses];
