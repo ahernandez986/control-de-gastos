@@ -127,9 +127,13 @@ class SummaryTests extends CreditAccountApi {
 		buy(phone, account, 0, "1.00", "2027-01-05", null);
 		assertThat(near(summary(phone, account))).containsEntry("count", 0L);
 
-		clock.stopAt(Instant.parse("2027-01-08T18:00:00Z"));
+		clock.stopAt(Instant.parse("2027-01-06T18:00:00Z"));
 		phone = signIn();
 		Map<String, Object> first = buy(phone, account, 0, "1.00", "2027-01-06", null);
+		assertThat(near(summary(phone, account))).containsEntry("count", 1L);
+
+		clock.stopAt(Instant.parse("2027-01-08T18:00:00Z"));
+		phone = signIn();
 		Map<String, Object> last = buy(phone, account, 0, "1.00", "2027-01-08", null);
 		Map<String, Object> summary = summary(phone, account);
 
