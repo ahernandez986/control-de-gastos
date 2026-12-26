@@ -28,7 +28,8 @@ App personal que registra automáticamente las compras hechas con **tarjeta de c
 - Solo dos tipos de movimiento: **compra** y **devolución**.
 - Edición de compras, incluido convertirlas a MSI.
 - Gasto por periodo de corte, límite opcional y categorías.
-- Dos agentes de IA: extractor y categorizador, con Gemini gratuito.
+- Un agente de IA, el categorizador, con Gemini gratuito.
+- Demo web, para probar la app desde un enlace.
 
 ### Versión posterior (v2) [Decidido]
 
@@ -46,6 +47,7 @@ App personal que registra automáticamente las compras hechas con **tarjeta de c
 - Conectarse al banco o pedir sus credenciales.
 - Débito, retiros e intereses o comisiones.
 - Sustituir el estado de cuenta. La app debe indicar que el total es una estimación.
+- Lo que el dueño recortó de las fases 4 a 7 el 26 de diciembre de 2026, con sus razones, en [`ai-team.md`](ai-team.md#alcance-de-las-fases-4-a-8).
 
 ## 3. Arquitectura
 
@@ -55,9 +57,10 @@ flowchart LR
   A -->|POST con token de captura| API[API Java / Spring Boot]
   API --> DB[(PostgreSQL)]
   API --> P[Parser por banco]
-  P -->|no reconoce el texto| E[Agente extractor]
-  P --> C[Agente categorizador]
-  E --> C
+  P -->|no reconoce el texto| R[Por revisar]
+  P -->|comercio nuevo| C[Agente categorizador]
+  P --> DB
+  R --> DB
   C --> DB
   APP[App React Native] <-->|JWT| API
   APP -->|login en navegador| API
@@ -85,8 +88,7 @@ control-de-gastos/
 ├── LICENSE              # MIT
 ├── CONTRIBUTING.md      # flujo de trabajo y protección de main
 ├── SECURITY.md          # políticas y cobertura OWASP
-├── docker-compose.yml   # incluye Grafana y OpenTelemetry
-├── load-tests/          # k6
+├── docker-compose.yml   # backend y PostgreSQL
 ├── .env.example
 ├── .claude/agents/
 ├── .github/workflows/
@@ -99,7 +101,6 @@ control-de-gastos/
     ├── ai-team.md
     ├── design/
     ├── rfc/
-    ├── observability/
     ├── shortcut-setup.md
     └── PROYECTO.md      # este documento
 ```
@@ -114,24 +115,22 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 
 1. **Hexagonal por módulo:** dominio, aplicación, puertos y adaptadores. El dominio no depende de Spring ni de JPA. Pruebas con ArchUnit que fallan si se rompen esas reglas o si un módulo accede a la base o a las clases internas de otro.
 2. **Eventos internos con Outbox:** Spring Modulith con su registro de publicación en PostgreSQL. **[Propuesto]** Eventos iniciales: compra recibida, compra confirmada, compra cancelada y categoría corregida. Sin broker externo. Los eventos llevan solo identificadores, nunca el texto de la notificación, para que no sobreviva al borrado de 30 días.
-3. **Procesamiento asíncrono confiable:** reintentos con espera exponencial y variación aleatoria, cola de errores en una tabla, reproceso manual e idempotencia en todos los consumidores. Sin sondeo constante a la base: impediría que Neon se suspenda y agotaría sus horas gratuitas. Procesar al recibir y retomar lo pendiente al arrancar.
+3. **Captura que no pierde datos:** guardar el texto antes de interpretarlo, en la misma petición. Lo que falla queda `POR_REVISAR`, y un reenvío no se registra dos veces. Sin sondeo constante a la base: impediría que Neon se suspenda y agotaría sus horas gratuitas.
 4. **API contract-first:** el archivo OpenAPI es la fuente de verdad. El cliente TypeScript de la app se genera desde él. Errores con RFC 9457 (Problem Details). Pruebas de contrato en CI que fallan si la API no cumple el archivo.
 
 **Rendimiento y calidad**
 
-5. **k6 en CI:** pruebas de carga contra el entorno en Docker. **[Propuesto]** Metas iniciales: ingesta con p95 menor a 200 ms y consulta del periodo con p95 menor a 300 ms. Si no se cumplen, el build falla. Publicar resultados en el README.
-6. **Caché con Caffeine** para categorías y reglas de comercio, con invalidación al editar y métricas de aciertos.
-7. **Índices justificados:** cada índice relevante se documenta en un ADR con su `EXPLAIN ANALYZE` antes y después.
-8. **Calidad medible:** SonarCloud y JaCoCo con umbral de cobertura. **[Propuesto]** 80% en dominio y aplicación. Pruebas de mutación con PIT en el dominio, con umbral propio.
+5. **Índices justificados:** cada índice relevante se documenta en un ADR con su `EXPLAIN ANALYZE` antes y después.
+6. **Calidad medible:** SonarCloud y JaCoCo con umbral de cobertura. **[Propuesto]** 80% en dominio y aplicación.
 
 **Operación**
 
-9. **Observabilidad con OpenTelemetry:** trazas, métricas y logs JSON con ID de correlación de la app al backend. Grafana local con Docker y un dashboard versionado en el repo. Sin datos sensibles en trazas ni logs.
+7. **Monitoreo de errores con Sentry**, que avisa al dueño cuando algo falla en producción. Llega en la tarea 3.11. Sin datos sensibles en sus eventos ni en los logs.
 
 **Liderazgo técnico**
 
-10. **El repo como si dirigiera un equipo:** issues y tablero de GitHub Projects por fase, plantillas de issue, PR y RFC, CODEOWNERS, commits convencionales, releases semánticos y CHANGELOG automático. `main` protegida **[Decidido]**: PR obligatorio, 0 aprobaciones requeridas, checks de CI obligatorios, conversaciones resueltas y sin push directo. `qa` y `security` revisan con comentarios en el PR; el dueño fusiona.
-11. **Agentes de Claude Code como equipo:** documentar en `docs/ai-team.md` cómo el dueño los coordinó como Tech Lead: roles, criterios de aceptación, revisiones, decisiones rechazadas y métricas (tareas, retrabajo y defectos encontrados en revisión).
+8. **El repo como si dirigiera un equipo:** issues y tablero de GitHub Projects por fase, plantillas de issue, PR y RFC, CODEOWNERS, commits convencionales, releases semánticos y CHANGELOG automático. `main` protegida **[Decidido]**: PR obligatorio, 0 aprobaciones requeridas, checks de CI obligatorios, conversaciones resueltas y sin push directo. `qa` y `security` revisan con comentarios en el PR; el dueño fusiona.
+9. **Agentes de Claude Code como equipo:** documentar en `docs/ai-team.md` cómo el dueño los coordinó como Tech Lead: roles, criterios de aceptación, revisiones, decisiones rechazadas y métricas (tareas, retrabajo y defectos encontrados en revisión).
 
 **Fuera por decisión, con ADR:** microservicios, Kubernetes, Redis y NATS. El ADR explica por qué un monolito modular es suficiente para este caso y cuándo convendría separar servicios.
 
@@ -207,6 +206,8 @@ Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
 
 Botón "Probar demo" sin cuenta de Google. Crea un usuario temporal con datos inventados, aislado de los demás. Deja de funcionar a las 24 horas y se borra después.
 
+En la Fase 7 se publica también como **demo web**: la misma app en el navegador, solo con el demo y sin login con Google. Su botón "Simular notificación" manda un texto bancario inventado, que pasa por los mismos parsers.
+
 ## 5. Captura de compras
 
 ### Cómo llega el dato
@@ -215,7 +216,7 @@ iOS no permite que una app lea directamente las notificaciones de otra. En iOS 2
 
 1. El usuario crea la automatización y elige la app de su banco.
 2. Atajos usa "Obtener contenido de URL" para enviar un `POST` al backend.
-3. El backend guarda el evento, responde y después lo procesa.
+3. El backend guarda el texto, lo interpreta en la misma petición y responde.
 
 ```http
 POST /api/v1/ingestions
@@ -328,6 +329,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 ### Token de captura [Decidido]
 
 - Distinto al de sesión y revocable desde Ajustes.
+- Uno activo por usuario: crear otro revoca el anterior.
 - Solo permite **registrar** notificaciones; no puede leer ni editar nada.
 - **[Propuesto]** Se muestra una sola vez y se guarda como hash.
 - La guía debe advertir que no se comparta el atajo, porque contiene el token.
@@ -337,7 +339,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - El teléfono manda el texto tal cual; el backend lo interpreta.
 - **[Propuesto]** `source` indica el origen: `BANAMEX_APP` o `BANORTE_APP`. Cada uno tiene su parser.
 - Excepción al guardado: quitar el nombre del usuario antes de escribir en la base.
-- Guardar primero, procesar después. Si falla el parser, queda `POR_REVISAR`.
+- Guardar primero e interpretar después, en la misma petición. Si falla el parser, queda `POR_REVISAR`. Sin reintentos ni cola de errores.
 - Un parser independiente por banco, con sus propias pruebas.
 - Ignorar compras rechazadas y cualquier movimiento que no sea compra o devolución.
 - Tarjeta no registrada: `POR_REVISAR`, para no mezclar débito.
@@ -348,9 +350,9 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 ### Duplicados
 
 - Reenvío de la misma notificación: se registra una vez.
-- Si hay duda, por ejemplo dos cafés iguales seguidos: se guarda como posible duplicado y la app pregunta. Nunca borrar en silencio.
+- **[Decidido]** Dos cafés iguales seguidos son dos compras: los distingue la autorización en Banamex y la hora con segundos en Banorte. No hay un estado de posible duplicado.
 - **[Propuesto]** Si la notificación trae número de autorización, es duplicado cuando coinciden banco, tarjeta, autorización, monto y fecha de operación.
-- **[Propuesto]** Sin autorización: mismo texto y misma hora de operación es duplicado. Mismo comercio y monto con otra hora, dentro de 10 minutos, es posible duplicado. Guardar un HMAC del texto para comparar después de borrarlo.
+- **[Propuesto]** Sin autorización: mismo texto y misma hora de operación es duplicado. Si el texto llega sin hora, no se puede saber: queda `POR_REVISAR`, para no descartar una compra en silencio. Guardar un HMAC del texto para comparar después de borrarlo.
 
 ### Devoluciones [Decidido]
 
@@ -439,13 +441,13 @@ Lista fija en el MVP: Supermercado, Restaurantes, Transporte y gasolina, Salud, 
 ### Decidido
 
 - Toda compra entra como pago único.
-- El usuario la edita y activa "Fue a meses": 3, 6, 9, 12, 18, 24 u otro plazo.
+- El usuario la edita y activa "Fue a meses": 3, 6, 9, 12, 18 o 24 meses.
 - Vista previa antes de guardar: "$12,000 a 12 meses = $1,000 por corte".
-- La primera mensualidad cae en el corte de la compra y se puede cambiar (confirmado en estados de cuenta de Banorte).
+- La primera mensualidad cae en el corte de la compra (confirmado en estados de cuenta de Banorte). No se elige aparte: si se mueve la compra de periodo, sus mensualidades la siguen.
 - La última mensualidad ajusta los centavos.
 - Se puede cambiar el plazo o volver a pago único; la app recalcula todo.
 - Devolución total: cancela mensualidades pendientes y acredita las que ya pasaron.
-- Devolución parcial: `POR_REVISAR`.
+- Devolución parcial: se registra como cualquier devolución, en el corte de su fecha. Las mensualidades no cambian.
 - La pantalla principal muestra lo que toca en este corte y lo que falta por pagar en MSI.
 
 ### Edición
@@ -468,36 +470,36 @@ Cada usuario puede hacer hasta 5 ediciones al día. **[Decidido]** Borrar una co
 
 En todos los casos, la suma de mensualidades debe ser igual al monto de la compra.
 
-## 8. Agentes dentro de la app
+## 8. Agente dentro de la app
 
 Principio: **primero reglas, IA solo cuando hace falta**.
 
 | Agente | Cuándo actúa | Qué devuelve |
 |---|---|---|
-| Extractor | El parser no reconoce la notificación | Tipo, monto, moneda, comercio, fecha y confianza |
 | Categorizador | El comercio es nuevo | Una categoría de la lista permitida y confianza |
 
-Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
+Cada comercio se consulta una sola vez y su respuesta se guarda. Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
+
+**[Decidido]** No hay agente extractor: lo que el parser no reconoce queda `POR_REVISAR` y lo completa el usuario.
 
 ### Harness
 
 - Salida estructurada validada contra un esquema.
-- Tiempo máximo, límite de reintentos y límite diario por usuario.
-- El monto extraído debe aparecer en el texto original; si no, `POR_REVISAR`.
-- Confianza baja: `POR_REVISAR`. Umbral inicial de 0.80 **[Propuesto]**, por ajustar con evaluaciones.
-- Registro por ejecución: agente, modelo, versión del prompt, duración, tokens y resultado. **Nunca** el texto de la notificación.
-- El texto de la notificación se trata como dato, nunca como instrucción. Los agentes no tienen herramientas para modificar datos.
-- Evaluación con casos inventados y resultados publicados en el README.
+- Solo acepta categorías de la lista.
+- Tiempo máximo y límite diario por usuario. Un solo intento, sin reintentos.
+- Confianza baja: la compra queda sin categoría. Umbral inicial de 0.80 **[Propuesto]**, por ajustar con evaluaciones.
+- Un log por ejecución, con modelo, duración y resultado. **Nunca** el comercio.
+- El comercio se trata como dato, nunca como instrucción. El agente no tiene herramientas para modificar datos.
+- Evaluación con unos 50 comercios inventados y resultados publicados en el README.
 - Proveedor y modelo detrás de una interfaz y configurables.
 
 ### Gemini gratuito [Decidido]
 
 - Google puede usar el contenido del nivel gratuito para mejorar sus productos.
-- Los términos del nivel gratuito piden no enviar información sensible, confidencial o personal. **[Por validar]** Decidir en la Fase 6 si el extractor lo usa.
-- La terminación de la tarjeta se extrae con reglas antes de ocultar los números; la IA no la recibe.
-- Antes de enviar, ocultar nombres, números de tarjeta, referencias y saldos. El categorizador recibe solo el comercio.
-- El usuario activa la IA después de un aviso claro y puede apagarla.
-- Sin IA o sin cuota, la compra se guarda, queda `POR_REVISAR` y se reintenta después.
+- Los términos del nivel gratuito piden no enviar información sensible, confidencial o personal. Por eso Gemini recibe **solo el nombre del comercio**, sin números largos. El texto de la notificación nunca se envía.
+- Viene apagada. El usuario la activa después de un aviso claro y puede apagarla. El aviso dice que algunos comercios llevan el nombre de una persona.
+- El demo nunca usa IA real.
+- Sin IA, sin cuota o si falla, la compra se suma al gasto y queda sin categoría.
 - Verificar los límites y modelos vigentes antes de implementar.
 
 ### Aviso de privacidad [Decidido]
@@ -505,7 +507,7 @@ Si el usuario corrige una categoría, se guarda como regla suya y ese comercio y
 La app guarda datos financieros de personas autorizadas, así que incluye un aviso de privacidad breve, en español y en lenguaje claro.
 
 - Visible en la pantalla de bienvenida y en Ajustes. Quien entra con Google debe aceptarlo una vez; registrar versión y fecha de aceptación.
-- **Contenido mínimo [Propuesto]:** responsable y contacto; qué datos se recaban (perfil de Google, notificaciones bancarias, compras y tarjetas por terminación); para qué se usan; qué no se recaba (número completo, CVV, claves del banco); servicios que procesan datos (Google, Gemini si está activo, Neon y Render); el aviso de que Gemini gratuito puede usar el contenido enviado, ya oculto; conservación (texto original 30 días); cómo ejercer derechos de acceso, rectificación, cancelación y oposición, y cómo borrar la cuenta.
+- **Contenido mínimo [Propuesto]:** responsable y contacto; qué datos se recaban (perfil de Google, notificaciones bancarias, compras y tarjetas por terminación); para qué se usan; qué no se recaba (número completo, CVV, claves del banco); servicios que procesan datos (Google, Gemini si está activo, Neon y Render); el aviso de que Gemini recibe solo el comercio y su versión gratuita puede usarlo; conservación (texto original 30 días); cómo ejercer derechos de acceso, rectificación, cancelación y oposición, y cómo borrar la cuenta.
 - Borrar la cuenta elimina sus datos de forma definitiva. **[Propuesto]** Plazo máximo de 30 días para respaldos del proveedor.
 - El demo no requiere aceptación: no usa una cuenta de Google ni guarda nombre o correo. Sí guarda el modelo del dispositivo y las fechas de uso, y se borra después de 24 horas. La bienvenida muestra el aviso junto a su botón.
 - Guardarlo como `docs/aviso-de-privacidad.md` y servirlo también desde el backend.
@@ -532,16 +534,14 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `ingestion_events` | Origen, texto temporal, movimiento asociado, HMAC, estado y fecha de borrado |
 | `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado y compra original |
 | `transaction_changes` | Historial de ediciones |
-| `installment_plans` | Plazo y primer corte |
-| `installments` | Número, monto, corte y estado |
+| `installment_plans` | Plazo. Las mensualidades se calculan, no se guardan |
 | `merchant_rules` | Categoría elegida por el usuario para cada comercio |
-| `ai_runs` | Métricas de ejecución, sin datos personales |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
 
 **Faltantes por diseñar en su fase [Propuesto]:** errores de proceso, registro de publicación de eventos y periodo asignado manualmente a una compra.
 
-Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `POSIBLE_DUPLICADO`, `DESCARTADO`.
+Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `DESCARTADO`.
 
 Toda consulta de datos personales debe filtrar por el usuario autenticado.
 
@@ -555,7 +555,7 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | POST | `/api/v1/auth/logout` | Cerrar sesión |
 | POST | `/api/v1/auth/demo` | Entrar al demo |
 | GET, PATCH, DELETE | `/api/v1/me` | Ver, configurar y borrar cuenta |
-| GET, POST, DELETE | `/api/v1/ingestion-tokens` | Tokens de Atajos |
+| GET, POST, DELETE | `/api/v1/ingestion-tokens` | Token de Atajos, uno activo |
 | POST | `/api/v1/ingestions` | Recibir notificación |
 | CRUD | `/api/v1/credit-accounts` | Cuentas de crédito. `/{accountId}/archived` las archiva o restaura |
 | POST, PUT, DELETE | `/api/v1/credit-accounts/{accountId}/cards` | Tarjetas de cada cuenta |
@@ -576,7 +576,7 @@ Documentar con OpenAPI y usar un formato de error uniforme.
 2. **Inicio:** gasto del corte, días restantes, MSI pendientes y últimas compras.
 3. **Movimientos:** lista con filtros por tarjeta, periodo y categoría.
 4. **Detalle y edición:** datos, "Fue a meses" con vista previa e historial.
-5. **Por revisar:** compras incompletas y posibles duplicados.
+5. **Por revisar:** lo que no se pudo registrar solo, con su motivo y dos acciones: "Completar" y "Descartar".
 6. **Tarjetas:** alta y edición.
 7. **Conectar Atajos:** guía paso a paso, token y prueba de conexión.
 8. **Ajustes:** IA, tokens, cerrar sesión y borrar cuenta.
@@ -663,7 +663,9 @@ Para que los agentes no reabran decisiones ya tomadas:
 | Solo crédito, compras y devoluciones | Evita contar doble con pagos de tarjeta y transferencias |
 | Solo la app del banco, no Wallet | Banamex notifica también las compras con Apple Pay |
 | Reglas primero, IA después | Costo, velocidad y privacidad |
-| Gemini gratuito con datos ocultos | Costo cero; el nivel gratuito puede usar lo enviado |
+| Gemini gratuito, solo con el comercio | Costo cero; el nivel gratuito puede usar lo enviado |
+| Interpretar la notificación en la misma petición | Es un texto corto; reintentos y colas no aportan aquí |
+| Demo web | Nadie más puede abrir la app con facilidad en Expo Go |
 | Monolito modular | Una persona, costo cero; microservicios no aportan aquí |
 | Todo gratis; sin Apple Developer | Decisión de costo del dueño |
 | Repo público e incremental | Mostrar avance real a reclutadores |
@@ -681,7 +683,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 - [x] Apple Pay en Banamex: avisan el banco y Wallet. Se usa solo la del banco.
 - [ ] Confirmar lo mismo con Banorte.
 - [x] Regla de corte de Banorte confirmada con estados de cuenta.
-- [ ] Obtener en ambos bancos una compra rechazada y una en moneda extranjera; en Banorte, también una cancelación.
+- [ ] Obtener en ambos bancos una compra rechazada y una en moneda extranjera; en Banorte, también una cancelación. No detiene la Fase 5: lo que no se reconozca queda `POR_REVISAR`.
 - [ ] Crear ejemplos inventados que conserven el formato real.
 
 **Listo cuando:** se sabe si cada banco funciona con Atajos. Si uno falla, usar captura manual para ese banco y reconsiderar con el dueño.
@@ -714,29 +716,26 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 4: MSI
 
-- [ ] Planes, vista previa, recálculo y devoluciones, con todos los casos de la sección 7.
-- [ ] Pruebas de mutación con PIT en el cálculo de periodos y MSI.
+- [ ] Planes, vista previa, recálculo, totales en Inicio y devoluciones, con todos los casos de la sección 7.
 
 ### Fase 5: captura automática
 
-- [ ] Token de captura, ingesta, parser de Banamex, duplicados, "Por revisar" y guía de Atajos.
+- [ ] Token de captura, ingesta, parser de Banamex, reenvíos, "Por revisar" y guía de Atajos.
 - [ ] Parser de Banorte cuando el primero funcione de principio a fin.
-- [ ] Procesamiento asíncrono con reintentos, cola de errores y reproceso.
-- [ ] Caché de reglas de comercio y primeros índices documentados.
+- [ ] Reglas de categoría por comercio, con sus índices documentados.
 
-### Fase 6: agentes de IA
+### Fase 6: categorizador con IA
 
-- [ ] Ocultamiento de datos, extractor, categorizador, harness y evaluación.
+- [ ] Categorizador, harness, interruptor en Ajustes y evaluación.
 
 ### Fase 7: portafolio
 
-- [ ] Despliegue final, simulador web de notificaciones, video, capturas, diagrama, ADR y README en ambos idiomas.
+- [ ] Demo web publicado, con el botón "Simular notificación".
+- [ ] Video de un minuto en el iPhone, capturas, diagrama y README en ambos idiomas, con el enlace al demo.
+- [ ] Un escaneo base de OWASP ZAP contra el entorno desplegado, con su resultado documentado.
+- [ ] Resumen del trabajo con los agentes, a partir de `docs/ai-team.md`.
 
-- [ ] OWASP ZAP (escaneo base) contra el entorno desplegado.
-- [ ] k6 en CI con metas de p95, OpenTelemetry y dashboard de Grafana.
-- [ ] `docs/ai-team.md` con métricas reales del trabajo con los agentes.
-
-**Listo cuando:** un reclutador entiende el proyecto en un minuto y puede probar el demo sin cuenta.
+**Listo cuando:** un reclutador entiende el proyecto en un minuto y puede probar el demo desde un enlace, sin cuenta ni instalación.
 
 ### Fase 8: DPoP
 
@@ -749,7 +748,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ## 14. Pruebas
 
-- **Unitarias:** parsers, periodos, MSI, duplicados y ocultamiento de datos.
+- **Unitarias:** parsers, periodos, MSI, reenvíos y borrado del nombre del usuario.
 - **Integración:** PostgreSQL real con Testcontainers.
 - **Seguridad:** un usuario no accede a datos de otro (BOLA) y el token de captura no puede leer.
 - **OWASP acotado:** pruebas de autenticación, sesiones y control de acceso. `SECURITY.md` incluye una tabla que relaciona cada prueba con su requisito de ASVS nivel 2 o del API Security Top 10. No se busca cubrir ASVS completo.
@@ -757,8 +756,6 @@ Para que los agentes no reabran decisiones ya tomadas:
 - **App:** login, edición a MSI y pendientes.
 - **Arquitectura:** ArchUnit y reglas de módulos de Spring Modulith.
 - **Contrato:** la API cumple el archivo OpenAPI.
-- **Carga:** k6 con metas de p95.
-- **Mutación:** PIT en el dominio.
 
 ## 15. Riesgos por validar
 
@@ -767,7 +764,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 | Banamex o Banorte podrían no funcionar con el disparador de Atajos | Es la Fase 0; validar antes de programar la captura |
 | Render gratuito se duerme a los 15 minutos y tarda cerca de un minuto en despertar. **Atajos podría agotar su espera y perder la compra** | Medirlo en el iPhone al cerrar la Fase 1. Si falla, evaluar un ping periódico que no toque la base, otro hosting, o que el atajo guarde localmente lo no enviado |
 | El banco cambia el texto de sus notificaciones | Parser por banco y "Por revisar" |
-| Expo Go necesita un servidor de desarrollo o una actualización publicada | Definir en la Fase 7 cómo lo abrirán otras personas; el video y el simulador web no dependen de esto |
+| Expo Go necesita un servidor de desarrollo o una actualización publicada | Otras personas usan el demo web de la Fase 7; el video tampoco depende de esto |
 | Cambian los planes gratuitos | Verificar los límites de Neon, Render y Gemini al desplegar |
 
 ## 16. Costos

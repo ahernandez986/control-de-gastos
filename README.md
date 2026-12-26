@@ -24,7 +24,7 @@ flowchart LR
   APP[Expo app] <-->|JWT| API
   API --> DB[(PostgreSQL)]
   API <-->|OIDC| G[Google]
-  API -->|redacted text| AI[Gemini]
+  API -->|merchant name only| AI[Gemini]
 ```
 
 A modular monolith with eight modules, each one hexagonal. Tests fail if a module reaches into another or if the domain depends on a framework. Modules talk through events stored in the same transaction as the change.
