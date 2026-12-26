@@ -99,6 +99,7 @@ class IsolationTests {
 			entry("PUT " + ACCOUNT + CARD,
 					change("{\"version\":1,\"ending\":\"333\",\"type\":\"VIRTUAL\",\"active\":true}", 200)),
 			entry("DELETE " + ACCOUNT + CARD, change("", 200)),
+			entry("GET " + ACCOUNT + "/summary", this::summarizeAnAccount),
 			entry("PUT " + CUTOFF, this::changeACutoff), entry("DELETE " + CUTOFF, this::changeACutoff),
 			entry("POST " + TransactionTests.TRANSACTIONS, this::recordAPurchase),
 			entry("GET " + TransactionTests.TRANSACTIONS, this::listThePurchases),
@@ -406,6 +407,19 @@ class IsolationTests {
 		assertThat(jdbc.queryForList("SELECT user_id FROM transactions WHERE request_id = ?", UUID.class, request))
 			.containsExactlyInAnyOrder(attacker.phone().user(), victim.phone().user());
 		assertThat(call("GET", CreditAccountTests.PATH, attacker).body()).contains("\"spent\":\"142.00\"")
+			.doesNotContain(secretsOfTheVictim);
+	}
+
+	private void summarizeAnAccount(Person attacker, Person victim) throws Exception {
+		String path = ACCOUNT + "/summary";
+		assertUnknown(attack("GET", path, "", attacker, victim), "GET", path, "", attacker);
+		assertThat(buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(201);
+		// If the rows of the victim were in the account of the attacker, they would still not count.
+		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ?", accountOf(attacker),
+				victim.phone().user());
+		String own = call("GET", at(path, accountOf(attacker), null), attacker).body();
+		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ?", accountOf(victim), victim.phone().user());
+		assertThat(own).contains(purchaseOf(attacker).toString(), "\"spent\":\"142.00\"")
 			.doesNotContain(secretsOfTheVictim);
 	}
 

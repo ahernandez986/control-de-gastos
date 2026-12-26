@@ -22,6 +22,7 @@ import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
+import io.github.ahernandez986.gastos.transactions.domain.PeriodSpending;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -139,6 +140,56 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("last", days.last())
 			.param("cardId", filter.cardId())
 			.param("category", name);
+	}
+
+	@Override
+	public List<PeriodPart> parts(UUID userId, UUID accountId, List<Days> periods) {
+		return jdbc.sql("""
+				SELECT d.period, t.card_id, coalesce(t.category, p.category) AS counted_category,
+				       sum(CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END) AS spent
+				FROM transactions t
+				JOIN unnest(CAST(ARRAY[:periods] AS INTEGER[]), CAST(ARRAY[:first] AS DATE[]), CAST(ARRAY[:last] AS DATE[]))
+				     AS d (period, first_day, last_day)
+				  ON t.moved_to_period = d.period
+				     OR (t.moved_to_period IS NULL AND t.date BETWEEN d.first_day AND d.last_day)
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.account_id = :accountId
+				GROUP BY d.period, t.card_id, counted_category
+				""")
+			.param("userId", userId)
+			.param("accountId", accountId)
+			.param("periods", periods.stream().map(Days::period).toList())
+			.param("first", periods.stream().map(Days::first).toList())
+			.param("last", periods.stream().map(Days::last).toList())
+			.query((row, index) -> new PeriodPart(row.getInt("period"),
+					new PeriodSpending.Part(row.getObject("card_id", UUID.class),
+							category(row.getString("counted_category")), money(row, "spent"))))
+			.list();
+	}
+
+	@Override
+	public Listing datedFrom(Days days, LocalDate from, int limit) {
+		AtomicInteger count = new AtomicInteger();
+		List<Stored> newest = jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category, count(*) OVER () AS total
+				FROM transactions t
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.moved_to_period IS NULL
+				  AND t.date BETWEEN :from AND :last
+				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
+				LIMIT :limit
+				""")
+			.param("userId", days.userId())
+			.param("accountId", days.accountId())
+			.param("from", from)
+			.param("last", days.last())
+			.param("limit", limit)
+			.query((row, index) -> {
+				count.set(row.getInt("total"));
+				return stored(row);
+			})
+			.list();
+		return new Listing(count.get(), newest);
 	}
 
 	@Override

@@ -43,6 +43,30 @@ class PeriodScheduleTests {
 			2027-11-15
 			""");
 
+	/** Period 1 is paid on 2 February, 2 on 2 March and 3 on 30 March. */
+	@Test
+	void aClosedPeriodWaitsForItsPaymentUntilThatDay() {
+		PeriodSchedule schedule = PeriodSchedule.open(LocalDate.parse("2026-12-11"),
+				new CutoffTerms(10, PREVIOUS_BUSINESS_DAY, 20), LocalDate.parse("2026-12-23"), CALENDAR);
+
+		assertThat(schedule.unpaidOn(LocalDate.parse("2027-01-08"))).isEmpty();
+		assertThat(schedule.unpaidOn(LocalDate.parse("2027-01-09"))).containsExactly(schedule.period(1));
+		assertThat(schedule.unpaidOn(LocalDate.parse("2027-02-02"))).containsExactly(schedule.period(1));
+		assertThat(schedule.unpaidOn(LocalDate.parse("2027-02-03"))).isEmpty();
+	}
+
+	/** Fewer days to pay can make a later period due before an earlier one. */
+	@Test
+	void theFirstOneToPayGoesFirst() {
+		CutoffTerms slow = new CutoffTerms(10, PREVIOUS_BUSINESS_DAY, 60);
+		PeriodSchedule schedule = PeriodSchedule
+			.open(LocalDate.parse("2026-12-11"), slow, LocalDate.parse("2026-12-23"), CALENDAR)
+			.withTerms(new CutoffTerms(10, PREVIOUS_BUSINESS_DAY, 1), LocalDate.parse("2027-01-20"));
+
+		assertThat(schedule.unpaidOn(LocalDate.parse("2027-02-11"))).extracting(StatementPeriod::number)
+			.containsExactly(2, 1);
+	}
+
 	@ParameterizedTest(name = "{0}: day {1} of {2} closes on {3} and is paid on {4}")
 	@CsvSource(delimiter = '|', textBlock = """
 			# A business day
