@@ -532,6 +532,99 @@ export type TransactionList = {
     nextCursor?: string;
 };
 
+export type AccountSummary = {
+    /**
+     * In Mexico City.
+     */
+    today: string;
+    /**
+     * Calendar days. Zero on the day of the cutoff.
+     */
+    daysToCutoff: number;
+    period: StatementPeriod;
+    spent: TransactionTotal;
+    limit?: LimitUse;
+    /**
+     * The cards with transactions in the period, the ones that spent the most first.
+     */
+    byCard: Array<CardSpending>;
+    /**
+     * The ones that spent the most, without the ones whose refunds match or exceed their purchases.
+     */
+    topCategories: Array<CategorySpending>;
+    /**
+     * The last transactions of the period, the newest first.
+     */
+    latest: Array<Transaction>;
+    nearCutoff: NearCutoff;
+    /**
+     * The closed periods whose payment date has not passed, the first one to pay first. The app does not know if they were paid.
+     */
+    pendingPayments: Array<PendingPayment>;
+};
+
+/**
+ * Absent if the account has no spending limit.
+ */
+export type LimitUse = {
+    amount: SpendingLimit;
+    /**
+     * Rounded down, so it never shows a limit that was not reached. Zero with a balance in favor.
+     */
+    percent: number;
+    /**
+     * In pesos, what is left, or what was spent above the limit if the state is EXCEEDED.
+     */
+    difference: string;
+    /**
+     * NEAR starts at 80 percent, REACHED is exactly the limit.
+     */
+    state: 'UNDER' | 'NEAR' | 'REACHED' | 'EXCEEDED';
+};
+
+export type CardSpending = {
+    /**
+     * Absent for the transactions without a card.
+     */
+    cardId?: string;
+    spent: TransactionTotal;
+};
+
+export type CategorySpending = {
+    /**
+     * Absent for the transactions without one.
+     */
+    category?: Category;
+    spent: TransactionTotal;
+    /**
+     * Of what every category with spending adds up to.
+     */
+    percent: number;
+};
+
+/**
+ * The transactions of the last 3 business days of the period, which the bank may charge in the next one.
+ */
+export type NearCutoff = {
+    /**
+     * All of them, also the ones that are not listed.
+     */
+    count: number;
+    /**
+     * The newest first.
+     */
+    transactions: Array<Transaction>;
+};
+
+export type PendingPayment = {
+    period: StatementPeriod;
+    spent: TransactionTotal;
+    /**
+     * Calendar days. Zero on the payment date.
+     */
+    daysToPayment: number;
+};
+
 export type TransactionChanges = {
     version: TransactionVersion;
     accountId: string;
@@ -1957,6 +2050,49 @@ export type UpdateCardResponses = {
 };
 
 export type UpdateCardResponse = UpdateCardResponses[keyof UpdateCardResponses];
+
+export type GetAccountSummaryData = {
+    body?: never;
+    path: {
+        accountId: string;
+    };
+    query?: never;
+    url: '/api/v1/credit-accounts/{accountId}/summary';
+};
+
+export type GetAccountSummaryErrors = {
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetAccountSummaryError = GetAccountSummaryErrors[keyof GetAccountSummaryErrors];
+
+export type GetAccountSummaryResponses = {
+    /**
+     * What the home screen shows of the account
+     */
+    200: AccountSummary;
+};
+
+export type GetAccountSummaryResponse = GetAccountSummaryResponses[keyof GetAccountSummaryResponses];
 
 export type RemoveConfirmedCutoffData = {
     body?: never;

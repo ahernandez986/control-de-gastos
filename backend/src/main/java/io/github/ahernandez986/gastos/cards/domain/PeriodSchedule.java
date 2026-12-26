@@ -3,9 +3,11 @@ package io.github.ahernandez986.gastos.cards.domain;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -101,6 +103,15 @@ public final class PeriodSchedule {
 			number++;
 		}
 		return period(number);
+	}
+
+	/** The closed periods whose payment date has not passed, the first one to pay first. */
+	public List<StatementPeriod> unpaidOn(LocalDate today) {
+		return IntStream.range(1, periodOf(today).number())
+			.mapToObj(this::period)
+			.filter(period -> !period.paymentDue().isBefore(today))
+			.sorted(Comparator.comparing(StatementPeriod::paymentDue).thenComparing(StatementPeriod::number))
+			.toList();
 	}
 
 	/**

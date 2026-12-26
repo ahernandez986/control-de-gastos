@@ -12,6 +12,7 @@ import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
+import io.github.ahernandez986.gastos.transactions.domain.PeriodSpending;
 
 public interface TransactionStore {
 
@@ -77,6 +78,17 @@ public interface TransactionStore {
 	record Relocations(int count, List<Relocated> newest) {
 	}
 
+	/** What a card and a category add up to in one of the periods. */
+	record PeriodPart(int period, PeriodSpending.Part part) {
+	}
+
+	/**
+	 * @param count of all of them
+	 * @param newest the first ones, the newest first
+	 */
+	record Listing(int count, List<Stored> newest) {
+	}
+
 	record PastChange(FieldChange change, Instant changedAt) {
 	}
 
@@ -98,6 +110,12 @@ public interface TransactionStore {
 	 * @param after null for the first page
 	 */
 	List<Stored> list(Days days, Filter filter, Cursor after, int limit);
+
+	/** The sums of each card and category in several periods of an account, with the same rule as {@link #totals}. */
+	List<PeriodPart> parts(UUID userId, UUID accountId, List<Days> periods);
+
+	/** The ones dated in the period from that day on, without the ones moved by hand. */
+	Listing datedFrom(Days days, LocalDate from, int limit);
 
 	/** The ones of an account in those days, without the ones moved by hand, which stay where they are. */
 	Relocations relocated(UUID userId, UUID accountId, List<MovedDays> days, int limit);

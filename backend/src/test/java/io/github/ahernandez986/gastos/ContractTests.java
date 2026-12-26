@@ -125,6 +125,7 @@ class ContractTests {
 		examples.put("DELETE " + ACCOUNT, () -> change("DELETE", "?version=1", ""));
 		examples.put("POST " + ACCOUNT + "/preview",
 				() -> change("POST", "/preview", "{\"cutoffDay\":5,\"paymentDays\":20}"));
+		examples.put("GET " + ACCOUNT + "/summary", () -> change("GET", "/summary", ""));
 		examples.put("PUT " + ACCOUNT + "/archived",
 				() -> change("PUT", "/archived", "{\"version\":1,\"archived\":true}"));
 		examples.put("PUT " + ACCOUNT + "/periods/{period}/cutoff",
