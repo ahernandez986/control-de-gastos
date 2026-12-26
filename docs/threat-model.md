@@ -4,7 +4,7 @@ Se actualiza al cerrar cada fase. **Implementado** indica la tarea que lo compru
 
 ## Activos y límites de confianza
 
-- **Activos:** cuentas de crédito y tarjetas, con su nombre, terminación, fechas y límite de gasto; compras; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud.
+- **Activos:** cuentas de crédito y tarjetas, con su nombre, terminación, fechas y límite de gasto; compras y devoluciones; texto de las notificaciones, durante 30 días; tokens de sesión y de captura; cuenta de Google del usuario; secretos de Neon, Render, Google, Gemini y SonarQube Cloud.
 - **Límites de confianza:** el iPhone (Atajos y la app en Expo Go), internet, el backend en Render, la base en Neon, Google como proveedor de identidad, Gemini y GitHub con su CI.
 - **Fuera de alcance:** el banco y sus credenciales, que la app nunca pide, y un iPhone con jailbreak.
 
@@ -97,6 +97,11 @@ flowchart LR
 | R | No se sabe qué cambió en una compra | Cada edición guarda el campo, el valor anterior, el nuevo y la fecha, en la misma transacción. Al borrar la compra se borra también su historial, como promete el aviso de privacidad | Implementado (3.6) |
 | I | Un filtro inválido, que podría ser el número de una tarjeta, se repite en el error | Spring repite el valor de un parámetro que no puede leer. Estas rutas responden sin él, y una prueba lo revisa. Las direcciones solo llevan identificadores, el número de corte y la categoría, nunca un monto ni un comercio. Riesgo restante: el cursor de la página siguiente lleva la fecha de una compra y el momento en que se registró | Implementado (3.6) |
 | D | Alguien llena la base con historial, o pide listas enormes | 5 ediciones al día por usuario, decididas por el dueño y contadas con el usuario bloqueado. La lista responde de 100 en 100, y un número de corte que no existe se rechaza sin recorrer nada. Riesgo aceptado por el dueño: borrar una compra editada devuelve sus ediciones de ese día, pero también quita sus filas | Implementado (3.6) |
+| S | Alguien registra la devolución de una compra ajena, o la ve desde su detalle | La compra se busca solo entre las del usuario del token, y lo ajeno responde el mismo 404 que lo desconocido. En la base, la llave une cada devolución con una compra del mismo usuario. Tiene su ataque en `IsolationTests` | Implementado (3.7) |
+| T | Las devoluciones de una compra suman más que ella, también si llegan a la vez, y el gasto baja de más | Cada escritura bloquea al usuario y vuelve a sumar las devoluciones. Lo mismo al editar cualquiera de las dos. Una devolución sin compra no tiene ese tope: es un dato propio de la persona | Implementado (3.7) |
+| T | Un reintento resta dos veces | El mismo `requestId` de las compras, que también compara el tipo y la compra ligada | Implementado (3.7) |
+| R | Se borra una compra y sus devoluciones quedan sin explicación | Responde 409 mientras las tenga, y la base también lo impide. Al borrar la cuenta de usuario se borran juntas | Implementado (3.7) |
+| D | Las devoluciones se usan para saltarse los máximos del día | Comparten los de las compras: 200 registros y 5 ediciones | Implementado (3.7) |
 
 ### Captura de notificaciones (Fase 5)
 
@@ -131,7 +136,7 @@ flowchart LR
 | I | Se filtra la base o sus respaldos | TLS con `sslmode=require` y channel binding. Sin números completos de tarjeta; tokens como hash; texto borrado a los 30 días. Secretos solo en variables de entorno de Render | Configurado en Neon y Render. Datos mínimos: Fase 3 y 5 |
 | I | Un error revela valores de la base | Problem Details sin mensajes de excepción; detalles de PostgreSQL y mensajes ocultos en logs ([RP-02](#rp-02-texto-sensible-en-eventos-guardados-o-en-logs)) | Implementado (1.6, 1.7) |
 | D | Se agotan las horas de cómputo gratuitas de Neon | Sin sondeos constantes; pool sin conexiones inactivas ni keepalive | Implementado (1.6) |
-| E | Inyección SQL | Consultas parametrizadas. Los módulos usan `JdbcClient` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14), `cards` (3.3, 3.4) y `transactions` (3.5 y 3.6); el resto, Fase 3 |
+| E | Inyección SQL | Consultas parametrizadas. Los módulos usan `JdbcClient` con parámetros con nombre, y ningún valor se une al texto del SQL | Implementado en `auth` (2.5 a 2.14), `cards` (3.3, 3.4) y `transactions` (3.5 a 3.7); el resto, Fase 3 |
 | E | Un fallo en la app daña el esquema | Flyway migra con el rol dueño de la base; la app usa otro rol que solo lee y escribe datos, sin acceso al historial de migraciones. Spring Modulith no crea tablas por su cuenta. El arranque falla si el rol de la app no existe. `DatabaseRolesTests` lo comprueba. Riesgo restante: Flyway corre al arrancar, así que la contraseña del rol de migraciones está en el proceso de la app; quien ejecute código ahí obtiene ese rol, que solo es dueño de esta base y no pertenece a `neon_superuser` | Implementado (1.13); en Neon, al configurar el rol |
 
 ### Desarrollo y cadena de suministro
@@ -174,7 +179,7 @@ flowchart LR
   - Los demás módulos comprueban lo mismo con `CurrentSessions` antes de leer o escribir (tarea 3.3). Ese token no puede leer los datos de una cuenta borrada que aún esperen su limpieza, ni crear filas huérfanas ([ADR 0011](adr/0011-borrado-de-cuenta-entre-modulos.md)).
 - **Riesgo restante:** ninguna ruta actual entrega ni cambia datos con ese token. Una ruta nueva que olvide la comprobación sí lo permitiría durante esa ventana; se revisa en cada PR.
 - **Se elimina cuando:** la revocación se comparta entre reinicios, por ejemplo al consultar la base ([ADR 0008](adr/0008-revocacion-en-memoria.md)).
-- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás. `AuthSchemaTests` y `AccountDeletionTests` cubren el permiso, y `CreditAccountTests` y `AccountChangeTests`, las cuentas de crédito, y `TransactionTests` y `TransactionEditTests`, las compras.
+- **Verificación:** `SessionTests` y `AccessTokenTests`: una sesión revocada se rechaza en la siguiente petición, también durante los 30 segundos de tolerancia, y tras un reinicio no puede administrar las demás. `AuthSchemaTests` y `AccountDeletionTests` cubren el permiso, y `CreditAccountTests` y `AccountChangeTests`, las cuentas de crédito, y `TransactionTests`, `TransactionEditTests` y `RefundTests`, las compras y las devoluciones.
 
 ### RA-03: límites por IP que dependen del proxy de Render
 
@@ -207,7 +212,7 @@ flowchart LR
 - **Riesgo:** no hay tarea programada, para que Neon se suspenda. Las filas de un demo vencido se borran al arrancar o con la siguiente petición que traiga un token de acceso válido y no sea rechazada por el aviso de privacidad, como máximo una vez por hora, así que **pueden durar hasta un día más** con el uso normal. Si nadie usa el servicio, duran hasta que alguien lo despierte. Lo mismo pasa con quien nunca aceptó el aviso, que se borra desde las 24 horas: su fila sí tiene nombre, correo y `sub` de Google ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
 - **Controles:**
   - El demo deja de funcionar a las 24 horas exactas: el `exp` de sus tokens no pasa de esa hora y no tienen tolerancia de reloj ([ADR 0004](adr/0004-emision-propia-de-tokens.md)). Sus renovaciones también se rechazan, exista o no la fila.
-  - No guarda correo, nombre ni IP. Sí guarda el modelo del dispositivo, las fechas de uso y los eventos de seguridad, que se borran con el demo. Desde las tareas 3.3 y 3.5 una persona puede escribir sus propias cuentas, tarjetas y compras en el demo: la app le pide usar datos inventados, pero no puede comprobarlo. Se borran al purgar el demo, con el mismo evento que las de una cuenta borrada.
+  - No guarda correo, nombre ni IP. Sí guarda el modelo del dispositivo, las fechas de uso y los eventos de seguridad, que se borran con el demo. Desde las tareas 3.3 y 3.5 una persona puede escribir sus propias cuentas, tarjetas, compras y devoluciones en el demo: la app le pide usar datos inventados, pero no puede comprobarlo. Se borran al purgar el demo, con el mismo evento que las de una cuenta borrada.
 - **Riesgo restante:** ocupan espacio en la base. Los demos vencidos no cuentan para el tope de 50 activos.
 - **Se elimina cuando:** el proyecto use una base que no se suspenda y permita una tarea programada ([ADR 0009](adr/0009-purga-sin-sondeo.md)).
 - **Verificación:** `PurgeTests` cubre la purga con un reloj inyectado, también contra un login simultáneo. También cubre la del demo, sus cuentas de crédito, sus compras y su evento, y la de quien no terminó el canje. `DemoTests` comprueba que deja de funcionar a las 24 horas exactas.

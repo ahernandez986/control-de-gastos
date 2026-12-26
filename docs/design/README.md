@@ -25,7 +25,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Aviso actualizado` | "Tus datos no se borran, salvo que tú lo pidas" solo se muestra a quien ya había aceptado una versión. Quien nunca aceptó ninguna ve otro título y se le dice que su cuenta se borrará desde las 24 horas de su primer ingreso | [ADR 0009](../adr/0009-purga-sin-sondeo.md) |
 | `Aviso actualizado` | No lleva el resumen "Qué cambió", solo el enlace al texto completo | La API no tiene ese dato. El dueño lo dejó para cuando haya más usuarios; la versión 2 se publicó sin él |
 | `Aviso actualizado` | "No acepto" abre una confirmación con cerrar sesión, borrar la cuenta o cancelar | Sin sesión ya no se puede borrar la cuenta |
-| `Borrar cuenta` | Dice "Tus cuentas de crédito, tarjetas y compras", sin categorías | Las categorías son una lista fija, no datos de la persona |
+| `Borrar cuenta` | Dice "Tus cuentas de crédito, tarjetas, compras y devoluciones", sin categorías | Las categorías son una lista fija, no datos de la persona |
 | `Nueva cuenta` | Tiene un segundo paso, "¿Desde cuándo cuenta?", con las fechas estimadas. Ninguna opción viene marcada | El dueño decidió que cada persona elige el inicio |
 | `Nueva cuenta` | Permite varias tarjetas desde el alta. Banorte pide aparte la terminación de la cuenta | Una física y una virtual comparten el corte; en Banorte la notificación muestra la cuenta |
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
@@ -34,12 +34,16 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Inicio` | Muestra una cuenta a la vez, con su gasto y sus fechas. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. Días restantes, límite, últimas compras y lo demás del mockup llegan en las tareas siguientes de la Fase 3 |
 | `Inicio` | Debajo del gasto dice "Es lo que has registrado; puede no coincidir con tu banco." | Es una suma de la app, no el saldo del banco |
 | Nueva compra | No tiene mockup. Vienen puestos hoy y la última tarjeta; la tarjeta y la categoría son listas plegadas, y la fecha son "Hoy", "Ayer" y "Otra fecha" | Lo normal es escribir solo el monto y el comercio. Las listas pueden pasar de 10 opciones |
+| Nueva compra | Arriba se elige "Compra" o "Devolución". La devolución de una compra se registra desde su detalle: trae el comercio y la tarjeta, y no pide categoría | La categoría es la de su compra |
+| `Inicio`, `Tarjetas` | Un corte negativo dice "Saldo a favor del corte" y el monto va sin signo | Se entiende sin saber qué significa un gasto negativo |
 | Nueva compra, `Nueva cuenta` | "Otra fecha" abre el calendario de iOS, siempre en claro y con `primary` | La app no tiene tema oscuro |
 | `Movimientos` | Muestra una cuenta y un corte a la vez, con flechas para ver los anteriores. Los filtros por tarjeta y categoría son listas plegadas | Su total es el de Inicio. Las listas pasan de 10 opciones y se leen bien con letra grande |
-| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. MSI, devoluciones y canceladas llegan con su tarea |
+| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. MSI y canceladas llegan con su tarea |
+| `Movimientos` | Una devolución dice "Devolución" en lugar de su categoría y lleva el signo "−". Si el corte queda negativo, dice "Saldo a favor: $250.00" | VoiceOver puede saltarse el signo, y el color no basta |
 | `Movimientos` | Con un filtro, el total dice "$634.00 de $8,450.20" | El total del corte sigue a la vista |
 | `Movimientos` | El icono de cada compra mide 36 pt y la tarjeta conserva su margen de 20 pt | Son las medidas del resto de la app |
 | `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente. MSI llega en la Fase 4 |
+| `Detalle y MSI` | "Registrar devolución" es un botón secundario. Las devoluciones de una compra van en su propia tarjeta, con lo que queda por devolver, y cada una abre su detalle | Se ve de dónde sale el total sin salir de la compra |
 | `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. Todas las compras se capturan a mano por ahora |
 | `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
 | `Tarjetas` | Las cuentas archivadas van al final, en su propia sección, y una tarjeta desactivada lo dice con texto | No deben confundirse con las que se usan |
