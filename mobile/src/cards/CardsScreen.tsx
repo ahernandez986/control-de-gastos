@@ -14,7 +14,7 @@ import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
-import { pesos } from '../ui/money';
+import { pesos, totalOf } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { MAX_ACCOUNTS, MAX_CARDS } from './accountForm';
@@ -120,6 +120,7 @@ type AccountProps = { account: CreditAccount } & Pick<Props, 'onEdit' | 'onCard'
 
 function Account({ account, onEdit, onCard }: AccountProps) {
   const { currentPeriod: period, notificationEnding, spendingLimit, spent } = account;
+  const total = totalOf(spent);
   return (
     <Card>
       <View style={styles.name}>
@@ -139,8 +140,8 @@ function Account({ account, onEdit, onCard }: AccountProps) {
           {account.alias}
         </Text>
         <View accessible style={styles.spending}>
-          <Text style={styles.detail}>Gasto del corte</Text>
-          <Text style={styles.spent}>{pesos(spent)}</Text>
+          <Text style={styles.detail}>{total.label}</Text>
+          <Text style={styles.spent}>{total.amount}</Text>
         </View>
         <Text style={styles.detail}>
           {spendingLimit ? `Límite de gasto: ${pesos(spendingLimit)}` : 'Sin límite de gasto'}

@@ -49,6 +49,7 @@ export const preview = {
 export const bought = {
   id: '0c7ad0b0-0000-4000-8000-000000000001',
   version: 1,
+  type: 'PURCHASE',
   accountId: banamex.id,
   cardId: banamex.cards[0]!.id,
   amount: '142.50',

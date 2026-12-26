@@ -20,7 +20,7 @@ const EDIT = `PUT ${PATH}`;
 const remove = (version: number) => `DELETE ${PATH}?version=${version}`;
 
 const detail = (changes = {}, history: object[] = [], period = openPeriod) =>
-  json({ transaction: { ...bought, ...changes }, period, changes: history });
+  json({ transaction: { ...bought, ...changes }, period, refunds: [], refundable: '142.50', changes: history });
 
 const show = async () => open({ pathname: '/purchase', params: { id: bought.id } });
 const write = async (label: string, text: string) => fireEvent.changeText(await screen.findByLabelText(label), text);
@@ -321,7 +321,7 @@ describe('one purchase', () => {
   it('says that it no longer exists', async () => {
     server({ [READ]: [rejected(404)] });
     await show();
-    expect(await screen.findByText('Esta compra ya no existe')).toBeTruthy();
+    expect(await screen.findByText('Este movimiento ya no existe')).toBeTruthy();
     await press('Regresar');
     expect(await screen.findByText('Tu corte actual')).toBeTruthy();
   });
@@ -353,7 +353,7 @@ describe('one purchase', () => {
     answer(LIST, json({ ...page, spent: '0.00', total: '0.00', count: 0, transactions: [] }));
     await chooseInAlert('Borrar');
 
-    expect(await screen.findByText('No hay compras en este corte.')).toBeTruthy();
+    expect(await screen.findByText('No hay movimientos en este corte.')).toBeTruthy();
     await act(async () => {});
     expect(screen.queryByRole('button', { name: /^Café Ejemplo/ })).toBeNull();
   });

@@ -2,39 +2,52 @@ import * as Crypto from 'expo-crypto';
 import { useCallback, useRef, useState } from 'react';
 
 import { callApi } from '../api/callApi';
-import { createTransaction, type NewTransaction, type Transaction } from '../api/generated';
+import { createTransaction, type NewTransaction, type Transaction, type TransactionType } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
 import { announce } from '../ui/useAnnouncement';
 import {
   EMPTY_PURCHASE,
   MERCHANT_NOT_ALLOWED,
+  REFUND_PROBLEMS,
+  nounOf,
   toRequest,
   validate,
+  type Kind,
   type PurchaseErrors,
   type PurchaseForm,
 } from './purchaseForm';
 
 const NO_ANSWER = 'El servidor no respondió, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
 const FAILED = 'El servidor falló, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
-const NOT_SAVED = 'El servidor no pudo guardar la compra. Inténtalo de nuevo en unos minutos.';
+const notSaved = (noun: string) => `El servidor no pudo guardar la ${noun}. Inténtalo de nuevo en unos minutos.`;
 const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
 
 const PROBLEMS: Record<string, string> = {
-  '/problems/daily-limit-reached': 'Ya registraste 200 compras hoy, que es el máximo. Continúa mañana.',
+  '/problems/daily-limit-reached': 'Ya registraste 200 movimientos hoy, que es el máximo. Continúa mañana.',
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
+  ...REFUND_PROBLEMS,
 };
 
 interface Callbacks {
-  /** Runs once, when the server confirms the purchase. */
+  /** Runs once, when the server confirms it. */
   onSaved: (purchase: Transaction) => void;
   /** The accounts are not as this phone thought. */
   onOutdated: () => void;
 }
 
-export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Callbacks) {
-  const [form, setForm] = useState<PurchaseForm>(EMPTY_PURCHASE);
+interface Start {
+  form: PurchaseForm;
+  kind: Kind;
+}
+
+const NEW_PURCHASE: Start = { form: EMPTY_PURCHASE, kind: { type: 'PURCHASE' } };
+
+/** Records a purchase or a refund. `start` is what the form has when it opens. */
+export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Callbacks, start = NEW_PURCHASE) {
+  const [form, setForm] = useState<PurchaseForm>(start.form);
+  const [kind, setKind] = useState<Kind>(start.kind);
   const [errors, setErrors] = useState<PurchaseErrors>({});
   const [message, setMessage] = useState<Message | null>(null);
   const [saving, setSaving] = useState(false);
@@ -55,6 +68,11 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
     }));
     setMessage(null);
     setForm((current) => ({ ...current, ...changes }));
+  }, []);
+
+  const changeType = useCallback((type: TransactionType) => {
+    setMessage(null);
+    setKind({ type });
   }, []);
 
   const save = useCallback(
@@ -80,7 +98,7 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
       setMessage(null);
       // A retry sends the same, also after midnight or a purchase from another phone.
       setForm((current) => ({ ...current, payment, date }));
-      const body = toRequest(form, payment, date, requestId);
+      const body = toRequest(form, payment, date, requestId, kind);
       const result = await callApi((signal) => createTransaction({ client, body, signal }), SESSION_TIMEOUT_MS);
       busy.current = false;
       setSaving(false);
@@ -104,14 +122,14 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
         setMessage({ text: UNKNOWN, failed: true });
         onOutdated();
       } else {
-        setMessage({ text: PROBLEMS[type] ?? NOT_SAVED, failed: true });
-        if (type === '/problems/account-archived' || type === '/problems/transaction-date-out-of-range') {
+        setMessage({ text: PROBLEMS[type] ?? notSaved(nounOf(kind.type)), failed: true });
+        if (result.status === 409 && type !== '/problems/daily-limit-reached') {
           onOutdated();
         }
       }
     },
-    [client, form, message, onOutdated, onSaved, requestId],
+    [client, form, kind, message, onOutdated, onSaved, requestId],
   );
 
-  return { form, change, errors, message, saving, recorded, uncertain, save };
+  return { form, type: kind.type, change, changeType, errors, message, saving, recorded, uncertain, save };
 }

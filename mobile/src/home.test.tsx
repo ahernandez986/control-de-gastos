@@ -35,7 +35,7 @@ describe('home', () => {
     expect(screen.getByText('Corte estimado')).toBeTruthy();
     expect(screen.getByText('2 feb 2027')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Cuenta/ })).toBeNull();
-    expect(screen.queryByText(/Aún no hay compras/)).toBeNull();
+    expect(screen.queryByText(/Tu corte va en ceros/)).toBeNull();
   });
 
   it('opens on the last account used and changes to another', async () => {
@@ -44,7 +44,7 @@ describe('home', () => {
     await open();
 
     expect(await screen.findByText('$0.00')).toBeTruthy();
-    expect(screen.getByText(/Aún no hay compras en este corte/)).toBeTruthy();
+    expect(screen.getByText(/Tu corte va en ceros/)).toBeTruthy();
     await press('Cuenta: Oro · Banorte');
     expect(screen.queryByRole('radio', { name: /Vieja/ })).toBeNull();
     await act(async () => screen.getByRole('radio', { name: /Clásica/ }).props.onClick());
@@ -54,16 +54,16 @@ describe('home', () => {
   it('does not say that there are no purchases while it may be out of date', async () => {
     const { answer } = fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)] });
     await open();
-    await screen.findByText(/Aún no hay compras/);
+    await screen.findByText(/Tu corte va en ceros/);
     const waiting = delayed();
     answer(ROUTES.accounts, waiting.answer);
     await act(async () => router.navigate('/settings'));
     await act(async () => router.navigate('/'));
     expect(await screen.findByText('Actualizando tu gasto…')).toBeTruthy();
-    expect(screen.queryByText(/Aún no hay compras/)).toBeNull();
+    expect(screen.queryByText(/Tu corte va en ceros/)).toBeNull();
     await act(async () => waiting.send(problem(500)));
     expect(await screen.findByText(/No pudimos actualizar tu gasto/)).toBeTruthy();
-    expect(screen.queryByText(/Aún no hay compras/)).toBeNull();
+    expect(screen.queryByText(/Tu corte va en ceros/)).toBeNull();
   });
 
   it('leads to creating an account when there is none', async () => {

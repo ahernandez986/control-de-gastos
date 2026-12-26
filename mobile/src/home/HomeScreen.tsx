@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { CreditAccount } from '../api/generated';
+import type { CreditAccount, TransactionType } from '../api/generated';
 import { NoAccounts } from '../cards/NoAccounts';
 import { PeriodDates } from '../cards/PeriodDates';
 import { BANKS } from '../cards/labels';
@@ -16,17 +16,21 @@ import { Card } from '../ui/Card';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { ExpandableChoice } from '../ui/ExpandableChoice';
-import { pesos } from '../ui/money';
+import { totalOf } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 
-const SAVED = 'Tu compra se guardó.';
-const SAVED_EARLIER = 'Tu compra se guardó en un corte anterior, así que no suma al actual.';
-const NOT_UPDATED = 'No pudimos actualizar tu gasto. Quizá no veas las últimas compras.';
+const SAVED = { PURCHASE: 'Tu compra se guardó.', REFUND: 'Tu devolución se guardó.' };
+const SAVED_EARLIER = {
+  PURCHASE: 'Tu compra se guardó en un corte anterior, así que no suma al actual.',
+  REFUND: 'Tu devolución se guardó en un corte anterior, así que no resta al actual.',
+};
+const NOT_UPDATED = 'No pudimos actualizar tu gasto. Quizá no veas los últimos movimientos.';
 
-/** The purchase that brought the person here. */
-export interface SavedPurchase {
+/** The purchase or the refund that brought the person here. */
+export interface SavedTransaction {
   id: string;
+  type: TransactionType;
   earlierPeriod: boolean;
 }
 
@@ -34,7 +38,7 @@ interface Props {
   session: Session;
   /** The account to show. By default, the last one used. */
   accountId?: string;
-  saved?: SavedPurchase;
+  saved?: SavedTransaction;
   onAccount: (accountId: string) => void;
   onAddAccount: () => void;
   onCards: () => void;
@@ -47,7 +51,7 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
   const account =
     open.find(({ id }) => id === accountId) ?? open.find(({ id }) => id === data?.lastUsed?.accountId) ?? open[0];
   const savedBanner = saved && !seen && (
-    <Banner message={{ text: saved.earlierPeriod ? SAVED_EARLIER : SAVED }} />
+    <Banner message={{ text: (saved.earlierPeriod ? SAVED_EARLIER : SAVED)[saved.type] }} />
   );
 
   return (
@@ -75,7 +79,7 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
           {loading && <Text style={styles.note}>Actualizando tu gasto…</Text>}
           {/* Not while it may be out of date: the person could record the same purchase again. */}
           {!loading && !failure && account.spent === '0.00' && (
-            <Text style={styles.note}>Aún no hay compras en este corte. Registra una con el botón +.</Text>
+            <Text style={styles.note}>Tu corte va en ceros. Registra una con el botón +.</Text>
           )}
         </ScrollView>
       ) : data ? (
@@ -105,6 +109,7 @@ interface SpendingProps {
 }
 
 function Spending({ account: { alias, bank, spent, currentPeriod }, named }: SpendingProps) {
+  const { label, amount } = totalOf(spent);
   return (
     <Card>
       <View accessible style={styles.spending}>
@@ -113,8 +118,8 @@ function Spending({ account: { alias, bank, spent, currentPeriod }, named }: Spe
             {alias} · {BANKS[bank]}
           </Text>
         )}
-        <Text style={styles.label}>Gasto del corte</Text>
-        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>{pesos(spent)}</Text>
+        <Text style={styles.label}>{label}</Text>
+        <Text adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>{amount}</Text>
         <Text style={styles.detail}>Es lo que has registrado; puede no coincidir con tu banco.</Text>
       </View>
       <PeriodDates period={currentPeriod} />

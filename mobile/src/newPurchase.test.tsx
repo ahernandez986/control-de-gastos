@@ -15,6 +15,7 @@ jest.mock('./api/baseUrl');
 const person = { [ROUTES.me]: [profile()], [ROUTES.notice]: [notice()] };
 const [physical, virtual] = banamex.cards;
 const saved = {
+  type: 'PURCHASE',
   id: '0c7ad0b0-0000-4000-8000-000000000001',
   accountId: banamex.id,
   cardId: physical!.id,
@@ -64,6 +65,7 @@ describe('new purchase', () => {
     expect(to(ROUTES.createPurchase).map(({ body }) => body)).toEqual([
       {
         requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+        type: 'PURCHASE',
         accountId: banamex.id,
         cardId: virtual!.id,
         amount: '142.50',
@@ -289,7 +291,7 @@ describe('new purchase', () => {
   });
 
   it.each([
-    [409, '/problems/daily-limit-reached', /Ya registraste 200 compras hoy/, 0],
+    [409, '/problems/daily-limit-reached', /Ya registraste 200 movimientos hoy/, 0],
     [409, '/problems/transaction-date-out-of-range', /Esa fecha no se puede usar/, 1],
     [409, '/problems/account-archived', /Esa cuenta está archivada/, 1],
     [400, '/problems/merchant-not-allowed', /^Escribe el comercio sin números/, 0],

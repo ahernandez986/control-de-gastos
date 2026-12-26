@@ -1,11 +1,18 @@
+import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import Receipt from 'lucide-react-native/icons/receipt';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { CreditAccount, CreditAccountList, TransactionChange, TransactionDetail } from '../api/generated';
+import type {
+  CreditAccount,
+  CreditAccountList,
+  TransactionChange,
+  TransactionDetail,
+  TransactionType,
+} from '../api/generated';
 import { cardName, spokenCard } from '../cards/labels';
 import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
-import { colors, spacing, typography } from '../theme/tokens';
+import { colors, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
 import { confirm } from '../ui/confirm';
@@ -21,52 +28,78 @@ import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { NO_CATEGORY, PurchaseFields } from './PurchaseFields';
 import { CATEGORIES } from './categories';
-import { formOf, purchaseChoices, type PurchaseForm } from './purchaseForm';
+import { formOf, nounOf, purchaseChoices, refundChoices, type PurchaseForm } from './purchaseForm';
 import { usePurchase } from './usePurchase';
 
 interface Props {
   session: Session;
   id: string;
   onBack: () => void;
-  onDeleted: () => void;
+  onDeleted: (type: TransactionType) => void;
+  /** Opens another one: a refund of this purchase, or the purchase of this refund. */
+  onOpen: (id: string) => void;
+  onRefund: () => void;
 }
 
-export function PurchaseScreen({ session, id, onBack, onDeleted }: Props) {
+export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefund }: Props) {
   const purchase = usePurchase(session, id, onDeleted);
-  const { state, form, message, working, edit, remove, retry } = purchase;
+  const { state, form, message, working, edit, remove, refuseDeletion } = purchase;
   const slow = useSlow(working !== null);
   const shown = message ?? (slow ? { text: SLOW_MESSAGE } : null);
 
   if (state.name === 'ready') {
     const { detail, accounts } = state;
+    const { type, accountId } = detail.transaction;
+    const noun = nounOf(type);
+    const archived = accounts.accounts.some((account) => account.id === accountId && account.archived);
+    const refundable = type === 'PURCHASE' && detail.refundable !== '0.00';
     return form ? (
       <Editor accounts={accounts} detail={detail} form={form} message={shown} purchase={purchase} />
     ) : (
       <FormScreen busy={working !== null} message={shown} onBack={onBack}>
         <Summary accounts={accounts.accounts} detail={detail} />
-        <History accounts={accounts.accounts} changes={detail.changes} />
-        <Button disabled={working !== null} label="Editar compra" onPress={edit} />
+        <Links detail={detail} disabled={working !== null} onOpen={onOpen} />
+        <History accounts={accounts.accounts} changes={detail.changes} noun={noun} />
+        <Button disabled={working !== null} label={`Editar ${noun}`} onPress={edit} />
+        {refundable && !archived && (
+          <Button disabled={working !== null} kind="secondary" label="Registrar devolución" onPress={onRefund} />
+        )}
+        {refundable && archived && (
+          <Text style={styles.label}>Restaura esta cuenta en Tarjetas para registrar una devolución.</Text>
+        )}
         <DangerTextButton
           disabled={working !== null}
-          label={working === 'deleting' ? 'Borrando…' : 'Borrar compra'}
+          label={working === 'deleting' ? 'Borrando…' : `Borrar ${noun}`}
           onPress={() =>
-            confirm(
-              '¿Borrar esta compra?',
-              'También se borra su historial. No se puede deshacer.',
-              'Borrar',
-              () => void remove(),
-              true,
-            )
+            detail.refunds.length > 0
+              ? refuseDeletion()
+              : confirm(
+                  `¿Borrar esta ${noun}?`,
+                  'También se borra su historial. No se puede deshacer.',
+                  'Borrar',
+                  () => void remove(),
+                  true,
+                )
           }
         />
       </FormScreen>
     );
   }
+  return <NotReady onBack={onBack} purchase={purchase} />;
+}
+
+interface NotReadyProps {
+  purchase: ReturnType<typeof usePurchase>;
+  onBack: () => void;
+}
+
+/** While it loads, or if it cannot be shown. */
+export function NotReady({ purchase: { state, retry }, onBack }: NotReadyProps) {
   return (
     <Screen>
       <DemoBanner />
       {state.name === 'gone' ? (
-        <StatusView detail="Se borró en otro dispositivo." icon={Receipt} title="Esta compra ya no existe">
+        <StatusView detail="Se borró en otro dispositivo." icon={Receipt} title="Este movimiento ya no existe">
           <Button label="Regresar" onPress={onBack} />
         </StatusView>
       ) : state.name === 'failed' ? (
@@ -87,7 +120,8 @@ const cardOf = (accounts: CreditAccount[], id: string | undefined) =>
   accounts.flatMap(({ cards }) => cards).find((card) => card.id === id);
 
 function Summary({ detail: { transaction, period }, accounts }: { detail: TransactionDetail; accounts: CreditAccount[] }) {
-  const { merchant, amount, date, accountId, cardId, category } = transaction;
+  const { type, merchant, date, accountId, cardId, category } = transaction;
+  const amount = type === 'REFUND' ? `-${transaction.amount}` : transaction.amount;
   const account = accounts.find(({ id }) => id === accountId);
   const card = cardOf(accounts, cardId);
   return (
@@ -96,7 +130,7 @@ function Summary({ detail: { transaction, period }, accounts }: { detail: Transa
         <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.merchant}>
           {merchant}
         </Text>
-        <Text accessibilityLabel={`${merchant}, ${pesos(amount)}`} accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>
+        <Text accessibilityLabel={type === 'REFUND' ? `${merchant}, devolución de ${pesos(transaction.amount)}` : `${merchant}, ${pesos(amount)}`} accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>
           {pesos(amount)}
         </Text>
       </View>
@@ -117,6 +151,83 @@ function Summary({ detail: { transaction, period }, accounts }: { detail: Transa
         />
       </Card>
     </>
+  );
+}
+
+interface LinksProps {
+  detail: TransactionDetail;
+  disabled: boolean;
+  onOpen: (id: string) => void;
+}
+
+/** The refunds of a purchase, or the purchase of a refund. */
+function Links({ detail: { transaction, purchase, refunds, refundable }, disabled, onOpen }: LinksProps) {
+  if (transaction.type === 'REFUND') {
+    return purchase ? (
+      <Card title="Compra">
+        <Link
+          amount={pesos(purchase.amount)}
+          disabled={disabled}
+          name={purchase.merchant}
+          onPress={() => onOpen(purchase.id)}
+          date={purchase.date}
+        />
+      </Card>
+    ) : (
+      <Text style={styles.label}>Esta devolución no está ligada a una compra.</Text>
+    );
+  }
+  return refunds.length === 0 ? null : (
+    <Card title="Devoluciones">
+      {refunds.map(({ id, merchant, amount, date }, index) => (
+        <Link
+          amount={pesos(`-${amount}`)}
+          date={date}
+          disabled={disabled}
+          divided={index > 0}
+          key={id}
+          name={merchant}
+          onPress={() => onOpen(id)}
+        />
+      ))}
+      <Text style={[styles.label, styles.empty, cardDivider]}>
+        {refundable === '0.00' ? 'Ya se devolvió completa.' : leftToRefund(refundable!)}
+      </Text>
+    </Card>
+  );
+}
+
+export const leftToRefund = (refundable: string) => `Quedan ${pesos(refundable)} por devolver de esta compra.`;
+
+interface LinkProps {
+  name: string;
+  date: string;
+  amount: string;
+  disabled: boolean;
+  divided?: boolean;
+  onPress: () => void;
+}
+
+function Link({ name, date, amount, disabled, divided = false, onPress }: LinkProps) {
+  const largeText = useLargeText();
+  return (
+    <Pressable
+      accessibilityLabel={`${name}, ${amount.replace('−', '')}, ${calendarDate(date)}`}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.link, divided && cardDivider, pressed && styles.pressed]}
+    >
+      <View style={[styles.linkContent, largeText && styles.stacked]}>
+        <View style={styles.linkText}>
+          <Text style={styles.value}>{name}</Text>
+          <Text style={styles.moment}>{calendarDate(date)}</Text>
+        </View>
+        <Text style={[styles.value, styles.figures]}>{amount}</Text>
+      </View>
+      <ChevronRight color={colors.textMuted} size={18} strokeWidth={2} />
+    </Pressable>
   );
 }
 
@@ -151,10 +262,16 @@ const FIELDS: Record<TransactionChange['field'], string> = {
   CATEGORY: 'Categoría',
 };
 
-function History({ changes, accounts }: { changes: TransactionChange[]; accounts: CreditAccount[] }) {
+interface HistoryProps {
+  changes: TransactionChange[];
+  accounts: CreditAccount[];
+  noun: string;
+}
+
+function History({ changes, accounts, noun }: HistoryProps) {
   return (
     <Card title="Historial">
-      {changes.length === 0 && <Text style={[styles.label, styles.empty]}>Esta compra no ha cambiado.</Text>}
+      {changes.length === 0 && <Text style={[styles.label, styles.empty]}>Esta {noun} no ha cambiado.</Text>}
       {changes.map(({ field, oldValue, newValue, changedAt }, index) => {
         const from = historyValue(accounts, field, oldValue);
         const to = historyValue(accounts, field, newValue);
@@ -207,17 +324,20 @@ interface EditorProps {
   purchase: ReturnType<typeof usePurchase>;
 }
 
-function Editor({ detail: { transaction }, accounts, form, message, purchase }: EditorProps) {
+function Editor({ detail: { transaction, purchase: original }, accounts, form, message, purchase }: EditorProps) {
   const { errors, change, stopEditing, save, working, uncertain } = purchase;
   const saving = working !== null;
   // It can stay in its account, even if it is archived.
   const own = accounts.accounts.map((account) =>
     account.id === transaction.accountId ? { ...account, archived: false } : account,
   );
-  const choices = purchaseChoices({ ...accounts, accounts: own }, form, null);
+  const data = { ...accounts, accounts: own };
+  const choices = original
+    ? refundChoices(data, form, transaction.accountId, original)
+    : purchaseChoices(data, form, null);
   const { payment, date, valid } = choices;
-  const original = formOf(transaction);
-  const changed = (Object.keys(original) as (keyof PurchaseForm)[]).some((key) => original[key] !== form[key]);
+  const before = formOf(transaction);
+  const changed = (Object.keys(before) as (keyof PurchaseForm)[]).some((key) => before[key] !== form[key]);
   const leave = () =>
     uncertain
       ? confirm(
@@ -233,9 +353,17 @@ function Editor({ detail: { transaction }, accounts, form, message, purchase }: 
   return (
     <FormScreen busy={saving} message={message} onBack={leave}>
       <Text accessibilityRole="header" style={styles.title}>
-        Editar compra
+        Editar {nounOf(transaction.type)}
       </Text>
-      <PurchaseFields change={change} choices={choices} disabled={saving} errors={errors} form={form} />
+      <PurchaseFields
+        change={change}
+        choices={choices}
+        disabled={saving}
+        errors={errors}
+        form={form}
+        linked={original !== undefined}
+        type={transaction.type}
+      />
       <Button
         disabled={saving || payment === null || !valid}
         label={saving ? 'Guardando…' : 'Guardar cambios'}
@@ -260,6 +388,18 @@ const styles = StyleSheet.create({
   label: { ...typography.description, color: colors.textMuted },
   value: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
   right: { textAlign: 'right' },
+  link: {
+    alignItems: 'center',
+    borderRadius: radius.badge,
+    flexDirection: 'row',
+    gap: spacing.small,
+    minHeight: minTouchTarget,
+    paddingVertical: spacing.compact,
+  },
+  linkContent: { alignItems: 'center', flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  linkText: { flexBasis: 120, flexGrow: 1, flexShrink: 1 },
+  figures: { fontVariant: ['tabular-nums'] },
+  pressed: { backgroundColor: colors.neutralSoft },
   empty: { paddingVertical: spacing.compact },
   change: { gap: spacing.tiny, paddingVertical: spacing.compact },
   moment: { ...typography.caption, color: colors.textMuted },

@@ -63,15 +63,16 @@ describe('the form of a purchase', () => {
   });
 
   it('sends only what was chosen', () => {
-    expect(toRequest(written, banorte.id, '2026-12-22', 'r')).toEqual({
+    expect(toRequest(written, banorte.id, '2026-12-22', 'r', { type: 'PURCHASE' })).toEqual({
       requestId: 'r',
+      type: 'PURCHASE',
       accountId: banorte.id,
       amount: '142.50',
       merchant: 'Café Ejemplo',
       date: '2026-12-22',
     });
     expect(
-      toRequest({ ...written, amount: '$12,5', category: 'RESTAURANTS' }, `${banamex.id}/${virtual.id}`, '2026-12-22', 'r'),
+      toRequest({ ...written, amount: '$12,5', category: 'RESTAURANTS' }, `${banamex.id}/${virtual.id}`, '2026-12-22', 'r', { type: 'PURCHASE' }),
     ).toMatchObject({ accountId: banamex.id, cardId: virtual.id, amount: '12.50', category: 'RESTAURANTS' });
   });
 });
