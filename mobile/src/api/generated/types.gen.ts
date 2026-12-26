@@ -631,7 +631,7 @@ export type CutoffChange = {
      */
     changed: Array<RelocatedTransaction>;
     /**
-     * The newest ones that the person moved into this period or out of it, up to 100. They did not change.
+     * The newest ones that the person moved into this period or out of it, or whose date is now in another period, up to 100. They stay in the period that the person chose.
      */
     movedByHand: Array<Transaction>;
 };
