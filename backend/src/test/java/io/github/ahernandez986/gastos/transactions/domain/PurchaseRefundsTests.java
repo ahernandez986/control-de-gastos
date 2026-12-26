@@ -44,7 +44,7 @@ class PurchaseRefundsTests {
 
 	@Test
 	void onlyARefundHasAPurchase() {
-		assertThat(Kind.PURCHASE.linked()).isFalse();
+		assertThat(new Kind(Kind.Type.PURCHASE, null).linked()).isFalse();
 		assertThat(new Kind(Kind.Type.REFUND, null).linked()).isFalse();
 		assertThat(new Kind(Kind.Type.REFUND, UUID.randomUUID()).linked()).isTrue();
 		UUID purchase = UUID.randomUUID();

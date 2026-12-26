@@ -174,6 +174,21 @@ class RefundTests extends CreditAccountApi {
 	}
 
 	@Test
+	void simultaneousEditsOfRefundsNeverExceedAPurchase() throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> account = created(phone, banamex());
+		Map<String, Object> purchase = buy(phone, account, 0, "500.00", TODAY, null);
+		Map<String, Object> first = refunded(phone, account, purchase, "100.00", TODAY);
+		Map<String, Object> second = refunded(phone, account, purchase, "100.00", TODAY);
+
+		assertThat(inOrder(phone, () -> edit(phone, first, 1, account, "300.00", TODAY),
+				() -> edit(phone, second, 1, account, "300.00", TODAY)))
+			.containsExactly(200, 409);
+
+		assertSpent(phone, account, "100.00");
+	}
+
+	@Test
 	void aRepeatedRequestSubtractsOnce() throws Exception {
 		Phone phone = signIn();
 		Map<String, Object> account = created(phone, banamex());
