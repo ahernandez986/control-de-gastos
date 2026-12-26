@@ -76,6 +76,11 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
         {refundable && archived && (
           <Text style={styles.label}>Restaura esta cuenta en Tarjetas para registrar una devolución.</Text>
         )}
+        {detail.move === 'NEXT' && (
+          <Text style={styles.label}>
+            Está en los últimos días del corte. Muévela si tu banco la cobró en el siguiente.
+          </Text>
+        )}
         {detail.move && (
           <Button
             disabled={working !== null}

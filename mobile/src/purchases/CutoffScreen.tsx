@@ -1,5 +1,5 @@
 import CalendarX from 'lucide-react-native/icons/calendar-x';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CutoffChange, Transaction, TransactionPeriod } from '../api/generated';
@@ -31,10 +31,8 @@ interface Props {
 
 /** Confirms the real cutoff of a closed period, corrects it or goes back to the estimated one. */
 export function CutoffScreen({ session, accountId, period, onDone }: Props) {
-  const { state, message, setMessage, saving, uncertain, retry, save } = useCutoff(session, accountId, period);
+  const { state, message, chosen, choose, saving, uncertain, retry, save } = useCutoff(session, accountId, period);
   const slow = useSlow(saving);
-  /** Null while the person has not touched the calendar. */
-  const [chosen, setChosen] = useState<string | null>(null);
 
   if (state.name === 'done') {
     return <Result change={state.change} onDone={onDone} period={state.period} />;
@@ -84,7 +82,7 @@ export function CutoffScreen({ session, accountId, period, onDone }: Props) {
           {account.alias} · {dateRange(start, current.cutoff)}
           {confirmed ? '' : ', fecha estimada'}
         </Text>
-        <Text style={styles.lead}>Busca la fecha de corte en tu estado de cuenta.</Text>
+        {!open && <Text style={styles.lead}>Busca la fecha de corte en tu estado de cuenta.</Text>}
       </View>
       {open ? (
         <Text style={styles.lead}>Este corte sigue abierto. Podrás confirmarlo cuando termine.</Text>
@@ -97,10 +95,7 @@ export function CutoffScreen({ session, accountId, period, onDone }: Props) {
               label="Fecha de corte"
               // The statement arrives after the cutoff.
               last={addDays(today, -1)}
-              onChange={(date) => {
-                setMessage(null);
-                setChosen(date);
-              }}
+              onChange={choose}
               value={cutoff}
             />
             <Text style={[styles.value, styles.chosen]}>Fecha de corte: {calendarDate(cutoff)}</Text>
@@ -124,6 +119,24 @@ export function CutoffScreen({ session, accountId, period, onDone }: Props) {
   );
 }
 
+/** Which total changed, from the period that the person is correcting. */
+function pathOf(from: number, to: number, corrected: number): string {
+  if (to === corrected) {
+    return 'Pasó a este corte';
+  }
+  if (from === corrected && Math.abs(to - from) === 1) {
+    return to > from ? 'Pasó de este corte al siguiente' : 'Pasó de este corte al anterior';
+  }
+  return to > from ? 'Pasó a un corte posterior' : 'Pasó a un corte anterior';
+}
+
+function placeOf(period: number, corrected: number): string {
+  if (period === corrected) {
+    return 'Sigue en este corte';
+  }
+  return period === corrected + 1 ? 'Sigue en el corte siguiente' : 'Sigue en otro corte. Ábrela para regresarla';
+}
+
 interface ResultProps {
   period: TransactionPeriod;
   /** Null if its answer was lost. */
@@ -136,9 +149,9 @@ function Result({ period, change, onDone }: ResultProps) {
   const count = change?.changedCount ?? 0;
   const summary =
     change === null
-      ? 'Tu cambio sí se guardó. Revisa en Movimientos si alguna compra cambió de corte.'
+      ? 'Tu cambio sí se guardó. Revisa en Movimientos si algún movimiento cambió de corte.'
       : count === 0
-        ? 'Ninguna compra cambió de corte.'
+        ? 'Ningún movimiento cambió de corte.'
         : count === 1
           ? '1 movimiento cambió de corte.'
           : `${count} movimientos cambiaron de corte.`;
@@ -156,11 +169,7 @@ function Result({ period, change, onDone }: ResultProps) {
         <Card title="Cambiaron de corte">
           {change.changed.map(({ transaction, previousPeriodNumber }, index) => (
             <Row
-              detail={
-                transaction.periodNumber > previousPeriodNumber
-                  ? 'Pasó a un corte posterior'
-                  : 'Pasó a un corte anterior'
-              }
+              detail={pathOf(previousPeriodNumber, transaction.periodNumber, period.number)}
               divided={index > 0}
               key={transaction.id}
               transaction={transaction}
@@ -177,9 +186,7 @@ function Result({ period, change, onDone }: ResultProps) {
         <Card title="Movidas a mano">
           {change.movedByHand.map((transaction, index) => (
             <Row
-              detail={
-                transaction.periodNumber > period.number ? 'Sigue en el corte siguiente' : 'Sigue en este corte'
-              }
+              detail={placeOf(transaction.periodNumber, period.number)}
               divided={index > 0}
               key={transaction.id}
               transaction={transaction}

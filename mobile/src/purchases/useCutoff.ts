@@ -34,7 +34,10 @@ const OUT_OF_RANGE = 'Este corte no puede terminar ese día: se cruza con otro c
 const NO_ESTIMATE = 'No se puede volver a la fecha estimada: se cruza con otro corte confirmado.';
 const STILL_OPEN = 'Este corte sigue abierto. Podrás confirmarlo cuando termine.';
 const MOVED_LATER =
-  'Moviste compras a un corte que con este cambio aún no empezaría. Primero regrésalas al corte de su fecha.';
+  'Moviste movimientos a un corte que, con este cambio, aún no empezaría. Búscalos en Movimientos, donde dice «Movida a mano», y regrésalos al corte de su fecha.';
+/** The first attempt arrived, but the person chose another day before trying again. */
+const EARLIER_SAVED =
+  'Tu intento anterior sí se guardó, pero este no. Revisa la fecha actual y vuelve a hacer el cambio.';
 const UNCERTAIN = 'El servidor no respondió, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
 const NOT_CHECKED = 'No pudimos comprobar si tu cambio se guardó. Inténtalo de nuevo: no se duplicará.';
 const NOT_SAVED = 'El servidor no pudo guardar el cambio. Inténtalo de nuevo en unos minutos.';
@@ -49,7 +52,10 @@ export function useCutoff({ client }: Session, accountId: string, period: number
   const [message, setMessage] = useState<Message | null>(null);
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
-  /** Whether an attempt had no answer, so it may have been saved. */
+  /** Null while the person has not touched the calendar. */
+  const [chosen, setChosen] = useState<string | null>(null);
+  /** What the attempts without an answer asked for, because any of them may have been saved. */
+  const unanswered = useRef<(string | null)[]>([]);
   const [uncertain, setUncertain] = useState(false);
 
   /** Returns undefined if it is gone, or null if the server did not say. What was loaded stays then. */
@@ -109,18 +115,23 @@ export function useCutoff({ client }: Session, accountId: string, period: number
       setState({ name: 'done', period: result.data.period, change: result.data });
     } else if (result.kind === 'no-answer' || result.status >= 500) {
       // Render may answer a 502 or a 504 for a change that was saved.
+      unanswered.current.push(cutoff);
       setUncertain(true);
       setMessage({ text: UNCERTAIN, failed: true });
     } else if (result.status === 404 || result.type === '/problems/account-changed') {
       const current = await load();
       if (current === null) {
         setMessage({ text: NOT_CHECKED, failed: true });
-      } else if (current && uncertain && isDone(current.period, cutoff)) {
+      } else if (current && unanswered.current.includes(cutoff) && isDone(current.period, cutoff)) {
         // It was the one of this phone, whose answer was lost.
         setState({ name: 'done', period: current.period, change: null });
       } else if (current) {
+        const earlier = unanswered.current.some((wanted) => isDone(current.period, wanted));
+        unanswered.current = [];
         setUncertain(false);
-        setMessage({ text: CHANGED, failed: true });
+        // The calendar shows the current day: saving again would overwrite it.
+        setChosen(null);
+        setMessage({ text: earlier ? EARLIER_SAVED : CHANGED, failed: true });
       }
     } else {
       const problems: Record<string, string> = {
@@ -134,5 +145,10 @@ export function useCutoff({ client }: Session, accountId: string, period: number
     setSaving(false);
   };
 
-  return { state, message, setMessage, saving, uncertain, retry, save };
+  const choose = useCallback((date: string) => {
+    setMessage(null);
+    setChosen(date);
+  }, []);
+
+  return { state, message, chosen, choose, saving, uncertain, retry, save };
 }
