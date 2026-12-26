@@ -1,6 +1,7 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { CreditAccount, TransactionType } from '../api/generated';
+import type { AccountSummary, CreditAccount, TransactionType } from '../api/generated';
 import { NoAccounts } from '../cards/NoAccounts';
 import { PeriodDates } from '../cards/PeriodDates';
 import { BANKS } from '../cards/labels';
@@ -17,13 +18,18 @@ import { ExpandableChoice } from '../ui/ExpandableChoice';
 import { totalOf } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useAnnouncement } from '../ui/useAnnouncement';
 import { useSeen } from '../ui/useSeen';
+import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
+import { AccountDetails, LimitProgress, inDays } from './AccountDetails';
+import { useSummary } from './useSummary';
 
 const SAVED = { PURCHASE: 'Tu compra se guardó.', REFUND: 'Tu devolución se guardó.' };
 const SAVED_EARLIER = {
   PURCHASE: 'Tu compra se guardó en un corte anterior, así que no suma al actual.',
   REFUND: 'Tu devolución se guardó en un corte anterior, así que no resta al actual.',
 };
+const NO_DETAILS = 'No pudimos cargar el detalle de tu corte. Tu gasto sí está actualizado.';
 const NOT_UPDATED = 'No pudimos actualizar tu gasto. Quizá no veas los últimos movimientos.';
 
 /** The purchase or the refund that brought the person here. */
@@ -41,14 +47,35 @@ interface Props {
   onAccount: (accountId: string) => void;
   onAddAccount: () => void;
   onCards: () => void;
+  onTransaction: (id: string) => void;
+  /** Opens all the ones of that account. */
+  onTransactions: (accountId: string) => void;
 }
 
-export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount, onCards }: Props) {
+/** Both answers must tell the same: one of them may have arrived before a change, or failed. */
+const agrees = ({ spent, currentPeriod }: CreditAccount, today: string, summary: AccountSummary) =>
+  summary.spent === spent && summary.today === today && summary.period.cutoff === currentPeriod.cutoff;
+
+export function HomeScreen(props: Props) {
+  const { session, accountId, saved, onAccount, onAddAccount, onCards, onTransaction, onTransactions } = props;
   const { data, failure, loading, retry } = useAccounts(session);
   const seen = useSeen(saved?.id);
   const open = data?.accounts.filter(({ archived }) => !archived) ?? [];
   const account =
     open.find(({ id }) => id === accountId) ?? open.find(({ id }) => id === data?.lastUsed?.accountId) ?? open[0];
+  const details = useSummary(session, account?.id);
+  // Until the app closes. Nothing is stored: the reminder lasts 4 days at most.
+  const [hidden, setHidden] = useState<string[]>([]);
+  const summary =
+    account && data && details.summary && agrees(account, data.today, details.summary) ? details.summary : null;
+  const updating = loading || details.loading;
+  const slow = useSlow(account !== undefined && updating);
+  useAnnouncement(slow ? SLOW_MESSAGE : null);
+  const outdated = !updating && (failure !== null || details.failed || !summary);
+  const retryBoth = () => {
+    retry();
+    void details.retry();
+  };
   const savedBanner = saved && !seen && (
     <Banner message={{ text: (saved.earlierPeriod ? SAVED_EARLIER : SAVED)[saved.type] }} />
   );
@@ -63,8 +90,8 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
       {account ? (
         <ScrollView contentContainerStyle={styles.content}>
           {savedBanner}
-          <Banner message={failure ? { text: NOT_UPDATED, failed: true } : null} />
-          {failure && <Button compact kind="secondary" label="Reintentar" onPress={retry} />}
+          <Banner message={outdated ? { text: failure ? NOT_UPDATED : NO_DETAILS, failed: true } : null} />
+          {outdated && <Button compact kind="secondary" label="Reintentar" onPress={retryBoth} />}
           {open.length > 1 && (
             <ExpandableChoice
               label="Cuenta"
@@ -74,11 +101,26 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
               value={account.id}
             />
           )}
-          <Spending account={account} named={open.length === 1} />
-          {loading && <Text style={styles.note}>Actualizando tu gasto…</Text>}
+          <Spending account={account} named={open.length === 1} summary={summary} />
+          {updating && (
+            <View style={styles.loading}>
+              <ActivityIndicator accessibilityElementsHidden color={colors.primary} />
+              <Text style={[styles.note, styles.loadingText]}>{slow ? SLOW_MESSAGE : 'Actualizando tu gasto…'}</Text>
+            </View>
+          )}
           {/* Not while it may be out of date: the person could record the same purchase again. */}
-          {!loading && !failure && account.spent === '0.00' && (
+          {!loading && !failure && account.spent === '0.00' && !summary?.latest.length && (
             <Text style={styles.note}>Tu corte va en ceros. Registra una compra con el botón +.</Text>
+          )}
+          {summary && (
+            <AccountDetails
+              account={account}
+              isHidden={(period) => hidden.includes(`${account.id} ${period}`)}
+              onAll={() => onTransactions(account.id)}
+              onHide={(period) => setHidden((current) => [...current, `${account.id} ${period}`])}
+              onTransaction={onTransaction}
+              summary={summary}
+            />
           )}
         </ScrollView>
       ) : data ? (
@@ -94,13 +136,17 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
   );
 }
 
+const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 interface SpendingProps {
   account: CreditAccount;
   /** When nothing above says which account it is. */
   named: boolean;
+  /** Null while it is not known. */
+  summary: AccountSummary | null;
 }
 
-function Spending({ account: { alias, bank, spent, currentPeriod }, named }: SpendingProps) {
+function Spending({ account: { alias, bank, spent, currentPeriod }, named, summary }: SpendingProps) {
   const { label, amount } = totalOf(spent);
   return (
     <Card>
@@ -112,9 +158,10 @@ function Spending({ account: { alias, bank, spent, currentPeriod }, named }: Spe
         )}
         <Text style={styles.label}>{label}</Text>
         <Text adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>{amount}</Text>
-        <Text style={styles.detail}>Es lo que has registrado; puede no coincidir con tu banco.</Text>
+        <Text style={styles.detail}>Es lo que has registrado hasta hoy; puede no coincidir con tu banco.</Text>
       </View>
-      <PeriodDates period={currentPeriod} />
+      {summary?.limit && <LimitProgress limit={summary.limit} />}
+      <PeriodDates period={currentPeriod} untilCutoff={summary ? capitalized(inDays(summary.daysToCutoff)) : undefined} />
     </Card>
   );
 }
@@ -127,5 +174,7 @@ const styles = StyleSheet.create({
   label: { ...typography.label, color: colors.textMuted, paddingTop: spacing.small },
   amount: { ...typography.amount, color: colors.text, fontVariant: ['tabular-nums'] },
   detail: { ...typography.small, color: colors.textMuted },
+  loading: { alignItems: 'center', flexDirection: 'row', gap: spacing.small },
+  loadingText: { flex: 1 },
   note: { ...typography.description, color: colors.textMuted },
 });

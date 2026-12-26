@@ -31,7 +31,7 @@ describe('home', () => {
 
     expect(await screen.findByText('$3,482.50')).toBeTruthy();
     expect(screen.getByText('Clásica · Banamex')).toBeTruthy();
-    expect(screen.getByText('Es lo que has registrado; puede no coincidir con tu banco.')).toBeTruthy();
+    expect(screen.getByText('Es lo que has registrado hasta hoy; puede no coincidir con tu banco.')).toBeTruthy();
     expect(screen.getByText('Corte estimado')).toBeTruthy();
     expect(screen.getByText('2 feb 2027')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Cuenta/ })).toBeNull();
