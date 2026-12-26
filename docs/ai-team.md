@@ -824,3 +824,19 @@ El backend avisa por correo de los errores inesperados, sin mensajes ni datos de
 | `qa` | Ninguna prueba mandaba un cuerpo en la petición que falla | Agregada |
 | `security` | El límite por hora no cubre a quien tenga el DSN, y algunos 500 los responde Spring | Riesgos documentados |
 | `product` | La guía no decía cómo preparar el proyecto en Sentry ni que un error repetido puede no mandar otro correo | Corregida |
+
+### Build de la imagen más rápido (tarea 3.11, segundo PR)
+
+Cada release cambia la versión en `pom.xml`, y eso volvía a descargar todas las dependencias. Ahora viven en una caché de BuildKit, fuera de las capas de la imagen.
+
+**Tiempo.** En la computadora del dueño, un build que solo cambia la versión pasó de 203 a 93 s: la descarga bajó de unos 125 a 13 s. Con la caché vacía no hay mejora. En CI tampoco, porque cada corrida empieza en una máquina limpia. Falta comprobar si Render conserva esta caché entre despliegues.
+
+**Reglas rotas a propósito.** Dos: quitar la caché de un paso y usar otra distinta en el siguiente. Las dos hicieron fallar la prueba nueva.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `security` | La caché también guardaba Maven, y el wrapper solo comprueba su SHA-256 al descargarlo: uno alterado se usaría siempre | Maven quedó en una capa; la caché solo guarda las dependencias |
+| `security` | La guía decía cómo conservar la caché, no cómo borrarla tras un compromiso | Agregado, también en el modelo de amenazas |
+| `qa` | Si se borra la caché pero no la capa anterior, `package` descarga todo sin reintentos | Ese paso también reintenta |
