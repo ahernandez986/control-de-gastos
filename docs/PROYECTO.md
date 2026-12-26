@@ -560,6 +560,7 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | CRUD | `/api/v1/credit-accounts` | Cuentas de crédito. `/{accountId}/archived` las archiva o restaura |
 | POST, PUT, DELETE | `/api/v1/credit-accounts/{accountId}/cards` | Tarjetas de cada cuenta |
 | PUT, DELETE | `/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff` | Confirmar el corte real de un periodo cerrado, o volver al estimado |
+| GET | `/api/v1/credit-accounts/{accountId}/summary` | Lo que muestra Inicio de una cuenta: límite, tarjetas, categorías, últimos movimientos y pagos pendientes |
 | CRUD | `/api/v1/transactions` | Movimientos y captura manual, de un periodo a la vez |
 | PUT | `/api/v1/transactions/{id}/period` | Mover una compra al siguiente periodo, o regresarla |
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
@@ -608,7 +609,7 @@ Claro y fácil de leer, con los indicadores y las alertas principales a la vista
 | Pago próximo | 3 días antes de la fecha límite |
 | Por revisar | Mientras haya compras pendientes |
 
-La app no sabe si ya se pagó la tarjeta; la alerta de pago es un recordatorio que el usuario puede descartar.
+La app no sabe si ya se pagó la tarjeta; la alerta de pago es un recordatorio que el usuario puede ocultar hasta cerrar la app.
 
 ## 12. Agentes de desarrollo en Claude Code [Decidido]
 
