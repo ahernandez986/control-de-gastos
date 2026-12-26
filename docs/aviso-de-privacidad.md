@@ -1,6 +1,6 @@
 # Aviso de privacidad
 
-Versión 3 · Vigente desde el 24 de diciembre de 2026
+Versión 4 · Vigente desde el 26 de diciembre de 2026
 
 ## Responsable y contacto
 
@@ -29,7 +29,8 @@ Para darte acceso, calcular tus gastos y proteger tu cuenta. No vendemos tus dat
 
 - **Google**, para que entres con tu cuenta.
 - **Render y Neon**, para operar la app y guardar los datos. Sus servidores están en Estados Unidos.
-- **Gemini, de Google**, solo si activas la inteligencia artificial, que puedes apagar cuando quieras. Puede recibir el comercio y el resto del texto de la notificación. Su versión gratuita puede usar lo que recibe para mejorar sus productos. Antes de enviarlo ocultamos nombres, números de tarjeta, referencias y saldos.
+- **Gemini, de Google**, solo si activas la inteligencia artificial, que puedes apagar cuando quieras. Recibe únicamente el nombre del comercio, sin números largos, y nunca el resto de la notificación. Algunos comercios llevan el nombre de una persona. Su versión gratuita puede usar lo que recibe para mejorar sus productos.
+- **Sentry**, para avisarnos cuando algo falla. Recibe el tipo de error, en qué parte del código ocurrió, la fecha, la versión y si falló la app o el servidor. No le enviamos tu nombre, tu correo, tus tarjetas, tus compras ni lo que escribes. Si el error ocurre en tu teléfono, Sentry ve tu dirección IP al recibirlo: le pedimos no guardarla, pero puede deducir de ella una ubicación aproximada. Sus servidores están en Estados Unidos.
 
 ## Cuánto tiempo los conservamos
 
@@ -40,6 +41,8 @@ Para darte acceso, calcular tus gastos y proteger tu cuenta. No vendemos tus dat
 - La actividad de seguridad deja de estar disponible a los 90 días.
 - Una sesión termina 15 días después de entrar, la uses o no.
 - Si no terminas de entrar o nunca aceptas este aviso, borramos tu nombre, tu correo y tu actividad cuando ya no tengas sesiones, a partir de las 24 horas de tu primer ingreso.
+- Sentry borra cada error a los 30 días, y de sus respaldos hasta 14 días después. Los errores no dicen de quién son, así que borrar tu cuenta no los borra.
+- Si usas el demo, deja de funcionar a las 24 horas y después se borra con todo lo que hayas escrito. Los respaldos de nuestro proveedor pueden conservarlo hasta 30 días más. Desde el demo, la app no envía errores a Sentry.
 
 Lo que vence deja de usarse en ese momento y se borra después, en una limpieza que ocurre cuando la app está en uso. Por eso no podemos prometer la hora exacta.
 

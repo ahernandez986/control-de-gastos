@@ -26,6 +26,11 @@ public class ApiProbe implements HealthIndicator {
 		throw new IllegalStateException(PRIVATE_TEXT, new IllegalArgumentException(PRIVATE_TEXT));
 	}
 
+	@PostMapping("/probe/failure")
+	void failReading(@RequestBody String body) {
+		throw new IllegalStateException(body);
+	}
+
 	@GetMapping("/probe/denied")
 	void deny() {
 		throw new AccessDeniedException(PRIVATE_TEXT);

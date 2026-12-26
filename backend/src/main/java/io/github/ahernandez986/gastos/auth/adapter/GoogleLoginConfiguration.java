@@ -9,6 +9,7 @@ import io.github.ahernandez986.gastos.auth.adapter.PendingLogin.Purpose.Reauthen
 import io.github.ahernandez986.gastos.auth.adapter.PendingLogin.Purpose.SignIn;
 import io.github.ahernandez986.gastos.auth.adapter.RejectionLog.Rejection;
 import io.github.ahernandez986.gastos.auth.application.AuthorizedEmails;
+import io.github.ahernandez986.gastos.auth.application.ErrorReports;
 import io.github.ahernandez986.gastos.auth.application.FinishLogin;
 import io.github.ahernandez986.gastos.auth.application.GoogleAccount;
 import io.github.ahernandez986.gastos.auth.application.Reauthentication;
@@ -73,7 +74,8 @@ class GoogleLoginConfiguration {
 	@Order(1)
 	@ConditionalOnWebApplication(type = Type.SERVLET)
 	SecurityFilterChain googleCallback(HttpSecurity http, GoogleLogin google, PendingLoginRepository pendingLogins,
-			FinishLogin finishLogin, Reauthentication reauthentication, RejectionLog rejections) throws Exception {
+			FinishLogin finishLogin, Reauthentication reauthentication, RejectionLog rejections, ErrorReports reports)
+			throws Exception {
 		SecurityConfiguration.stateless(http)
 			.securityMatchers(routes -> routes.requestMatchers(HttpMethod.GET, GoogleLogin.CALLBACK_PATH))
 			.authorizeHttpRequests(requests -> requests.anyRequest().denyAll())
@@ -87,14 +89,15 @@ class GoogleLoginConfiguration {
 				.authorizationEndpoint(endpoint -> endpoint.authorizationRequestRepository(pendingLogins))
 				.tokenEndpoint(endpoint -> endpoint.accessTokenResponseClient(tokenClient()))
 				.successHandler((request, response, authentication) -> returnToApp(finishLogin, reauthentication,
-						rejections, request, response, authentication))
+						rejections, reports, request, response, authentication))
 				.failureHandler((request, response, ex) -> returnToAppWithoutLogin(rejections, request, response, ex)));
 		}
 		return http.build();
 	}
 
 	private static void returnToApp(FinishLogin finishLogin, Reauthentication reauthentication, RejectionLog rejections,
-			HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException {
+			ErrorReports reports, HttpServletRequest request, HttpServletResponse response,
+			Authentication authentication) throws IOException {
 		PendingLogin pending = PendingLoginRepository.finished(request).orElseThrow();
 		OidcUser user = (OidcUser) authentication.getPrincipal();
 		String destination;
@@ -107,6 +110,7 @@ class GoogleLoginConfiguration {
 		catch (RuntimeException ex) {
 			// Without the message, which can contain personal data.
 			LOG.error("A login completed with Google could not be saved: {}", ex.getClass().getName());
+			reports.unexpected(ex);
 			destination = pending.failure(LoginError.FAILED);
 		}
 		response.sendRedirect(destination);
