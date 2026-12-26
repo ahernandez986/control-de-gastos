@@ -2,7 +2,7 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Receipt from 'lucide-react-native/icons/receipt';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { CreditAccountList, NewTransaction, Transaction, TransactionType } from '../api/generated';
+import type { CreditAccountList, NewTransaction, Transaction } from '../api/generated';
 import { NoAccounts } from '../cards/NoAccounts';
 import { useAccounts } from '../cards/useAccounts';
 import { DemoBanner } from '../session/DemoBanner';
@@ -49,7 +49,7 @@ export function NewPurchaseScreen({ session, onSaved, onBack, onHome, onAddAccou
   const { recorded } = purchase;
 
   if (recorded !== undefined) {
-    return <AlreadyRecorded onHome={onHome} recorded={recorded} type={purchase.type} />;
+    return <AlreadyRecorded onHome={onHome} recorded={recorded} />;
   }
   if (data?.accounts.some(({ archived }) => !archived)) {
     return <Form data={data} onBack={onBack} purchase={purchase} />;
@@ -78,11 +78,10 @@ export function NewPurchaseScreen({ session, onSaved, onBack, onHome, onAddAccou
 interface AlreadyRecordedProps {
   /** Null if it is not certain which attempt arrived. */
   recorded: NewTransaction | null;
-  type: TransactionType;
   onHome: () => void;
 }
 
-export function AlreadyRecorded({ recorded, type, onHome }: AlreadyRecordedProps) {
+export function AlreadyRecorded({ recorded, onHome }: AlreadyRecordedProps) {
   return (
     <Screen>
       <DemoBanner />
@@ -93,7 +92,7 @@ export function AlreadyRecorded({ recorded, type, onHome }: AlreadyRecordedProps
             : 'Un intento anterior sí llegó, con los datos que tenía en ese momento. Lo que cambiaste después no se guardó.'
         }
         icon={Receipt}
-        title={`Esta ${nounOf(recorded?.type ?? type)} ya se había guardado`}
+        title={`${recorded ? `Esta ${nounOf(recorded.type ?? 'PURCHASE')}` : 'Este movimiento'} ya se había guardado`}
       >
         <Button label="Ver mi corte" onPress={onHome} />
       </StatusView>

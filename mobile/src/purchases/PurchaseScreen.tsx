@@ -24,12 +24,15 @@ import { FormScreen } from '../ui/FormScreen';
 import { pesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useSeen } from '../ui/useSeen';
 import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { NO_CATEGORY, PurchaseFields } from './PurchaseFields';
 import { CATEGORIES } from './categories';
 import { formOf, nounOf, purchaseChoices, refundChoices, type PurchaseForm } from './purchaseForm';
 import { usePurchase } from './usePurchase';
+
+const NOT_UPDATED = 'No pudimos actualizar estos datos. Quizá no veas los últimos cambios.';
 
 interface Props {
   session: Session;
@@ -39,13 +42,19 @@ interface Props {
   /** Opens another one: a refund of this purchase, or the purchase of this refund. */
   onOpen: (id: string) => void;
   onRefund: () => void;
+  /** The refund that the person has just recorded. */
+  savedRefundId?: string;
 }
 
-export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefund }: Props) {
+export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefund, savedRefundId }: Props) {
   const purchase = usePurchase(session, id, onDeleted);
-  const { state, form, message, working, edit, remove, refuseDeletion } = purchase;
+  const { state, form, message, working, outdated, edit, remove, refuseDeletion } = purchase;
   const slow = useSlow(working !== null);
-  const shown = message ?? (slow ? { text: SLOW_MESSAGE } : null);
+  const seen = useSeen(savedRefundId);
+  const savedRefund = savedRefundId !== undefined && !seen;
+  const news = [savedRefund && 'Tu devolución se guardó.', outdated && NOT_UPDATED].filter(Boolean).join(' ');
+  const shown =
+    message ?? (slow ? { text: SLOW_MESSAGE } : !form && news ? { text: news, failed: outdated } : null);
 
   if (state.name === 'ready') {
     const { detail, accounts } = state;
@@ -99,7 +108,7 @@ export function NotReady({ purchase: { state, retry }, onBack }: NotReadyProps) 
     <Screen>
       <DemoBanner />
       {state.name === 'gone' ? (
-        <StatusView detail="Se borró en otro dispositivo." icon={Receipt} title="Este movimiento ya no existe">
+        <StatusView detail="Se borró, aquí o en otro dispositivo." icon={Receipt} title="Este movimiento ya no existe">
           <Button label="Regresar" onPress={onBack} />
         </StatusView>
       ) : state.name === 'failed' ? (
@@ -188,31 +197,35 @@ function Links({ detail: { transaction, purchase, refunds, refundable }, disable
           key={id}
           name={merchant}
           onPress={() => onOpen(id)}
+          spokenAmount={`devolución de ${pesos(amount)}`}
         />
       ))}
       <Text style={[styles.label, styles.empty, cardDivider]}>
-        {refundable === '0.00' ? 'Ya se devolvió completa.' : leftToRefund(refundable!)}
+        {leftToRefund(refundable!)}
       </Text>
     </Card>
   );
 }
 
-export const leftToRefund = (refundable: string) => `Quedan ${pesos(refundable)} por devolver de esta compra.`;
+export const leftToRefund = (refundable: string) =>
+  refundable === '0.00' ? 'Ya se devolvió completa.' : `Quedan ${pesos(refundable)} por devolver de esta compra.`;
 
 interface LinkProps {
   name: string;
   date: string;
   amount: string;
+  /** For VoiceOver, when the amount has a sign. */
+  spokenAmount?: string;
   disabled: boolean;
   divided?: boolean;
   onPress: () => void;
 }
 
-function Link({ name, date, amount, disabled, divided = false, onPress }: LinkProps) {
+function Link({ name, date, amount, spokenAmount = amount, disabled, divided = false, onPress }: LinkProps) {
   const largeText = useLargeText();
   return (
     <Pressable
-      accessibilityLabel={`${name}, ${amount.replace('−', '')}, ${calendarDate(date)}`}
+      accessibilityLabel={`${name}, ${spokenAmount}, ${calendarDate(date)}`}
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
@@ -220,7 +233,7 @@ function Link({ name, date, amount, disabled, divided = false, onPress }: LinkPr
       style={({ pressed }) => [styles.link, divided && cardDivider, pressed && styles.pressed]}
     >
       <View style={[styles.linkContent, largeText && styles.stacked]}>
-        <View style={styles.linkText}>
+        <View style={!largeText && styles.linkText}>
           <Text style={styles.value}>{name}</Text>
           <Text style={styles.moment}>{calendarDate(date)}</Text>
         </View>
@@ -384,7 +397,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.compact,
   },
-  stacked: { flexDirection: 'column', gap: spacing.tiny },
+  stacked: { alignItems: 'flex-start', flexDirection: 'column', gap: spacing.tiny },
   label: { ...typography.description, color: colors.textMuted },
   value: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
   right: { textAlign: 'right' },

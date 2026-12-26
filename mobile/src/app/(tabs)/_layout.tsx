@@ -53,12 +53,12 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="add"
         options={{
-          title: 'Registrar una compra',
+          title: 'Registrar una compra o devolución',
           // As wide as its button, to leave room for the names of the tabs on a small iPhone.
           tabBarItemStyle: { flex: 0, width: minTouchTarget + 4 },
           // `navigate`, so that a double tap opens one form.
           tabBarButton: () => (
-            <AddButton label="Registrar una compra" onPress={() => router.navigate('/new-purchase')} />
+            <AddButton label="Registrar una compra o devolución" onPress={() => router.navigate('/new-purchase')} />
           ),
         }}
       />

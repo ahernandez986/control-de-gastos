@@ -1,7 +1,7 @@
 import Undo2 from 'lucide-react-native/icons/undo-2';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { CreditAccountList, TransactionDetail } from '../api/generated';
+import type { CreditAccountList, Transaction, TransactionDetail } from '../api/generated';
 import type { Session } from '../session/session';
 import { useDemo } from '../session/SessionProvider';
 import { colors, spacing, typography } from '../theme/tokens';
@@ -19,7 +19,7 @@ import { usePurchase } from './usePurchase';
 interface Props {
   session: Session;
   purchaseId: string;
-  onSaved: () => void;
+  onSaved: (refund: Transaction) => void;
   onBack: () => void;
   onHome: () => void;
 }
@@ -63,8 +63,10 @@ function Form({ session, data, detail, onSaved, onOutdated, onBack, onHome }: Fo
   const slow = useSlow(saving);
   const choices = refundChoices(data, form, transaction.accountId, transaction);
   const { payment, date, valid } = choices;
+  // An attempt without an answer may be what left nothing, and only a retry finds it.
+  const nothingLeft = refundable === '0.00' && !uncertain;
   if (recorded !== undefined) {
-    return <AlreadyRecorded onHome={onHome} recorded={recorded} type="REFUND" />;
+    return <AlreadyRecorded onHome={onHome} recorded={recorded} />;
   }
   const leave = () =>
     uncertain
@@ -95,7 +97,7 @@ function Form({ session, data, detail, onSaved, onOutdated, onBack, onHome }: Fo
         type="REFUND"
       />
       <Button
-        disabled={saving || payment === null || !valid}
+        disabled={saving || payment === null || !valid || nothingLeft}
         icon={<Undo2 color={colors.onPrimary} size={18} strokeWidth={2} />}
         label={saving ? 'Guardando…' : 'Guardar devolución'}
         onPress={() => payment && void save(payment, date)}

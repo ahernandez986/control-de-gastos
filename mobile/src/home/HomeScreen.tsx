@@ -1,5 +1,3 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { CreditAccount, TransactionType } from '../api/generated';
@@ -19,6 +17,7 @@ import { ExpandableChoice } from '../ui/ExpandableChoice';
 import { totalOf } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { useSeen } from '../ui/useSeen';
 
 const SAVED = { PURCHASE: 'Tu compra se guardó.', REFUND: 'Tu devolución se guardó.' };
 const SAVED_EARLIER = {
@@ -79,7 +78,7 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
           {loading && <Text style={styles.note}>Actualizando tu gasto…</Text>}
           {/* Not while it may be out of date: the person could record the same purchase again. */}
           {!loading && !failure && account.spent === '0.00' && (
-            <Text style={styles.note}>Tu corte va en ceros. Registra una con el botón +.</Text>
+            <Text style={styles.note}>Tu corte va en ceros. Registra una compra con el botón +.</Text>
           )}
         </ScrollView>
       ) : data ? (
@@ -93,13 +92,6 @@ export function HomeScreen({ session, accountId, saved, onAccount, onAddAccount,
       )}
     </Screen>
   );
-}
-
-/** Whether the person already left the screen with that message. */
-function useSeen(id: string | undefined): boolean {
-  const [seen, setSeen] = useState<string>();
-  useFocusEffect(useCallback(() => () => setSeen(id), [id]));
-  return id !== undefined && seen === id;
 }
 
 interface SpendingProps {

@@ -30,6 +30,12 @@ const PROBLEMS: Record<string, string> = {
   ...REFUND_PROBLEMS,
 };
 
+/** A linked refund cannot choose another account. */
+const LINKED_PROBLEMS: Record<string, string> = {
+  '/problems/account-archived': 'Esta cuenta está archivada. Restáurala en Tarjetas para registrar la devolución.',
+};
+const PURCHASE_CHANGED = 'La compra cambió en otro dispositivo. Revisa la tarjeta e inténtalo de nuevo.';
+
 interface Callbacks {
   /** Runs once, when the server confirms it. */
   onSaved: (purchase: Transaction) => void;
@@ -121,8 +127,13 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
       } else if (result.status === 404) {
         setMessage({ text: UNKNOWN, failed: true });
         onOutdated();
+      } else if (kind.purchaseId && result.status === 400) {
+        // It is now in another account.
+        setMessage({ text: PURCHASE_CHANGED, failed: true });
+        onOutdated();
       } else {
-        setMessage({ text: PROBLEMS[type] ?? notSaved(nounOf(kind.type)), failed: true });
+        const known = (kind.purchaseId && LINKED_PROBLEMS[type]) || PROBLEMS[type];
+        setMessage({ text: known ?? notSaved(nounOf(kind.type)), failed: true });
         if (result.status === 409 && type !== '/problems/daily-limit-reached') {
           onOutdated();
         }

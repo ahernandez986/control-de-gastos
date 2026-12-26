@@ -53,7 +53,7 @@ describe('new purchase', () => {
       [ROUTES.createPurchase]: [json({ ...saved, cardId: virtual!.id }, 201)],
     });
     await open();
-    await press('Registrar una compra');
+    await press('Registrar una compra o devolución');
     await write('Monto en pesos', '142.5');
     await write('Comercio', 'Café Ejemplo');
     answer(ROUTES.accounts, accounts({ ...banamex, spent: '142.50' }, banorte));
@@ -147,7 +147,7 @@ describe('new purchase', () => {
   it('opens one form with a double tap on the button of the bar', async () => {
     fakeServer({ ...person, [ROUTES.accounts]: [accounts(banamex)] });
     await open();
-    const button = await screen.findByRole('button', { name: 'Registrar una compra' });
+    const button = await screen.findByRole('button', { name: 'Registrar una compra o devolución' });
     await act(async () => {
       fireEvent.press(button);
       fireEvent.press(button);

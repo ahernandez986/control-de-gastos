@@ -2,7 +2,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { NewRefundScreen } from '../purchases/NewRefundScreen';
 import { useSession } from '../session/SessionProvider';
-import { announce } from '../ui/useAnnouncement';
 import { useGoBack } from '../ui/useGoBack';
 
 export default function NewRefund() {
@@ -18,11 +17,7 @@ export default function NewRefund() {
         router.dismissAll();
         router.navigate('/');
       }}
-      onSaved={() => {
-        // Its purchase shows it.
-        announce('Tu devolución se guardó.');
-        goBack();
-      }}
+      onSaved={({ id }) => router.dismissTo({ pathname: '/purchase', params: { id: purchaseId, savedRefundId: id } })}
       purchaseId={purchaseId}
       session={session}
     />
