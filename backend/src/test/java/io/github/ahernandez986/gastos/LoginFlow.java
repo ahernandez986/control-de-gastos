@@ -46,7 +46,7 @@ class LoginFlow {
 	static final String PERMISSION = "Reauthentication-Permission";
 
 	/** The current version of the privacy notice. */
-	static final String NOTICE = "3";
+	static final String NOTICE = "4";
 
 	final String verifier = FakeGoogle.random();
 
