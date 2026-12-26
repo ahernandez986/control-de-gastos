@@ -38,4 +38,10 @@ class OpenSessions implements CurrentSessions {
 		sessions.list(userId, sessionId);
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public boolean isDemo(UUID userId) {
+		return users.findProfile(userId).orElseThrow(SessionClosedException::new).demo();
+	}
+
 }

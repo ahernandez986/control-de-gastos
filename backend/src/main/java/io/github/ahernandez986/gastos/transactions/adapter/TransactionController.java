@@ -361,6 +361,7 @@ class TransactionController {
 			case DATE_OUT_OF_RANGE -> "/problems/transaction-date-out-of-range";
 			case ACCOUNT_ARCHIVED -> "/problems/account-archived";
 			case DAILY_LIMIT_REACHED -> "/problems/daily-limit-reached";
+			case DEMO_LIMIT_REACHED -> "/problems/demo-limit-reached";
 			case DAILY_EDIT_LIMIT_REACHED -> "/problems/daily-edit-limit-reached";
 			case REFUND_EXCEEDS_PURCHASE -> "/problems/refund-exceeds-purchase";
 			case REFUND_BEFORE_PURCHASE -> "/problems/refund-before-purchase";

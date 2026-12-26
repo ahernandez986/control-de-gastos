@@ -754,7 +754,7 @@ export type InvalidTransactionProblem = {
 };
 
 export type TransactionConflictProblem = {
-    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase';
+    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/demo-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase';
     title: string;
     status: number;
     detail?: string;

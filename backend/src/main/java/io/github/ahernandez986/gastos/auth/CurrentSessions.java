@@ -18,4 +18,7 @@ public interface CurrentSessions {
 	 */
 	void requireOpenAndLockUser(UUID userId, UUID sessionId);
 
+	/** Whether the user is a temporary one. The caller has already checked the session. */
+	boolean isDemo(UUID userId);
+
 }

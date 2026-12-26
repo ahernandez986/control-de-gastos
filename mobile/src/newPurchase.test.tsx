@@ -292,6 +292,7 @@ describe('new purchase', () => {
 
   it.each([
     [409, '/problems/daily-limit-reached', /Ya registraste 200 movimientos hoy/, 0],
+    [409, '/problems/demo-limit-reached', /El demo guarda hasta 200 movimientos/, 0],
     [409, '/problems/transaction-date-out-of-range', /Esa fecha no se puede usar/, 1],
     [409, '/problems/account-archived', /Esa cuenta está archivada/, 1],
     [400, '/problems/merchant-not-allowed', /^Escribe el comercio sin números/, 0],

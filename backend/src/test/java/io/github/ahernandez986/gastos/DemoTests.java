@@ -27,6 +27,7 @@ import io.github.ahernandez986.gastos.LoginFlow.Phone;
 import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import io.github.ahernandez986.gastos.auth.application.PurgeExpiredData;
 import io.github.ahernandez986.gastos.auth.application.SecurityEvents;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,8 +65,15 @@ class DemoTests {
 
 	private static final String ME = "/api/v1/me";
 
+	private static final String ACCOUNTS = CreditAccountTests.PATH;
+
+	private static final String TRANSACTIONS = TransactionTests.TRANSACTIONS;
+
 	@MockitoSpyBean
 	SecurityEvents events;
+
+	@MockitoSpyBean
+	TransactionStore transactions;
 
 	/** It would delete the ended demos while these tests look at them. */
 	@MockitoBean
@@ -88,7 +96,7 @@ class DemoTests {
 
 	@BeforeEach
 	void emptyTables() {
-		jdbc.execute("TRUNCATE users, security_events CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
 		clock.stopAt(NOW);
 	}
 
@@ -135,6 +143,124 @@ class DemoTests {
 		assertThat(app().startDemo("iPhone 15").statusCode()).isEqualTo(500);
 
 		assertThat(users()).isZero();
+	}
+
+	// What it starts with. InventedDataTests checks it on every day of two years.
+
+	@Test
+	void theAppOpensWithAnAccountCloseToItsLimit() throws Exception {
+		Phone demo = start();
+
+		Map<String, Object> list = read(ACCOUNTS, demo);
+		List<Map<String, Object>> accounts = objects(list, "accounts");
+
+		assertThat(accounts).extracting(account -> account.get("bank")).containsExactly("BANAMEX", "BANORTE");
+		Map<String, Object> first = accounts.getFirst();
+		assertThat(object(list, "lastUsed")).containsEntry("accountId", first.get("id"));
+		assertThat(first).containsEntry("spent", "6240.00").containsEntry("spendingLimit", "8000.00");
+		Map<String, Object> summary = read(ACCOUNTS + "/" + first.get("id") + "/summary", demo);
+		assertThat(object(summary, "limit")).containsEntry("percent", 78L).containsEntry("state", "UNDER");
+		assertThat(objects(summary, "latest")).hasSize(3);
+		assertThat(read(TRANSACTIONS + "?period=2&accountId=" + first.get("id"), demo).toString()).contains("REFUND");
+		for (Map<String, Object> account : accounts) {
+			assertThat(objects(read(TRANSACTIONS + "?period=1&accountId=" + account.get("id"), demo), "transactions"))
+				.as("the previous period").isNotEmpty();
+		}
+
+		assertThat(buy(demo, first).statusCode()).isEqualTo(201);
+
+		assertThat(object(read(ACCOUNTS + "/" + first.get("id") + "/summary", demo), "limit"))
+			.containsEntry("state", "NEAR");
+	}
+
+	/** Fails after the user, the session and the accounts are written. */
+	@Test
+	void ifTheDataFailsThereIsNoDemo(CapturedOutput output) throws Exception {
+		doThrow(new IllegalStateException("invented private text")).when(transactions).addAll(any(), any());
+
+		HttpResponse<String> response = app().startDemo("iPhone 15");
+
+		assertThat(response.statusCode()).isEqualTo(500);
+		assertThat(response.body()).doesNotContain("invented private text");
+		assertThat(output.getAll()).doesNotContain("invented private text");
+		for (String table : List.of("users", "sessions", "refresh_tokens", "security_events", "credit_accounts",
+				"cutoff_rules", "cards", "transactions")) {
+			assertThat(count(table)).as(table).isZero();
+		}
+	}
+
+	@Test
+	void eachDemoHasItsOwnData() throws Exception {
+		Phone demo = start();
+		Phone other = start();
+		Map<String, Object> foreign = objects(read(ACCOUNTS, other), "accounts").getFirst();
+		String before = read(ACCOUNTS, other).toString();
+		String purchase = (String) objects(read(TRANSACTIONS + "?accountId=" + foreign.get("id"), other), "transactions")
+			.getFirst()
+			.get("id");
+
+		for (String path : List.of(ACCOUNTS + "/" + foreign.get("id") + "/summary",
+				TRANSACTIONS + "?accountId=" + foreign.get("id"), TRANSACTIONS + "/" + purchase)) {
+			assertThat(call("GET", path, demo).statusCode()).as(path).isEqualTo(404);
+		}
+		assertThat(buy(demo, foreign).statusCode()).isEqualTo(404);
+		assertThat(call("DELETE", TRANSACTIONS + "/" + purchase + "?version=1", demo).statusCode()).isEqualTo(404);
+
+		assertThat(read(ACCOUNTS, demo).toString()).doesNotContain((String) foreign.get("id"));
+		assertThat(read(ACCOUNTS, other)).hasToString(before);
+	}
+
+	/** In total and not by day, because a demo touches two of them. */
+	@Test
+	void aDemoKeepsAtMostTwoHundredTransactions() throws Exception {
+		Phone demo = start();
+		Map<String, Object> account = objects(read(ACCOUNTS, demo), "accounts").getFirst();
+		assertThat(buy(demo, account).statusCode()).isEqualTo(201);
+		jdbc.update("""
+				INSERT INTO transactions (id, user_id, request_id, account_id, card_id, amount, merchant, date, created_at)
+				SELECT gen_random_uuid(), user_id, gen_random_uuid(), account_id, card_id, amount, merchant, date, created_at
+				FROM transactions, generate_series(1, ?) WHERE merchant = ?""", 199 - count("transactions"),
+				TransactionTests.MERCHANT);
+
+		assertThat(CreditAccountApi.statuses(3, () -> buy(demo, account))).containsExactlyInAnyOrder(201, 409, 409);
+
+		assertThat(count("transactions")).isEqualTo(200);
+		// The next day in Mexico City, before the demo ends.
+		clock.stopAt(END.minus(Duration.ofHours(1)));
+		Phone later = renew(demo);
+		HttpResponse<String> rejected = buy(later, account);
+		assertThat(rejected.statusCode()).isEqualTo(409);
+		assertThat(JSONObjectUtils.parse(rejected.body())).containsEntry("type", "/problems/demo-limit-reached");
+		ContractTests.assertResponseMatches(TRANSACTIONS, rejected);
+		String last = (String) objects(read(TRANSACTIONS + "?accountId=" + account.get("id"), later), "transactions")
+			.getFirst()
+			.get("id");
+		assertThat(call("DELETE", TRANSACTIONS + "/" + last + "?version=1", later).statusCode()).isEqualTo(204);
+		assertThat(buy(later, account).statusCode()).as("the place of the deleted one").isEqualTo(201);
+	}
+
+	private HttpResponse<String> buy(Phone phone, Map<String, Object> account) throws Exception {
+		return app().post(TRANSACTIONS,
+				TransactionTests.purchase(UUID.randomUUID(), account.get("id"),
+						(String) objects(account, "cards").getFirst().get("id"), "2030-01-15").replace("142.00", "200.00"),
+				phone.accessToken());
+	}
+
+	private Map<String, Object> read(String path, Phone phone) throws Exception {
+		HttpResponse<String> response = call("GET", path, phone);
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+		ContractTests.assertResponseMatches(response.request().uri().getPath(), response);
+		return JSONObjectUtils.parse(response.body());
+	}
+
+	@SuppressWarnings("unchecked")
+	private static Map<String, Object> object(Map<String, Object> parent, String field) {
+		return (Map<String, Object>) parent.get(field);
+	}
+
+	@SuppressWarnings("unchecked")
+	private static List<Map<String, Object>> objects(Map<String, Object> parent, String field) {
+		return (List<Map<String, Object>>) parent.get(field);
 	}
 
 	// The end.
@@ -257,7 +383,11 @@ class DemoTests {
 	}
 
 	private int users() {
-		return jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);
+		return count("users");
+	}
+
+	private int count(String table) {
+		return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
 	}
 
 	private void insertDemos(int count, Instant endsAt) {

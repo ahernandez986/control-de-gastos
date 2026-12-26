@@ -204,7 +204,7 @@ Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
 
 ### Modo demo [Decidido]
 
-Botón "Probar demo" sin cuenta de Google. Crea un usuario temporal con datos inventados, aislado de los demás. Deja de funcionar a las 24 horas y se borra después.
+Botón "Probar demo" sin cuenta de Google. Crea un usuario temporal con datos inventados, aislado de los demás: dos cuentas y sus movimientos, con fechas relativas a hoy. Guarda hasta 200 movimientos en total. Deja de funcionar a las 24 horas y se borra después.
 
 En la Fase 7 se publica también como **demo web**: la misma app en el navegador, solo con el demo y sin login con Google. Su botón "Simular notificación" manda un texto bancario inventado, que pasa por los mismos parsers. **[Por validar]** Definir al planear la fase cómo lo envía, porque crear un token de captura exige un login con Google, y agregar el demo web al modelo de amenazas.
 
