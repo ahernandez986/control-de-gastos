@@ -8,7 +8,7 @@ export function DemoBanner() {
   return useDemo() ? (
     <View accessible style={styles.banner}>
       <Text style={styles.title}>Modo demo</Text>
-      <Text style={styles.detail}>Tu cuenta de prueba deja de funcionar a las 24 horas.</Text>
+      <Text style={styles.detail}>Tu cuenta de prueba tiene datos inventados y deja de funcionar a las 24 horas.</Text>
     </View>
   ) : null;
 }

@@ -397,8 +397,8 @@ class IsolationTests {
 		HttpResponse<String> ofNobody = refund(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker));
 		assertThat(List.of(ofTheirPurchase.statusCode(), ofNobody.statusCode())).containsExactly(404, 404);
 		assertThat(withoutInstance(ofTheirPurchase)).isEqualTo(withoutInstance(ofNobody));
-		UUID request = jdbc.queryForObject("SELECT request_id FROM transactions WHERE user_id = ? AND type = 'PURCHASE'", UUID.class,
-				victim.phone().user());
+		UUID request = jdbc.queryForObject("SELECT request_id FROM transactions WHERE account_id = ? AND type = 'PURCHASE'",
+				UUID.class, accountOf(victim));
 
 		HttpResponse<String> own = buy(attacker, request, accountOf(attacker), cardOf(attacker));
 
@@ -415,10 +415,11 @@ class IsolationTests {
 		assertUnknown(attack("GET", path, "", attacker, victim), "GET", path, "", attacker);
 		assertThat(buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(201);
 		// If the rows of the victim were in the account of the attacker, they would still not count.
-		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ?", accountOf(attacker),
-				victim.phone().user());
+		jdbc.update("UPDATE transactions SET account_id = ? WHERE account_id = ?", accountOf(attacker),
+				accountOf(victim));
 		String own = call("GET", at(path, accountOf(attacker), null), attacker).body();
-		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ?", accountOf(victim), victim.phone().user());
+		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ? AND account_id = ?", accountOf(victim),
+				victim.phone().user(), accountOf(attacker));
 		assertThat(own).contains(purchaseOf(attacker).toString(), "\"spent\":\"142.00\"")
 			.doesNotContain(secretsOfTheVictim);
 	}
@@ -438,10 +439,11 @@ class IsolationTests {
 		assertThat(call("GET", query + accountOf(attacker) + "&cardId=" + cardOf(victim), attacker).statusCode())
 			.isEqualTo(404);
 		// If the rows of the victim were in the account of the attacker, they would still not be listed.
-		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ?", accountOf(attacker),
-				victim.phone().user());
+		jdbc.update("UPDATE transactions SET account_id = ? WHERE account_id = ?", accountOf(attacker),
+				accountOf(victim));
 		String own = call("GET", query + accountOf(attacker), attacker).body();
-		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ?", accountOf(victim), victim.phone().user());
+		jdbc.update("UPDATE transactions SET account_id = ? WHERE user_id = ? AND account_id = ?", accountOf(victim),
+				victim.phone().user(), accountOf(attacker));
 		assertThat(own).contains(purchaseOf(attacker).toString(), "\"count\":1,", "\"spent\":\"142.00\"")
 			.doesNotContain(secretsOfTheVictim);
 	}
@@ -502,12 +504,13 @@ class IsolationTests {
 	}
 
 	private UUID purchaseOf(Person person) throws Exception {
-		return jdbc.queryForObject("SELECT id FROM transactions WHERE user_id = ? AND type = 'PURCHASE'", UUID.class, person.phone().user());
+		return jdbc.queryForObject("SELECT id FROM transactions WHERE account_id = ? AND type = 'PURCHASE'", UUID.class,
+				accountOf(person));
 	}
 
 	private UUID refundOf(Person person) throws Exception {
-		return jdbc.queryForObject("SELECT id FROM transactions WHERE user_id = ? AND type = 'REFUND'", UUID.class,
-				person.phone().user());
+		return jdbc.queryForObject("SELECT id FROM transactions WHERE account_id = ? AND type = 'REFUND'", UUID.class,
+				accountOf(person));
 	}
 
 	private HttpResponse<String> refund(Person person, UUID purchase, UUID account, UUID card) throws Exception {
@@ -540,13 +543,15 @@ class IsolationTests {
 		return problem;
 	}
 
+	/** The one that these tests created: a demo also starts with its own. */
 	private UUID accountOf(Person person) throws Exception {
-		return jdbc.queryForObject("SELECT id FROM credit_accounts WHERE user_id = ?", UUID.class, person.phone().user());
+		return jdbc.queryForObject("SELECT id FROM credit_accounts WHERE user_id = ? AND request_id = ?", UUID.class,
+				person.phone().user(), person.request());
 	}
 
 	private UUID cardOf(Person person) throws Exception {
-		return jdbc.queryForObject("SELECT id FROM cards WHERE user_id = ? AND ending = '111'", UUID.class,
-				person.phone().user());
+		return jdbc.queryForObject("SELECT id FROM cards WHERE account_id = ? AND ending = '111'", UUID.class,
+				accountOf(person));
 	}
 
 	/** A deletion says its version in the address. */

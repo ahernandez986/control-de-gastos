@@ -75,7 +75,7 @@ class RefundRules {
 		return transactions.refundsOf(userId, purchase.id()).stream().map(Stored::movement);
 	}
 
-	private static void check(Movement purchase, List<Movement> refunds) {
+	static void check(Movement purchase, List<Movement> refunds) {
 		new PurchaseRefunds(purchase, refunds).mismatch().ifPresent(mismatch -> {
 			throw switch (mismatch) {
 				// The app offers no other account, unless the purchase has just moved.

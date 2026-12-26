@@ -995,8 +995,9 @@ paths:
       summary: Record a purchase or a refund
       description: >-
         Sending the same requestId again returns the transaction that it recorded. A user can record up to 200
-        transactions a day. A refund counts in the period of its own date. With a purchaseId, it is in the
-        account of that purchase and not before it, and all of its refunds never add up to more than it.
+        transactions a day, and a demo keeps up to 200 in total. A refund counts in the period of its own date.
+        With a purchaseId, it is in the account of that purchase and not before it, and all of its refunds
+        never add up to more than it.
       requestBody:
         required: true
         content:
@@ -2483,6 +2484,7 @@ components:
             - /problems/transaction-date-out-of-range
             - /problems/account-archived
             - /problems/daily-limit-reached
+            - /problems/demo-limit-reached
             - /problems/refund-exceeds-purchase
             - /problems/refund-before-purchase
         title:

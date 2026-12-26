@@ -377,7 +377,7 @@ export const listTransactions = <ThrowOnError extends boolean = false>(options: 
 /**
  * Record a purchase or a refund
  *
- * Sending the same requestId again returns the transaction that it recorded. A user can record up to 200 transactions a day. A refund counts in the period of its own date. With a purchaseId, it is in the account of that purchase and not before it, and all of its refunds never add up to more than it.
+ * Sending the same requestId again returns the transaction that it recorded. A user can record up to 200 transactions a day, and a demo keeps up to 200 in total. A refund counts in the period of its own date. With a purchaseId, it is in the account of that purchase and not before it, and all of its refunds never add up to more than it.
  */
 export const createTransaction = <ThrowOnError extends boolean = false>(options: Options<CreateTransactionData, ThrowOnError>): RequestResult<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError> => (options.client ?? client).post<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

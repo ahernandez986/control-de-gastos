@@ -111,6 +111,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Fase 3: hasta la Fase 4, las compras a meses se registran completas |
 | 23 dic 2026 | Fase 3: el aviso pasa a la versión 3. Suma devoluciones, tipo de tarjeta, cortes confirmados, fecha de inicio e historial de cambios, y deja de mencionar el límite de crédito |
 | 24 dic 2026 | Fase 3: una cuenta archivada se puede restaurar. La terminación de una tarjeta solo se corrige sin movimientos; después se reemplaza. El banco y la fecha de inicio quedan fijos |
+| 26 dic 2026 | Fase 3: el demo empieza con dos cuentas inventadas, una al 78 % de su límite, y guarda 200 movimientos en total. Su franja dice que los datos son inventados |
 | 26 dic 2026 | Fases 4 a 7: recortar el alcance para tener una app sencilla, agregar un demo web y conservar DPoP en la Fase 8 ([detalle](#alcance-de-las-fases-4-a-8)) |
 
 ## Revisiones y hallazgos

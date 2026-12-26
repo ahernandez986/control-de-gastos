@@ -25,10 +25,14 @@ const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
 
 const PROBLEMS: Record<string, string> = {
   '/problems/daily-limit-reached': 'Ya registraste 200 movimientos hoy, que es el máximo. Continúa mañana.',
+  '/problems/demo-limit-reached': 'El demo guarda hasta 200 movimientos. Borra alguno para registrar otro.',
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
   ...REFUND_PROBLEMS,
 };
+
+/** The accounts are still as this phone knows them. */
+const LIMITS = ['/problems/daily-limit-reached', '/problems/demo-limit-reached'];
 
 /** A linked refund cannot choose another account. */
 const LINKED_PROBLEMS: Record<string, string> = {
@@ -134,7 +138,7 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
       } else {
         const known = (kind.purchaseId && LINKED_PROBLEMS[type]) || PROBLEMS[type];
         setMessage({ text: known ?? notSaved(nounOf(kind.type)), failed: true });
-        if (result.status === 409 && type !== '/problems/daily-limit-reached') {
+        if (result.status === 409 && !LIMITS.includes(type)) {
           onOutdated();
         }
       }

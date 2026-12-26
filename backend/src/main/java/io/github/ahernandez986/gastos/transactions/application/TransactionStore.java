@@ -126,6 +126,9 @@ public interface TransactionStore {
 	/** The last period of an account with something moved by hand, or 0. */
 	int lastPeriodMovedTo(UUID userId, UUID accountId);
 
+	/** How many the user has. */
+	int count(UUID userId);
+
 	/** How many the user has recorded from that moment on. */
 	int countSince(UUID userId, Instant from);
 
@@ -133,6 +136,9 @@ public interface TransactionStore {
 	int countEditsSince(UUID userId, Instant from);
 
 	void add(UUID userId, UUID requestId, Stored transaction);
+
+	/** Many at once, which no form of the app sent. Each refund goes after its purchase. */
+	void addAll(UUID userId, List<Stored> transactions);
 
 	/** Stores its new values and version, and adds the changes to its history. */
 	void update(UUID userId, Stored transaction, List<FieldChange> changes, Instant now);

@@ -21,6 +21,9 @@ public class RecordTransaction {
 	/** Nobody makes so many by hand, and it keeps anyone from filling the database. */
 	private static final int MAX_PER_DAY = 200;
 
+	/** In total, with the ones it started with: a demo can touch two days, and anyone can start one. */
+	private static final int MAX_IN_DEMO = 200;
+
 	private final CurrentSessions sessions;
 
 	private final MovementRules rules;
@@ -71,6 +74,9 @@ public class RecordTransaction {
 		int period = rules.check(userId, movement, today, false);
 		Stored purchase = refunds.purchaseOf(userId, kind);
 		refunds.checkNew(userId, purchase, movement);
+		if (sessions.isDemo(userId) && transactions.count(userId) >= MAX_IN_DEMO) {
+			throw new TransactionConflictException(Reason.DEMO_LIMIT_REACHED);
+		}
 		if (transactions.countSince(userId, today.atStartOfDay(MovementRules.ZONE).toInstant()) >= MAX_PER_DAY) {
 			throw new TransactionConflictException(Reason.DAILY_LIMIT_REACHED);
 		}

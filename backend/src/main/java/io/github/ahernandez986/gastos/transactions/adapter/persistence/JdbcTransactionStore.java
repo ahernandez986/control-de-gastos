@@ -23,16 +23,28 @@ import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import io.github.ahernandez986.gastos.transactions.domain.PeriodSpending;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcOperations;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 class JdbcTransactionStore implements TransactionStore {
 
+	private static final String INSERT = """
+			INSERT INTO transactions (id, user_id, request_id, type, purchase_id, account_id, card_id, amount, merchant,
+			                          date, category, created_at)
+			VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category, :now)
+			""";
+
 	private final JdbcClient jdbc;
 
-	JdbcTransactionStore(JdbcClient jdbc) {
+	private final NamedParameterJdbcOperations batches;
+
+	JdbcTransactionStore(JdbcClient jdbc, NamedParameterJdbcOperations batches) {
 		this.jdbc = jdbc;
+		this.batches = batches;
 	}
 
 	@Override
@@ -261,6 +273,14 @@ class JdbcTransactionStore implements TransactionStore {
 	}
 
 	@Override
+	public int count(UUID userId) {
+		return jdbc.sql("SELECT count(*) FROM transactions WHERE user_id = :userId")
+			.param("userId", userId)
+			.query(Integer.class)
+			.single();
+	}
+
+	@Override
 	public int countSince(UUID userId, Instant from) {
 		return jdbc.sql("SELECT count(*) FROM transactions WHERE user_id = :userId AND created_at >= :from")
 			.param("userId", userId)
@@ -283,25 +303,30 @@ class JdbcTransactionStore implements TransactionStore {
 
 	@Override
 	public void add(UUID userId, UUID requestId, Stored transaction) {
+		jdbc.sql(INSERT).paramSource(row(userId, requestId, transaction)).update();
+	}
+
+	@Override
+	public void addAll(UUID userId, List<Stored> transactions) {
+		batches.batchUpdate(INSERT, transactions.stream()
+			.map(transaction -> row(userId, UUID.randomUUID(), transaction))
+			.toArray(SqlParameterSource[]::new));
+	}
+
+	private static SqlParameterSource row(UUID userId, UUID requestId, Stored transaction) {
 		Movement movement = transaction.movement();
-		jdbc.sql("""
-				INSERT INTO transactions (id, user_id, request_id, type, purchase_id, account_id, card_id, amount, merchant,
-				                          date, category, created_at)
-				VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category, :now)
-				""")
-			.param("id", transaction.id())
-			.param("userId", userId)
-			.param("requestId", requestId)
-			.param("type", transaction.kind().type().name())
-			.param("purchaseId", transaction.kind().purchaseId())
-			.param("accountId", movement.accountId())
-			.param("cardId", movement.cardId())
-			.param("amount", movement.amount())
-			.param("merchant", movement.merchant().value())
-			.param("date", movement.date())
-			.param("category", movement.category() == null ? null : movement.category().name())
-			.param("now", transaction.createdAt().atOffset(ZoneOffset.UTC))
-			.update();
+		return new MapSqlParameterSource().addValue("id", transaction.id())
+			.addValue("userId", userId)
+			.addValue("requestId", requestId)
+			.addValue("type", transaction.kind().type().name())
+			.addValue("purchaseId", transaction.kind().purchaseId())
+			.addValue("accountId", movement.accountId())
+			.addValue("cardId", movement.cardId())
+			.addValue("amount", movement.amount())
+			.addValue("merchant", movement.merchant().value())
+			.addValue("date", movement.date())
+			.addValue("category", movement.category() == null ? null : movement.category().name())
+			.addValue("now", transaction.createdAt().atOffset(ZoneOffset.UTC));
 	}
 
 	@Override

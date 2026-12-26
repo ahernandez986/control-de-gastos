@@ -23,7 +23,7 @@ jest.mock('expo-font');
 jest.mock('./api/baseUrl');
 jest.mock('./settings/appVersion', () => ({ appVersion: () => '1.2.3' }));
 
-const DEMO_BANNER = 'Tu cuenta de prueba deja de funcionar a las 24 horas.';
+const DEMO_BANNER = 'Tu cuenta de prueba tiene datos inventados y deja de funcionar a las 24 horas.';
 
 describe('settings', () => {
   beforeEach(() => {
