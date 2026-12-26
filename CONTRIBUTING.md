@@ -139,6 +139,8 @@ Render builds `backend/Dockerfile` and deploys `main` after CI passes; the datab
 
 `scripts/smoke-test.sh` fails if the JVM cannot use the cache, instead of letting it start slowly without it.
 
+**Image build.** The Maven downloads live in a BuildKit cache outside the image layers, so a release, which only changes the version in `pom.xml`, does not download them again. Docker Compose already builds with BuildKit; a direct `docker build` needs the [buildx](https://docs.docker.com/build/buildx/install/) plugin. To free disk space without losing the downloads, run `docker builder prune --filter type=regular`: without the filter, the command can delete them too. If a dependency turns out to be compromised, delete the downloads as well, with `docker builder prune --filter type=exec.cachemount` (it empties these caches for every project of the computer), and clear the build cache in Render when you deploy the fix.
+
 **Database roles.** Flyway connects as the owner of the database; the application connects as a role that can only read and write data. `afterMigrate.sql` grants that role, named by `DB_USERNAME`, the right to connect, which Neon removes from new databases, and access to every table after each migration, except the migration history. The start fails if that role does not exist or its name is not a plain identifier, instead of running without the grants. Spring Modulith's own schema creation is off, so Flyway is the only one that changes the schema. Locally and in CI both are the same role.
 
 | Render variable | Value |

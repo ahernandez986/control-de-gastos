@@ -22,6 +22,21 @@ class DockerImagesTests {
 			.contains("FROM " + PostgresImage.REFERENCE + " AS train");
 	}
 
+	/** Without the same cache in every Maven step, a release would download all the dependencies again. */
+	@Test
+	void everyMavenStepUsesTheSameDownloadCache() throws IOException {
+		List<String> steps = Pattern.compile("(?m)^RUN (?:.*\\\\\\R)*.*$")
+			.matcher(Files.readString(DOCKERFILE))
+			.results()
+			.map(match -> match.group())
+			.filter(step -> step.contains("./mvnw"))
+			.toList();
+
+		assertThat(steps).hasSize(2)
+			.allSatisfy(step -> assertThat(step)
+				.startsWith("RUN --mount=type=cache,id=control-de-gastos-maven,target=/root/.m2/repository,sharing=locked "));
+	}
+
 	/** Render offers every variable as a build argument, so an ARG could leave the signing key in the image. */
 	@Test
 	void onlyTheTrainingUsesATemporarySigningKey() throws IOException {
