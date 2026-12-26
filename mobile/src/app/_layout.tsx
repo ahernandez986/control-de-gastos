@@ -69,6 +69,7 @@ function Navigation() {
           <Stack.Screen name="new-refund" options={{ gestureEnabled: false }} />
           <Stack.Screen name="purchase" options={{ gestureEnabled: false }} />
           <Stack.Screen name="edit-account" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="cutoff" options={{ gestureEnabled: false }} />
           <Stack.Screen name="card" options={{ gestureEnabled: false }} />
         </Stack.Protected>
         <Stack.Protected guard={noticeOutdated} redirectTo="(tabs)">

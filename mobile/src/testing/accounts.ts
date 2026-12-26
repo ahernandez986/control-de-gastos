@@ -57,6 +57,7 @@ export const bought = {
   date: '2026-12-23',
   category: 'RESTAURANTS',
   periodNumber: 1,
+  movedByHand: false,
 };
 export const openPeriod = { number: 1, start: '2026-12-11', cutoff: '2027-01-08', confirmed: false, open: true };
 

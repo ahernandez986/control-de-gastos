@@ -38,6 +38,8 @@ const ALL = 'ALL';
 interface Props {
   session: Session;
   onTransaction: (id: string) => void;
+  /** Opens the real cutoff of a closed period. */
+  onCutoff: (accountId: string, period: number) => void;
   onAddAccount: () => void;
   onCards: () => void;
 }
@@ -52,7 +54,7 @@ interface Chosen {
 
 const NOTHING: Chosen = { accountId: null, period: null, cardId: null, category: null };
 
-export function TransactionsScreen({ session, onTransaction, onAddAccount, onCards }: Props) {
+export function TransactionsScreen({ session, onTransaction, onCutoff, onAddAccount, onCards }: Props) {
   const { data, failure, retry } = useAccounts(session);
   const [chosen, setChosen] = useState(NOTHING);
   // The archived ones keep their purchases, so they go last.
@@ -73,6 +75,7 @@ export function TransactionsScreen({ session, onTransaction, onAddAccount, onCar
           account={account}
           accounts={accounts}
           chosen={chosen}
+          onCutoff={onCutoff}
           onChoose={(changes) => setChosen((current) => ({ ...current, ...changes }))}
           onRetryAccounts={failure ? retry : null}
           onTransaction={onTransaction}
@@ -98,10 +101,12 @@ interface MovementsProps {
   chosen: Chosen;
   onChoose: (changes: Partial<Chosen>) => void;
   onRetryAccounts: (() => void) | null;
+  onCutoff: (accountId: string, period: number) => void;
   onTransaction: (id: string) => void;
 }
 
-function Movements({ session, account, accounts, chosen, onChoose, onRetryAccounts, onTransaction }: MovementsProps) {
+function Movements(props: MovementsProps) {
+  const { session, account, accounts, chosen, onChoose, onRetryAccounts, onCutoff, onTransaction } = props;
   const { id: accountId, cards } = account;
   const { period, category } = chosen;
   // Someone may have deleted it from another phone.
@@ -142,6 +147,14 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
         list={list}
         onChange={(next) => onChoose({ accountId, period: next })}
       />
+      {list && !list.period.open && (
+        <Button
+          compact
+          kind="secondary"
+          label={list.period.confirmed ? 'Corregir corte' : 'Confirmar corte'}
+          onPress={() => onCutoff(accountId, list.period.number)}
+        />
+      )}
       {cards.length > 0 && (
         <ExpandableChoice
           label="Tarjeta"
@@ -341,7 +354,7 @@ interface RowProps {
   onPress: () => void;
 }
 
-function Row({ transaction: { type, merchant, amount, category, cardId }, account, divided, onPress }: RowProps) {
+function Row({ transaction: { type, merchant, amount, category, cardId, movedByHand }, account, divided, onPress }: RowProps) {
   const largeText = useLargeText();
   const card = account.cards.find(({ id }) => id === cardId);
   const refund = type === 'REFUND';
@@ -353,6 +366,7 @@ function Row({ transaction: { type, merchant, amount, category, cardId }, accoun
         merchant,
         ...(refund ? [`devolución de ${pesos(amount)}`] : [pesos(amount), name]),
         ...(card ? [spokenCard(card)] : []),
+        ...(movedByHand ? ['movida a mano'] : []),
       ].join(', ')}
       accessibilityRole="button"
       onPress={onPress}
@@ -363,6 +377,7 @@ function Row({ transaction: { type, merchant, amount, category, cardId }, accoun
         <View style={styles.rowText}>
           <Text style={styles.merchant}>{merchant}</Text>
           <Text style={styles.detail}>{card ? `${name} · ${cardName(card)}` : name}</Text>
+          {movedByHand && <Text style={styles.detail}>Movida a mano</Text>}
         </View>
         <Text style={[styles.amount, refund && styles.refund]}>{pesos(refund ? `-${amount}` : amount)}</Text>
       </View>
