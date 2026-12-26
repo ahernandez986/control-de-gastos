@@ -781,3 +781,23 @@ Inicio muestra el límite, los días para el corte, los pagos pendientes, el gas
 | `qa` | El script no mostraba el aviso de pago los jueves | Usa el siguiente día hábil |
 
 **Descartado.** Subir el pago urgente por encima de los avisos: el orden es el que aprobó el dueño, y la pantalla saltaría al ocultarlo. Escribir el porcentaje junto a cada barra de categoría: el mockup no lo lleva, y la del límite se distingue por su texto. Mostrar la categoría en Inicio: el icono y VoiceOver la dicen, y el mockup tampoco la lleva. Avisar de otras cuentas en Inicio queda como idea.
+
+### Llenar el demo (tarea 3.10)
+
+El demo abre con dos cuentas inventadas y 26 movimientos, con fechas calculadas según el día. Una va al 78 % de su límite, para que la primera compra provoque el aviso; la otra tiene un pago próximo. El dueño aprobó antes el enfoque, el error nuevo y los dos textos.
+
+**Cómo se reparte.** `auth` define qué necesita un demo y no sabe con qué se llena. `demo` tiene los datos, y `cards` y `transactions` escriben cada uno lo suyo. Todo ocurre en la transacción que crea al usuario. Sin rutas, tablas, migraciones ni dependencias nuevas.
+
+**Los días difíciles.** Una prueba crea el demo en cada día de 2026 y 2027, porque los fines de semana, los festivos y los meses cortos mueven los cortes. El pago vence siempre el siguiente día hábil, así que el plazo de esa cuenta varía con el día.
+
+**Tiempo.** Con 0.1 CPU, como en Render, y la base en la misma máquina, entrar pasó de 1.4 a 2.1 s la primera vez, y de 0.4 a 0.9 s la tercera.
+
+**Reglas rotas a propósito.** Nueve. Ocho hicieron fallar una prueba. Ignorar el fallo de los datos no cambia nada: la transacción se deshace de todos modos.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama. `qa`, `security` y `product` aprobaron, sin hallazgos graves.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` | Ninguna prueba repetía una petición con el demo lleno | Agregada: responde con la compra ya guardada |
+| `security` | El modelo de amenazas no mencionaba la inserción por lotes | Corregido |
+| `product` | La suscripción se cobraba dos veces en 21 días | Se repite cerca de un mes después |

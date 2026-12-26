@@ -215,7 +215,8 @@ class DemoTests {
 	void aDemoKeepsAtMostTwoHundredTransactions() throws Exception {
 		Phone demo = start();
 		Map<String, Object> account = objects(read(ACCOUNTS, demo), "accounts").getFirst();
-		assertThat(buy(demo, account).statusCode()).isEqualTo(201);
+		String request = purchaseIn(account);
+		assertThat(app().post(TRANSACTIONS, request, demo.accessToken()).statusCode()).isEqualTo(201);
 		jdbc.update("""
 				INSERT INTO transactions (id, user_id, request_id, account_id, card_id, amount, merchant, date, created_at)
 				SELECT gen_random_uuid(), user_id, gen_random_uuid(), account_id, card_id, amount, merchant, date, created_at
@@ -225,6 +226,8 @@ class DemoTests {
 		assertThat(CreditAccountApi.statuses(3, () -> buy(demo, account))).containsExactlyInAnyOrder(201, 409, 409);
 
 		assertThat(count("transactions")).isEqualTo(200);
+		assertThat(app().post(TRANSACTIONS, request, demo.accessToken()).statusCode()).as("a retry finds its purchase")
+			.isEqualTo(200);
 		// The next day in Mexico City, before the demo ends.
 		clock.stopAt(END.minus(Duration.ofHours(1)));
 		Phone later = renew(demo);
@@ -240,10 +243,14 @@ class DemoTests {
 	}
 
 	private HttpResponse<String> buy(Phone phone, Map<String, Object> account) throws Exception {
-		return app().post(TRANSACTIONS,
-				TransactionTests.purchase(UUID.randomUUID(), account.get("id"),
-						(String) objects(account, "cards").getFirst().get("id"), "2030-01-15").replace("142.00", "200.00"),
-				phone.accessToken());
+		return app().post(TRANSACTIONS, purchaseIn(account), phone.accessToken());
+	}
+
+	private static String purchaseIn(Map<String, Object> account) {
+		return TransactionTests
+			.purchase(UUID.randomUUID(), account.get("id"), (String) objects(account, "cards").getFirst().get("id"),
+					"2030-01-15")
+			.replace("142.00", "200.00");
 	}
 
 	private Map<String, Object> read(String path, Phone phone) throws Exception {

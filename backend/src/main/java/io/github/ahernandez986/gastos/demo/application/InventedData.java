@@ -80,8 +80,9 @@ class InventedData implements DemoData {
 
 	private static List<SamplePurchase> closedNearLimit(Opened account) {
 		LocalDate cutoff = account.lastCutoff();
-		return List.of(bought(account, 0, cutoff.minusDays(20), "1180.00", "Supermercado Luna", "GROCERIES"),
-				bought(account, 1, cutoff.minusDays(17), "199.00", "Series en Casa", "SUBSCRIPTIONS"),
+		// The subscription comes back about a month later.
+		return List.of(bought(account, 1, cutoff.minusDays(20), "199.00", "Series en Casa", "SUBSCRIPTIONS"),
+				bought(account, 0, cutoff.minusDays(17), "1180.00", "Supermercado Luna", "GROCERIES"),
 				bought(account, 0, cutoff.minusDays(14), "620.00", "Gasolinera Norte", "TRANSPORT"),
 				bought(account, 1, cutoff.minusDays(10), "845.00", "Tienda Azul", "ONLINE_SHOPPING"),
 				bought(account, 0, cutoff.minusDays(6), "1045.50", "Supermercado Luna", "GROCERIES"),
@@ -96,11 +97,11 @@ class InventedData implements DemoData {
 						clothes.merchant(), clothes.category(),
 						new SampleRefund(today.minusDays(3), new BigDecimal("600.00"))),
 				bought(account, 0, today.minusDays(7), "640.00", "Gasolinera Norte", "TRANSPORT"),
-				bought(account, 1, today.minusDays(6), "199.00", "Series en Casa", "SUBSCRIPTIONS"),
 				bought(account, 0, today.minusDays(5), "485.50", "Restaurante La Palma", "RESTAURANTS"),
 				bought(account, 0, today.minusDays(4), "312.50", "Farmacia Sol", "HEALTH"),
 				bought(account, 0, today.minusDays(2), "1118.00", "Supermercado Luna", "GROCERIES"),
 				bought(account, 1, today.minusDays(2), "749.00", "Librería Centro", "EDUCATION"),
+				bought(account, 1, today.minusDays(1), "199.00", "Series en Casa", "SUBSCRIPTIONS"),
 				bought(account, 0, today.minusDays(1), "102.00", "Café Ejemplo", "RESTAURANTS"),
 				bought(account, 0, today, "85.00", "Café Ejemplo", null));
 	}
