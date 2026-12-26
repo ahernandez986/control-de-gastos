@@ -101,7 +101,7 @@ flowchart LR
 | T | Las devoluciones de una compra suman más que ella, también si llegan a la vez, y el gasto baja de más | Cada escritura bloquea al usuario y vuelve a sumar las devoluciones. Lo mismo al editar cualquiera de las dos. Una devolución sin compra no tiene ese tope: es un dato propio de la persona | Implementado (3.7) |
 | T | Un reintento resta dos veces | El mismo `requestId` de las compras, que también compara el tipo y la compra ligada | Implementado (3.7) |
 | R | Se borra una compra y sus devoluciones quedan sin explicación | Responde 409 mientras las tenga, y la base también lo impide. Al borrar la cuenta de usuario se borran juntas | Implementado (3.7) |
-| D | Las devoluciones se usan para saltarse los máximos del día | Comparten los de las compras: 200 registros y 5 ediciones | Implementado (3.7) |
+| D | Las devoluciones se usan para saltarse los máximos del día | Comparten los de las compras: 200 registros y 5 ediciones. Riesgo restante: una compra no tiene un máximo de devoluciones, y su detalle las trae todas. Con 200 al día, una cuenta permitida tardaría un mes en juntar 6,000 | Implementado (3.7) |
 
 ### Captura de notificaciones (Fase 5)
 

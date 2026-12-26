@@ -685,3 +685,28 @@ La pestaña Movimientos muestra las compras de una cuenta en un corte, con filtr
 | `designer` | "Ver más" mostraba su error lejos del botón, y VoiceOver no anunciaba el resultado | Corregido |
 
 **Descartado por ahora.** Agrupar los filtros en un solo control: cambia el diseño y se decide al verlo en el iPhone. No hubo capturas de pantalla para `designer`, que revisó el código.
+
+### Devoluciones (tarea 3.7)
+
+Una devolución es otro tipo de movimiento: su monto es positivo y se resta del corte de su propia fecha. Se registra desde el detalle de su compra o desde "+", sin compra. El dueño aprobó antes el contrato, la migración V9 y los textos.
+
+**Decisiones del dueño.** La compra ligada no cambia después de guardar: se borra la devolución y se registra otra. Una cuenta archivada no acepta devoluciones nuevas.
+
+**Sin dependencias nuevas.** El formulario es el de Nueva compra, y los máximos del día son los mismos. `Purchase` pasó a llamarse `Movement` en el dominio, en un commit aparte.
+
+**Reglas rotas a propósito.** Doce en el backend y ocho en la app. Las pruebas detectaron todas.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `designer` | Al guardar una devolución ligada solo lo decía VoiceOver. Si fallaba la recarga, alguien podía registrarla otra vez | Una franja lo dice, también cuando no se pudo actualizar |
+| `qa` | Si otro teléfono movía la compra de cuenta, el error pedía reintentar algo que siempre fallaría | Lo explica, carga los datos y pide elegir la tarjeta |
+| `qa`, `designer` | "Esta compra tiene devoluciones" seguía en pantalla después de borrarlas | Se quita al actualizar |
+| `qa`, `designer` | Una cuenta archivada pedía "elige otra", que no es posible con una compra ligada | Tiene su propio texto |
+| `qa`, `designer` | Culpaba a otro dispositivo de un borrado hecho en este, y el botón "+" solo hablaba de compras | Corregido |
+| `designer` | VoiceOver leía igual una devolución y una compra en el detalle, y el formulario seguía activo sin nada por devolver | Corregido |
+| `security` | Un objeto interno podía imprimir la categoría si alguien lo mandaba a un log | Ya no imprime sus campos |
+| `security` | Una compra no tiene un máximo de devoluciones | Riesgo documentado: haría falta un mes para juntar 6,000 |
+
+**Descartado.** Decir "saldo a favor" también con un filtro: ahí se comparan dos montos, y el signo se lee mejor.
