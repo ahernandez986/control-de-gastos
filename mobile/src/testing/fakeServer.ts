@@ -15,6 +15,28 @@ const HEALTH = 'GET /actuator/health';
 /** Inicio asks for them in almost every test. */
 const ACCOUNTS = 'GET /api/v1/credit-accounts';
 
+interface FakeAccount {
+  id: string;
+  spent: string;
+  currentPeriod: object;
+}
+
+export const summaryOf = (accountId: string) => `GET /api/v1/credit-accounts/${accountId}/summary`;
+
+/** What Inicio gets when a test does not describe it: the same total, and nothing else to tell. */
+const emptySummary = ({ spent, currentPeriod: period }: FakeAccount, today: string) =>
+  json({
+    today,
+    daysToCutoff: 16,
+    period,
+    spent,
+    byCard: [],
+    topCategories: [],
+    latest: [],
+    nearCutoff: { count: 0, transactions: [] },
+    pendingPayments: [],
+  });
+
 export const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Answer => () =>
   new Response(JSON.stringify(body), {
     status,
@@ -58,6 +80,8 @@ export function fakeServer(routes: Record<string, Answer[]>) {
     [ACCOUNTS]: [json({ today: '2026-12-23', accounts: [] })],
     ...routes,
   };
+  /** The last accounts that it sent. */
+  let accounts: { today: string; accounts: FakeAccount[] } | null = null;
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const request = input as Request;
     const route = `${request.method} ${request.url.replace(BASE_URL, '')}`;
@@ -69,11 +93,19 @@ export function fakeServer(routes: Record<string, Answer[]>) {
       body: text ? (JSON.parse(text) as unknown) : null,
     });
     const queue = answers[route];
+    const summarized = !queue && accounts?.accounts.find(({ id }) => route === summaryOf(id));
+    if (accounts && summarized) {
+      return emptySummary(summarized, accounts.today)();
+    }
     if (!queue?.[0]) {
       unexpected.push(route);
       throw new Error('Unexpected request');
     }
-    return (queue.length > 1 ? queue.shift()! : queue[0])();
+    const response = await (queue.length > 1 ? queue.shift()! : queue[0])();
+    if (route === ACCOUNTS && response.ok) {
+      accounts = (await response.clone().json()) as typeof accounts;
+    }
+    return response;
   });
   return {
     sent,

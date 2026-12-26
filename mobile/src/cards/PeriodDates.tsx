@@ -8,13 +8,22 @@ import { useLargeText } from '../ui/useLargeText';
 
 export const CALENDAR_UNKNOWN = 'Pueden cambiar cuando se publiquen los días inhábiles de ese año.';
 
+interface Props {
+  period: StatementPeriod;
+  /** "En 6 días", before the date. */
+  untilCutoff?: string;
+}
+
 /** When the period of an account ends and is paid, inside its card. */
-export function PeriodDates({ period }: { period: StatementPeriod }) {
+export function PeriodDates({ period, untilCutoff }: Props) {
   const largeText = useLargeText();
   return (
     <>
       <View style={[styles.dates, largeText && styles.stacked, cardDivider]}>
-        <DateOf label={`Corte${period.confirmed ? '' : ' estimado'}`} value={calendarDate(period.cutoff)} />
+        <DateOf
+          label={`Corte${period.confirmed ? '' : ' estimado'}`}
+          value={untilCutoff ? `${untilCutoff} · ${calendarDate(period.cutoff)}` : calendarDate(period.cutoff)}
+        />
         <DateOf label="Pago estimado" value={calendarDate(period.paymentDue)} />
       </View>
       {!period.calendarKnown && <Text style={[styles.detail, styles.gap]}>{CALENDAR_UNKNOWN}</Text>}
@@ -37,7 +46,7 @@ function DateOf({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   dates: { flexDirection: 'row', gap: spacing.compact, paddingVertical: spacing.compact },
   stacked: { flexDirection: 'column' },
-  date: { flexGrow: 1, gap: spacing.tiny },
+  date: { flexGrow: 1, flexShrink: 1, gap: spacing.tiny },
   detail: { ...typography.small, color: colors.textMuted },
   value: { ...typography.bodyStrong, color: colors.text },
   partial: {

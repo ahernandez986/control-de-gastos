@@ -10,10 +10,10 @@ import { BANKS, cardName, options, spokenCard } from '../cards/labels';
 import { useAccounts } from '../cards/useAccounts';
 import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
-import { colors, iconBox, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
+import { colors, iconBox, spacing, typography } from '../theme/tokens';
 import { Banner } from '../ui/Banner';
 import { Button } from '../ui/Button';
-import { Card, cardDivider } from '../ui/Card';
+import { Card } from '../ui/Card';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { dateRange, dayHeading } from '../ui/dates';
@@ -24,10 +24,9 @@ import { StatusView } from '../ui/StatusView';
 import { useAnnouncement } from '../ui/useAnnouncement';
 import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
-import { CategoryIcon } from './CategoryIcon';
 import { NO_CATEGORY } from './PurchaseFields';
 import { CATEGORIES } from './categories';
-import { nounOf } from './purchaseForm';
+import { TransactionRow } from './TransactionRow';
 import { useTransactions, type TransactionQuery } from './useTransactions';
 
 const NO_MORE = 'No pudimos cargar más movimientos. Inténtalo de nuevo.';
@@ -35,8 +34,16 @@ const NOT_UPDATED = 'No pudimos actualizar tus movimientos. Quizá no veas los �
 
 const ALL = 'ALL';
 
+/** The account that the person was looking at in Inicio. */
+export interface AskedAccount {
+  accountId: string;
+  /** Another one each time, because they may ask for the same account again. */
+  request: string;
+}
+
 interface Props {
   session: Session;
+  asked?: AskedAccount;
   onTransaction: (id: string) => void;
   /** Opens the real cutoff of a closed period. */
   onCutoff: (accountId: string, period: number) => void;
@@ -54,9 +61,15 @@ interface Chosen {
 
 const NOTHING: Chosen = { accountId: null, period: null, cardId: null, category: null };
 
-export function TransactionsScreen({ session, onTransaction, onCutoff, onAddAccount, onCards }: Props) {
+export function TransactionsScreen({ session, asked, onTransaction, onCutoff, onAddAccount, onCards }: Props) {
   const { data, failure, retry } = useAccounts(session);
-  const [chosen, setChosen] = useState(NOTHING);
+  const [chosen, setChosen] = useState<Chosen>({ ...NOTHING, accountId: asked?.accountId ?? null });
+  const [answered, setAnswered] = useState(asked?.request);
+  if (asked && asked.request !== answered) {
+    // Its open period without filters, which is what Inicio shows.
+    setAnswered(asked.request);
+    setChosen({ ...NOTHING, accountId: asked.accountId });
+  }
   // The archived ones keep their purchases, so they go last.
   const accounts = [...(data?.accounts ?? [])].sort((a, b) => Number(a.archived) - Number(b.archived));
   const account =
@@ -205,7 +218,7 @@ function Movements(props: MovementsProps) {
       {refreshing && (
         <View style={styles.loading}>
           <ActivityIndicator accessibilityElementsHidden color={colors.primary} />
-          <Text style={[styles.note, styles.rowText]}>{slow ? SLOW_MESSAGE : 'Actualizando tus movimientos…'}</Text>
+          <Text style={[styles.note, styles.loadingText]}>{slow ? SLOW_MESSAGE : 'Actualizando tus movimientos…'}</Text>
         </View>
       )}
       {list && (
@@ -334,7 +347,7 @@ function Days({ account, list: { today, transactions }, onTransaction }: DaysPro
       </Text>
       <Card>
         {found.map((transaction, index) => (
-          <Row
+          <TransactionRow
             account={account}
             divided={index > 0}
             key={transaction.id}
@@ -345,44 +358,6 @@ function Days({ account, list: { today, transactions }, onTransaction }: DaysPro
       </Card>
     </View>
   ));
-}
-
-interface RowProps {
-  transaction: Transaction;
-  account: CreditAccount;
-  divided: boolean;
-  onPress: () => void;
-}
-
-function Row({ transaction: { type, merchant, amount, category, cardId, movedByHand }, account, divided, onPress }: RowProps) {
-  const largeText = useLargeText();
-  const card = account.cards.find(({ id }) => id === cardId);
-  const refund = type === 'REFUND';
-  const name = refund ? 'Devolución' : category ? CATEGORIES[category] : NO_CATEGORY;
-  return (
-    <Pressable
-      accessibilityHint={`Abre la ${nounOf(type)} para verla, editarla o borrarla.`}
-      accessibilityLabel={[
-        merchant,
-        ...(refund ? [`devolución de ${pesos(amount)}`] : [pesos(amount), name]),
-        ...(card ? [spokenCard(card)] : []),
-        ...(movedByHand ? ['movida a mano'] : []),
-      ].join(', ')}
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, divided && cardDivider, pressed && styles.pressed]}
-    >
-      <CategoryIcon category={category} refund={refund} />
-      <View style={[styles.rowContent, largeText && styles.stacked]}>
-        <View style={styles.rowText}>
-          <Text style={styles.merchant}>{merchant}</Text>
-          <Text style={styles.detail}>{card ? `${name} · ${cardName(card)}` : name}</Text>
-          {movedByHand && <Text style={styles.detail}>Movida a mano</Text>}
-        </View>
-        <Text style={[styles.amount, refund && styles.refund]}>{pesos(refund ? `-${amount}` : amount)}</Text>
-      </View>
-    </Pressable>
-  );
 }
 
 const styles = StyleSheet.create({
@@ -411,20 +386,6 @@ const styles = StyleSheet.create({
   total: { ...typography.heading, color: colors.text, flexShrink: 1, fontVariant: ['tabular-nums'] },
   day: { gap: spacing.small },
   dayName: { ...typography.label, color: colors.textMuted },
-  row: {
-    alignItems: 'center',
-    borderRadius: radius.badge,
-    flexDirection: 'row',
-    gap: spacing.compact,
-    minHeight: minTouchTarget,
-    paddingVertical: spacing.compact,
-  },
   loading: { alignItems: 'center', flexDirection: 'row', gap: spacing.small },
-  // A long amount goes below the merchant instead of leaving it without room.
-  rowContent: { alignItems: 'center', flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
-  rowText: { flexBasis: 120, flexGrow: 1, flexShrink: 1 },
-  merchant: { ...typography.bodyStrong, color: colors.text },
-  detail: { ...typography.small, color: colors.textMuted },
-  amount: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
-  refund: { color: colors.primary },
+  loadingText: { flex: 1 },
 });

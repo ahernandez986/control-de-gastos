@@ -19,6 +19,10 @@ export default function Home() {
       onAccount={(id) => router.setParams({ accountId: id })}
       onAddAccount={() => router.push('/new-account')}
       onCards={() => router.navigate('/cards')}
+      onTransaction={(id) => router.navigate({ pathname: '/purchase', params: { id } })}
+      onTransactions={(id) =>
+        router.navigate({ pathname: '/transactions', params: { accountId: id, request: String(Date.now()) } })
+      }
       saved={
         savedId
           ? { id: savedId, type: savedType === 'REFUND' ? 'REFUND' : 'PURCHASE', earlierPeriod: earlier === 'yes' }
