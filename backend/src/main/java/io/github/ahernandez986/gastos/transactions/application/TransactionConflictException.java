@@ -1,11 +1,12 @@
 package io.github.ahernandez986.gastos.transactions.application;
 
-/** The purchase is valid, but it cannot be recorded or edited like that now. */
+/** The movement is valid, but it cannot be recorded or edited like that now. */
 public class TransactionConflictException extends RuntimeException {
 
 	public enum Reason {
 
-		ALREADY_CREATED, CHANGED, DATE_OUT_OF_RANGE, ACCOUNT_ARCHIVED, DAILY_LIMIT_REACHED, DAILY_EDIT_LIMIT_REACHED
+		ALREADY_CREATED, CHANGED, DATE_OUT_OF_RANGE, ACCOUNT_ARCHIVED, DAILY_LIMIT_REACHED, DAILY_EDIT_LIMIT_REACHED,
+		REFUND_EXCEEDS_PURCHASE, REFUND_BEFORE_PURCHASE, PURCHASE_HAS_REFUNDS
 
 	}
 

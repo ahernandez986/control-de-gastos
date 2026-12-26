@@ -310,6 +310,9 @@ class PurgeTests {
 							TransactionTests.MERCHANT, (String) purchase.get("date")),
 					phone.accessToken())
 				.statusCode()).isEqualTo(200);
+			assertThat(app().post(TransactionTests.TRANSACTIONS, RefundTests.refund(purchase.get("id"),
+					purchase.get("accountId"), purchase.get("cardId"), "1.00", (String) purchase.get("date")),
+					phone.accessToken()).statusCode()).isEqualTo(201);
 		}
 		clock.stopAt(now.plus(Duration.ofHours(24)));
 
@@ -318,7 +321,7 @@ class PurgeTests {
 		await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication") == 0);
 		for (String table : List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
 				"transaction_changes")) {
-			assertThat(jdbc.queryForList("SELECT user_id FROM " + table, UUID.class)).as(table)
+			assertThat(jdbc.queryForList("SELECT DISTINCT user_id FROM " + table, UUID.class)).as(table)
 				.containsExactlyInAnyOrder(active.user(), person.user());
 		}
 		assertThat(jdbc.queryForList("SELECT id FROM users", UUID.class)).containsExactlyInAnyOrder(active.user(),

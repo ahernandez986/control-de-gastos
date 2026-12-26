@@ -30,14 +30,21 @@ public class TransactionEdits {
 
 	private final MovementRules rules;
 
+	private final RefundRules refunds;
+
 	private final TransactionStore transactions;
+
+	private final TransactionViews views;
 
 	private final Clock clock;
 
-	TransactionEdits(CurrentSessions sessions, MovementRules rules, TransactionStore transactions, Clock clock) {
+	TransactionEdits(CurrentSessions sessions, MovementRules rules, RefundRules refunds,
+			TransactionStore transactions, TransactionViews views, Clock clock) {
 		this.sessions = sessions;
 		this.rules = rules;
+		this.refunds = refunds;
 		this.transactions = transactions;
+		this.views = views;
 		this.clock = clock;
 	}
 
@@ -53,33 +60,36 @@ public class TransactionEdits {
 	@Transactional
 	public Detail edit(Target target, Movement edited) {
 		Stored stored = lock(target);
+		stored.kind().check(edited);
 		UUID userId = target.userId();
 		List<FieldChange> changes = stored.movement().changesTo(edited);
 		Instant now = clock.instant();
 		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
 		if (changes.isEmpty()) {
-			return detail(userId, stored, today);
+			return views.detail(userId, stored, today);
 		}
 		boolean sameAccount = stored.movement().accountId().equals(edited.accountId());
 		rules.check(userId, edited, today, sameAccount);
+		refunds.checkEdit(userId, stored, edited);
 		if (transactions.countEditsSince(userId,
 				today.atStartOfDay(MovementRules.ZONE).toInstant()) >= MAX_PER_DAY) {
 			throw new TransactionConflictException(Reason.DAILY_EDIT_LIMIT_REACHED);
 		}
-		Stored changed = new Stored(stored.id(), stored.version() + 1, edited, stored.createdAt());
+		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), edited,
+				stored.kind().linked() ? stored.category() : edited.category(), stored.createdAt());
 		transactions.update(userId, changed, changes, now);
-		return detail(userId, changed, today);
+		return views.detail(userId, changed, today);
 	}
 
-	private Detail detail(UUID userId, Stored stored, LocalDate today) {
-		return new Detail(stored, rules.periodOf(userId, stored.movement(), today),
-				transactions.changesOf(userId, stored.id()));
-	}
-
-	/** For good, with its history. */
+	/**
+	 * For good, with its history.
+	 * @throws TransactionConflictException if it changed since that version, or it is a purchase with refunds
+	 */
 	@Transactional
 	public void delete(Target target) {
-		transactions.delete(target.userId(), lock(target).id());
+		Stored stored = lock(target);
+		refunds.checkDeletion(target.userId(), stored);
+		transactions.delete(target.userId(), stored.id());
 	}
 
 	private Stored lock(Target target) {

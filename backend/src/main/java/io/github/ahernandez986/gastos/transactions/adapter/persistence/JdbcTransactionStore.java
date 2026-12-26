@@ -15,6 +15,7 @@ import java.util.UUID;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
+import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -31,7 +32,11 @@ class JdbcTransactionStore implements TransactionStore {
 
 	@Override
 	public Optional<Stored> findByRequest(UUID userId, UUID requestId) {
-		return jdbc.sql("SELECT * FROM transactions WHERE user_id = :userId AND request_id = :requestId")
+		return jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category FROM transactions t
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.request_id = :requestId
+				""")
 			.param("userId", userId)
 			.param("requestId", requestId)
 			.query((row, index) -> stored(row))
@@ -40,11 +45,29 @@ class JdbcTransactionStore implements TransactionStore {
 
 	@Override
 	public Optional<Stored> find(UUID userId, UUID id) {
-		return jdbc.sql("SELECT * FROM transactions WHERE user_id = :userId AND id = :id")
+		return jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category FROM transactions t
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.id = :id
+				""")
 			.param("userId", userId)
 			.param("id", id)
 			.query((row, index) -> stored(row))
 			.optional();
+	}
+
+	@Override
+	public List<Stored> refundsOf(UUID userId, UUID purchaseId) {
+		return jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category FROM transactions t
+				JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.purchase_id = :purchaseId
+				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
+				""")
+			.param("userId", userId)
+			.param("purchaseId", purchaseId)
+			.query((row, index) -> stored(row))
+			.list();
 	}
 
 	@Override
@@ -66,10 +89,14 @@ class JdbcTransactionStore implements TransactionStore {
 		return in(days, filter, """
 				SELECT coalesce(sum(amount), 0) AS spent, count(*) FILTER (WHERE matches) AS matching_count,
 				       coalesce(sum(amount) FILTER (WHERE matches), 0) AS matching
-				FROM (SELECT amount, (CAST(:cardId AS UUID) IS NULL OR card_id IS NOT DISTINCT FROM CAST(:cardId AS UUID))
-				             AND (CAST(:category AS TEXT) IS NULL OR coalesce(category, 'NONE') = :category) AS matches
-				      FROM transactions
-				      WHERE user_id = :userId AND account_id = :accountId AND date BETWEEN :first AND :last) AS period
+				FROM (SELECT CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END AS amount,
+				             (CAST(:cardId AS UUID) IS NULL OR t.card_id IS NOT DISTINCT FROM CAST(:cardId AS UUID))
+				             AND (CAST(:category AS TEXT) IS NULL
+				                  OR coalesce(t.category, p.category, 'NONE') = :category) AS matches
+				      FROM transactions t
+				      LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				      WHERE t.user_id = :userId AND t.account_id = :accountId
+				        AND t.date BETWEEN :first AND :last) AS period
 				""").query((row, index) -> new Totals(money(row, "spent"), row.getInt("matching_count"),
 				money(row, "matching")))
 			.single();
@@ -78,14 +105,15 @@ class JdbcTransactionStore implements TransactionStore {
 	@Override
 	public List<Stored> list(Days days, Filter filter, Cursor after, int limit) {
 		return in(days, filter, """
-				SELECT * FROM transactions
-				WHERE user_id = :userId AND account_id = :accountId AND date BETWEEN :first AND :last
-				  AND (CAST(:cardId AS UUID) IS NULL OR card_id = CAST(:cardId AS UUID))
-				  AND (CAST(:category AS TEXT) IS NULL OR coalesce(category, 'NONE') = :category)
+				SELECT t.*, p.category AS purchase_category FROM transactions t
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.date BETWEEN :first AND :last
+				  AND (CAST(:cardId AS UUID) IS NULL OR t.card_id = CAST(:cardId AS UUID))
+				  AND (CAST(:category AS TEXT) IS NULL OR coalesce(t.category, p.category, 'NONE') = :category)
 				  AND (CAST(:afterId AS UUID) IS NULL
-				       OR (date, created_at, id) < (CAST(:afterDate AS DATE), CAST(:afterMoment AS TIMESTAMPTZ),
+				       OR (t.date, t.created_at, t.id) < (CAST(:afterDate AS DATE), CAST(:afterMoment AS TIMESTAMPTZ),
 				                                    CAST(:afterId AS UUID)))
-				ORDER BY date DESC, created_at DESC, id DESC
+				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
 				LIMIT :limit
 				""").param("afterId", after == null ? null : after.id())
 			.param("afterDate", after == null ? null : after.date())
@@ -132,13 +160,15 @@ class JdbcTransactionStore implements TransactionStore {
 	public void add(UUID userId, UUID requestId, Stored transaction) {
 		Movement movement = transaction.movement();
 		jdbc.sql("""
-				INSERT INTO transactions (id, user_id, request_id, account_id, card_id, amount, merchant, date, category,
-				                          created_at)
-				VALUES (:id, :userId, :requestId, :accountId, :cardId, :amount, :merchant, :date, :category, :now)
+				INSERT INTO transactions (id, user_id, request_id, type, purchase_id, account_id, card_id, amount, merchant,
+				                          date, category, created_at)
+				VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category, :now)
 				""")
 			.param("id", transaction.id())
 			.param("userId", userId)
 			.param("requestId", requestId)
+			.param("type", transaction.kind().type().name())
+			.param("purchaseId", transaction.kind().purchaseId())
 			.param("accountId", movement.accountId())
 			.param("cardId", movement.cardId())
 			.param("amount", movement.amount())
@@ -201,12 +231,17 @@ class JdbcTransactionStore implements TransactionStore {
 	}
 
 	private static Stored stored(ResultSet row) throws SQLException {
-		String category = row.getString("category");
-		return new Stored(row.getObject("id", UUID.class), row.getInt("version"),
+		Category category = category(row.getString("category"));
+		Kind kind = new Kind(Kind.Type.valueOf(row.getString("type")), row.getObject("purchase_id", UUID.class));
+		return new Stored(row.getObject("id", UUID.class), row.getInt("version"), kind,
 				new Movement(row.getObject("account_id", UUID.class), row.getObject("card_id", UUID.class),
 						row.getBigDecimal("amount"), new Merchant(row.getString("merchant")),
-						row.getObject("date", LocalDate.class), category == null ? null : Category.valueOf(category)),
-				instant(row, "created_at"));
+						row.getObject("date", LocalDate.class), category),
+				kind.linked() ? category(row.getString("purchase_category")) : category, instant(row, "created_at"));
+	}
+
+	private static Category category(String name) {
+		return name == null ? null : Category.valueOf(name);
 	}
 
 	private static Instant instant(ResultSet row, String column) throws SQLException {

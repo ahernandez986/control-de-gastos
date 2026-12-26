@@ -11,12 +11,12 @@ import java.util.stream.Stream;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange.Field;
 
 /**
- * What a person bought with an account.
+ * What a person bought with an account, or what they got back.
  *
  * @param cardId null if they did not say it, which only some accounts allow
  * @param amount in pesos, always with 2 decimals
  * @param date in Mexico City
- * @param category null if nobody chose one
+ * @param category null if nobody chose one, or if it is a refund that uses the one of its purchase
  */
 public record Movement(UUID accountId, UUID cardId, BigDecimal amount, Merchant merchant, LocalDate date,
 		Category category) {
