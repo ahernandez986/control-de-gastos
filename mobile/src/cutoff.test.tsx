@@ -83,8 +83,8 @@ describe('the cutoff of a closed period', () => {
     expect(to(CONFIRM).map(({ body }) => body)).toEqual([{ version: 4, cutoff: '2026-12-09' }]);
     expect(screen.getByText('2 movimientos cambiaron de corte.')).toBeTruthy();
     for (const label of [
-      'Café Ejemplo, $142.50, 10 dic 2026. Pasó a un corte posterior',
-      'Tienda Azul, devolución de $142.50, 23 dic 2026. Pasó a un corte anterior',
+      'Café Ejemplo, $142.50, 10 dic 2026. Pasó de este corte al siguiente',
+      'Tienda Azul, devolución de $142.50, 23 dic 2026. Pasó de este corte al anterior',
       'Librería Centro, $142.50, 23 dic 2026. Sigue en el corte siguiente',
     ]) {
       expect(screen.getByLabelText(label)).toBeTruthy();
@@ -99,7 +99,7 @@ describe('the cutoff of a closed period', () => {
     await show();
     await press('Guardar corte');
 
-    expect(await screen.findByText('Ninguna compra cambió de corte.')).toBeTruthy();
+    expect(await screen.findByText('Ningún movimiento cambió de corte.')).toBeTruthy();
     expect(to(CONFIRM)[0]!.body).toEqual({ version: 4, cutoff: '2026-12-10' });
   });
 
@@ -117,7 +117,7 @@ describe('the cutoff of a closed period', () => {
   it.each([
     ['/problems/cutoff-out-of-range', /se cruza con otro corte\. Revisa la fecha/],
     ['/problems/period-open', /sigue abierto/],
-    ['/problems/moved-to-future-period', /Primero regrésalas al corte de su fecha/],
+    ['/problems/moved-to-future-period', /regrésalos al corte de su fecha/],
     [undefined, /no pudo guardar el cambio/],
   ])('explains %s', async (type, text) => {
     server({ [CONFIRM]: [rejected(409, type)] });
@@ -138,13 +138,14 @@ describe('the cutoff of a closed period', () => {
   it('shows the current data if another phone changed the account', async () => {
     const { answer, to } = server({ [CONFIRM]: [rejected(409, '/problems/account-changed'), changed()] });
     await show();
-    await screen.findByText(/fecha estimada/);
+    await chooseDayWhenReady('2026-12-08');
     // The same day, but nobody lost an answer here: it is the change of the other phone.
     answer(CLOSED, listed({ ...closed, confirmed: true }));
     answer(ROUTES.accounts, accounts({ ...account, version: 5 }));
     await press('Guardar corte');
 
     expect(await screen.findByText(/cambió en otro dispositivo/)).toBeTruthy();
+    expect(screen.getByText('Fecha de corte: 10 dic 2026')).toBeTruthy();
     await chooseDay('2026-12-09');
     await press('Guardar corte');
     await screen.findByRole('header', { name: 'Corte confirmado' });
@@ -166,6 +167,20 @@ describe('the cutoff of a closed period', () => {
     await press('Guardar corte');
 
     expect(await screen.findByText(/Tu cambio sí se guardó/)).toBeTruthy();
+  });
+
+  it('says that an earlier attempt was the one saved', async () => {
+    const { answer } = server({ [CONFIRM]: [noAnswer, rejected(409, '/problems/account-changed')] });
+    await show();
+    await chooseDayWhenReady('2026-12-09');
+    await press('Guardar corte');
+    await screen.findByText(/no sabemos si se guardó/);
+    await chooseDay('2026-12-08');
+    answer(CLOSED, listed(confirmed));
+    await press('Guardar corte');
+
+    expect(await screen.findByText(/^Tu intento anterior sí se guardó/)).toBeTruthy();
+    expect(screen.getByText('Fecha de corte: 9 dic 2026')).toBeTruthy();
   });
 
   it('leaves after an attempt without an answer only if the person confirms', async () => {
@@ -281,8 +296,9 @@ describe('moving one purchase', () => {
   it.each([
     ['/problems/transaction-changed', /cambió en otro dispositivo.*no cambió de corte/],
     ['/problems/not-near-confirmed-cutoff', /ya no se puede mover/],
+    [undefined, /No pudimos cambiarla de corte/],
   ])('explains %s', async (type, text) => {
-    server({ [MOVE]: [rejected(409, type)] });
+    server({ [MOVE]: [rejected(type ? 409 : 429, type)] });
     await showPurchase();
     await press('Pasar al siguiente corte');
 

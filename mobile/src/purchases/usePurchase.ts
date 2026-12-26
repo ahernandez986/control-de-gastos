@@ -64,6 +64,7 @@ const PROBLEMS: Record<string, string> = {
 const UNCERTAIN_MOVE = 'El servidor no respondió, así que no sabemos si cambió de corte. Inténtalo de nuevo.';
 const notMoved = (noun: string) =>
   `Esta ${noun} cambió en otro dispositivo. Te mostramos los datos actuales; no cambió de corte.`;
+const NOT_MOVED = 'No pudimos cambiarla de corte. Inténtalo de nuevo en unos minutos.';
 const notNear = (noun: string) =>
   `Esta ${noun} ya no se puede mover: su corte no está confirmado o no es de sus últimos días.`;
 
@@ -283,11 +284,15 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
           // It was the one of this phone, whose answer was lost, or another one asked for the same.
           done(current);
         } else if (current !== undefined) {
-          const near = result.type !== '/problems/not-near-confirmed-cutoff';
-          setMessage({
-            text: current === null ? NOT_CHECKED : (near ? notMoved : notNear)(noun),
-            failed: true,
-          });
+          const text =
+            result.type === '/problems/not-near-confirmed-cutoff'
+              ? notNear(noun)
+              : result.type !== '/problems/transaction-changed'
+                ? NOT_MOVED
+                : current === null
+                  ? NOT_CHECKED
+                  : notMoved(noun);
+          setMessage({ text, failed: true });
         }
       }
       busy.current = false;
