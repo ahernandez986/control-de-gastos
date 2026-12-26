@@ -18,18 +18,20 @@ const ACCOUNTS = 'GET /api/v1/credit-accounts';
 interface FakeAccount {
   id: string;
   spent: string;
+  spendingLimit?: string;
   currentPeriod: object;
 }
 
 export const summaryOf = (accountId: string) => `GET /api/v1/credit-accounts/${accountId}/summary`;
 
 /** What Inicio gets when a test does not describe it: the same total, and nothing else to tell. */
-const emptySummary = ({ spent, currentPeriod: period }: FakeAccount, today: string) =>
+const emptySummary = ({ spent, spendingLimit: amount, currentPeriod: period }: FakeAccount, today: string) =>
   json({
     today,
     daysToCutoff: 16,
     period,
     spent,
+    ...(amount && { limit: { amount, percent: 0, difference: amount, state: 'UNDER' } }),
     byCard: [],
     topCategories: [],
     latest: [],

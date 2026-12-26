@@ -16,7 +16,8 @@ const person = { [ROUTES.me]: [profile()], [ROUTES.notice]: [notice()] };
 const SUMMARY = summaryOf(banamex.id);
 const second = { ...period, number: 2, start: '2026-12-11', cutoff: '2027-01-08' };
 const first = { ...period, start: '2026-11-11', cutoff: '2026-12-10', paymentDue: '2026-12-30' };
-const spent = { ...banamex, spent: '8450.20', currentPeriod: second };
+const spent = { ...banamex, spendingLimit: undefined, spent: '8450.20', currentPeriod: second };
+const limited = { ...spent, spendingLimit: '15000.00' };
 const nothing = {
   today: '2026-12-23',
   daysToCutoff: 16,
@@ -55,7 +56,7 @@ describe('summary of the home', () => {
       ],
       topCategories: [{ category: 'GROCERIES', spent: '5000.00', percent: 59 }, { spent: '3450.20', percent: 41 }],
       latest: [bought, refund],
-    });
+    }, limited);
     await open();
 
     expect(await screen.findByLabelText('56% de tu límite de $15,000.00')).toBeTruthy();
@@ -78,7 +79,7 @@ describe('summary of the home', () => {
     [{ percent: 100, difference: '0.00', state: 'REACHED' }, 'Llegaste a tu límite de $15,000.00.'],
     [{ percent: 100, difference: '1.50', state: 'EXCEEDED' }, 'Superaste tu límite por $1.50.'],
   ])('warns about the limit: %j', async (limit, text) => {
-    start({ limit: { amount: '15000.00', ...limit } });
+    start({ limit: { amount: '15000.00', ...limit } }, limited);
     await open();
     await shown();
     if (text) {
@@ -134,6 +135,7 @@ describe('summary of the home', () => {
   it.each([
     ['is far', { ...payment, daysToPayment: 4 }, '$3,200.00 registrados'],
     ['has nothing recorded', { ...payment, spent: '0.00', daysToPayment: 0 }, '$0.00 registrados'],
+    ['is partial', { ...payment, period: { ...first, partial: true } }, 'Corte parcial: cuenta desde el 11 nov 2026.'],
     ['is in favor', { ...payment, spent: '-50.00', daysToPayment: 0 }, 'Saldo a favor: $50.00'],
   ])('does not remind of a payment that %s', async (_, pending, text) => {
     start({ pendingPayments: [pending] });
@@ -163,12 +165,14 @@ describe('summary of the home', () => {
   });
 
   it('tells which ones could move to the next period', async () => {
-    start({ nearCutoff: { count: 12, transactions: [bought] } });
+    start({ nearCutoff: { count: 12, transactions: Array.from({ length: 10 }, (_, index) => ({ ...bought, id: `${index}` })) } });
     await open();
     expect(await screen.findByText('12 movimientos podrían pasar al siguiente corte')).toBeTruthy();
     expect(screen.getByText('El banco puede cargarlos días después.')).toBeTruthy();
-    expect(screen.getByText('Café Ejemplo')).toBeTruthy();
-    expect(screen.getByText('Aquí están los 1 más recientes.')).toBeTruthy();
+    expect(screen.getAllByText('Café Ejemplo')).toHaveLength(3);
+    await press('Ver más movimientos que podrían pasar al siguiente corte');
+    expect(screen.getAllByText('Café Ejemplo')).toHaveLength(10);
+    expect(screen.getByText('Aquí están los 10 más recientes.')).toBeTruthy();
   });
 
   it('opens a transaction, and all the ones of that account', async () => {
@@ -206,25 +210,86 @@ describe('summary of the home', () => {
     await open();
     expect(await screen.findByText(/No pudimos cargar el detalle de tu corte/)).toBeTruthy();
     expect(screen.getByText('$8,450.20')).toBeTruthy();
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
     answer(SUMMARY, json(nothing));
     await press('Reintentar');
     expect(await shown()).toBeTruthy();
     expect(screen.queryByText(/No pudimos/)).toBeNull();
+    expect(announce.mock.calls.slice(-2).map(([text]) => text)).toEqual(['Actualizando tu gasto…', 'Tu corte está actualizado.']);
   });
 
   it('never shows a summary of another total', async () => {
     const { answer } = start({
       limit: { amount: '15000.00', percent: 80, difference: '3000.00', state: 'NEAR' },
-    });
+    }, limited);
     await open();
     await screen.findByText(/te quedan/);
-    answer(ROUTES.accounts, accounts({ ...spent, spent: '9000.00' }));
+    answer(ROUTES.accounts, accounts({ ...limited, spent: '9000.00' }));
     answer(SUMMARY, noAnswer);
     await act(async () => router.navigate('/settings'));
     await act(async () => router.navigate('/'));
     expect(await screen.findByText('$9,000.00')).toBeTruthy();
     expect(await screen.findByText(/No pudimos cargar el detalle/)).toBeTruthy();
     expect(screen.queryByText(/te quedan/)).toBeNull();
+  });
+
+  it('says that the details may be old when only they fail', async () => {
+    const { answer } = start({ latest: [bought] });
+    await open();
+    await shown();
+    answer(SUMMARY, noAnswer);
+    await act(async () => router.navigate('/settings'));
+    await act(async () => router.navigate('/'));
+    expect(await screen.findByText(/No pudimos actualizar el detalle de tu corte/)).toBeTruthy();
+    expect(screen.getByText('Café Ejemplo')).toBeTruthy();
+  });
+
+  it.each([
+    ['total', { spent: '1.00' }],
+    ['day', { today: '2026-12-24' }],
+    ['limit', { limit: { amount: '20000.00', percent: 42, difference: '11549.80', state: 'UNDER' } }],
+    ['cutoff', { period: { ...second, cutoff: '2027-01-11' } }],
+    ['payment date', { period: { ...second, paymentDue: '2027-02-03' } }],
+  ])('asks once more if the answers do not have the same %s', async (_, other) => {
+    const { to, answer } = start({ latest: [bought] });
+    answer(SUMMARY, json({ ...nothing, ...other, latest: [bought] }));
+    await open();
+    expect(await screen.findByText(/No pudimos actualizar tu gasto/)).toBeTruthy();
+    expect(screen.queryByText('Café Ejemplo')).toBeNull();
+    expect(to(SUMMARY)).toHaveLength(2);
+
+    answer(SUMMARY, json({ ...nothing, latest: [bought] }));
+    await press('Reintentar');
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+  });
+
+  it('gets the accounts again after a purchase from another phone', async () => {
+    const { answer } = start({ spent: '9000.00', latest: [bought] });
+    answer(ROUTES.accounts, accounts(spent), accounts({ ...spent, spent: '9000.00' }));
+    await open();
+    expect(await screen.findByText('$9,000.00')).toBeTruthy();
+    expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
+    expect(screen.queryByText(/No pudimos/)).toBeNull();
+
+    // And after the next one too.
+    answer(ROUTES.accounts, accounts({ ...spent, spent: '9000.00' }), accounts({ ...spent, spent: '9500.00' }));
+    answer(SUMMARY, json({ ...nothing, spent: '9500.00', latest: [bought] }));
+    await act(async () => router.navigate('/settings'));
+    await act(async () => router.navigate('/'));
+    expect(await screen.findByText('$9,500.00')).toBeTruthy();
+    expect(screen.queryByText(/No pudimos/)).toBeNull();
+  });
+
+  it('does not ask for a first purchase when the refunds match the purchases', async () => {
+    const waiting = delayed();
+    const { answer } = start({}, { ...spent, spent: '0.00' });
+    answer(SUMMARY, waiting.answer);
+    await open();
+    await screen.findByText('$0.00');
+    expect(screen.queryByText(/Tu corte va en ceros/)).toBeNull();
+    await act(async () => waiting.send(json({ ...nothing, spent: '0.00', latest: [bought] })));
+    await screen.findByText('Café Ejemplo');
+    expect(screen.queryByText(/Tu corte va en ceros/)).toBeNull();
   });
 
   it('ignores the late summary of another account', async () => {
@@ -240,7 +305,8 @@ describe('summary of the home', () => {
     expect(await screen.findByText('$0.00')).toBeTruthy();
     await act(async () => waiting.send(json({ ...nothing, latest: [bought] })));
     expect(screen.queryByText('Café Ejemplo')).toBeNull();
-    expect(screen.queryByText(/No pudimos/)).toBeNull();
+    expect(screen.queryByText(/No pudimos|Actualizando/)).toBeNull();
+    expect(await shown()).toBeTruthy();
   });
 
   it('explains a slow server while the spending is already there', async () => {

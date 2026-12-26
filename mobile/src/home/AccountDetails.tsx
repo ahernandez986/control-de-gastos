@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { AccountSummary, CreditAccount, LimitUse, PendingPayment, Transaction } from '../api/generated';
@@ -17,6 +18,9 @@ import { useLargeText } from '../ui/useLargeText';
 
 /** When the cutoff and the payment start to need attention. */
 const NOTICE_DAYS = 3;
+
+/** The rest wait, because they would push everything else down. */
+const FIRST_NEAR = 3;
 
 /** "en 3 días", "mañana" or "hoy". */
 export const inDays = (days: number): string => (days === 0 ? 'hoy' : days === 1 ? 'mañana' : `en ${days} días`);
@@ -63,6 +67,7 @@ interface Props {
 /** What is below the spending of the period: alerts, payments, where it went and the last transactions. */
 export function AccountDetails({ account, summary, isHidden, onHide, onTransaction, onAll }: Props) {
   const { limit, daysToCutoff, period, nearCutoff, pendingPayments, latest, today } = summary;
+  const [allNear, setAllNear] = useState(false);
   const aboutLimit = limit && limitAlert(limit);
   const rows = (transactions: Transaction[]) =>
     transactions.map((transaction, index) => (
@@ -103,8 +108,19 @@ export function AccountDetails({ account, summary, isHidden, onHide, onTransacti
               ? 'El banco puede cargarlo días después.'
               : 'El banco puede cargarlos días después.'}
           </Text>
-          {rows(nearCutoff.transactions)}
-          {nearCutoff.count > nearCutoff.transactions.length && (
+          {rows(allNear ? nearCutoff.transactions : nearCutoff.transactions.slice(0, FIRST_NEAR))}
+          {!allNear && nearCutoff.transactions.length > FIRST_NEAR && (
+            <View style={styles.more}>
+              <Button
+                compact
+                kind="secondary"
+                label="Ver más"
+                onPress={() => setAllNear(true)}
+                spokenLabel="Ver más movimientos que podrían pasar al siguiente corte"
+              />
+            </View>
+          )}
+          {allNear && nearCutoff.count > nearCutoff.transactions.length && (
             <Text style={[styles.detail, styles.explanation]}>
               Aquí están los {nearCutoff.transactions.length} más recientes.
             </Text>
@@ -154,6 +170,9 @@ function Payment({ payment: { period, spent, daysToPayment }, previous, hidden, 
           {inFavor ? `Saldo a favor: ${pesos(spent.slice(1))}` : `${pesos(spent)} registrados`}
         </Text>
         <Text style={styles.detail}>Fecha límite estimada: {calendarDate(period.paymentDue)}</Text>
+        {period.partial && (
+          <Text style={styles.detail}>Corte parcial: cuenta desde el {calendarDate(period.start)}.</Text>
+        )}
       </View>
       {urgent && !hidden && (
         <View style={styles.reminder}>
@@ -246,6 +265,7 @@ const styles = StyleSheet.create({
   payment: { gap: spacing.tiny, paddingVertical: spacing.small },
   amount: { ...typography.subtitle, color: colors.text, fontVariant: ['tabular-nums'] },
   reminder: { paddingBottom: spacing.compact, paddingTop: spacing.tiny },
+  more: { paddingBottom: spacing.compact, paddingTop: spacing.tiny },
   part: { gap: spacing.small, paddingVertical: spacing.small },
   name: { ...typography.body, color: colors.text, flexShrink: 1 },
   spent: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
