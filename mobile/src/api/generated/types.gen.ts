@@ -384,7 +384,7 @@ export type CreditAccount = {
     cards: Array<CreditCard>;
     currentPeriod: StatementPeriod;
     /**
-     * Total recorded in the current period, in pesos. Text, so that no client rounds it.
+     * Purchases of the current period less its refunds, in pesos. Negative if the refunds exceed the purchases. Text, so that no client rounds it.
      */
     spent: string;
 };
@@ -395,12 +395,12 @@ export type CreditAccountList = {
      */
     today: string;
     /**
-     * Where the last purchase was recorded. Absent if there is none.
+     * Where the last transaction was recorded. Absent if there is none.
      */
     lastUsed?: {
         accountId: string;
         /**
-         * Absent if that purchase has no card.
+         * Absent if that transaction has no card.
          */
         cardId?: string;
     };
@@ -419,9 +419,22 @@ export type Merchant = string;
 
 export type Category = 'GROCERIES' | 'RESTAURANTS' | 'TRANSPORT' | 'HEALTH' | 'HOME' | 'ONLINE_SHOPPING' | 'CLOTHING' | 'ENTERTAINMENT' | 'SUBSCRIPTIONS' | 'EDUCATION' | 'TRAVEL' | 'OTHER';
 
+/**
+ * The amount is always positive. A refund subtracts it from the total.
+ */
+export type TransactionType = 'PURCHASE' | 'REFUND';
+
 export type NewTransaction = {
     /**
-     * Random, one per form. It keeps a retry from recording another purchase.
+     * A purchase if it is absent.
+     */
+    type?: TransactionType;
+    /**
+     * Only in a refund, the purchase of the same account that it belongs to.
+     */
+    purchaseId?: string;
+    /**
+     * Random, one per form. It keeps a retry from recording another transaction.
      */
     requestId: string;
     accountId: string;
@@ -435,6 +448,9 @@ export type NewTransaction = {
      * In Mexico City, from the start of the account to today.
      */
     date: string;
+    /**
+     * Not allowed with a purchaseId, because the refund has the one of its purchase.
+     */
     category?: Category;
 };
 
@@ -445,15 +461,23 @@ export type TransactionVersion = number;
 
 export type Transaction = {
     id: string;
+    type: TransactionType;
+    /**
+     * The purchase of a refund. Absent if it has none.
+     */
+    purchaseId?: string;
     version: TransactionVersion;
     accountId: string;
     cardId?: string;
     amount: TransactionAmount;
     merchant: Merchant;
     date: string;
+    /**
+     * In a refund with a purchase, the one that the purchase has now.
+     */
     category?: Category;
     /**
-     * The period of the account that this purchase counts in.
+     * The period of the account that it counts in.
      */
     periodNumber: number;
 };
@@ -464,7 +488,7 @@ export type Transaction = {
 export type CategoryFilter = 'NONE' | 'GROCERIES' | 'RESTAURANTS' | 'TRANSPORT' | 'HEALTH' | 'HOME' | 'ONLINE_SHOPPING' | 'CLOTHING' | 'ENTERTAINMENT' | 'SUBSCRIPTIONS' | 'EDUCATION' | 'TRAVEL' | 'OTHER';
 
 /**
- * In pesos. Text, so that no client rounds it.
+ * In pesos. Negative if the refunds exceed the purchases. Text, so that no client rounds it.
  */
 export type TransactionTotal = string;
 
@@ -517,6 +541,9 @@ export type TransactionChanges = {
      * In Mexico City, from the start of the account to today.
      */
     date: string;
+    /**
+     * Not allowed in a refund with a purchase.
+     */
     category?: Category;
 };
 
@@ -533,7 +560,29 @@ export type TransactionChange = {
     changedAt: string;
 };
 
+/**
+ * The other side of a refund and its purchase.
+ */
+export type LinkedTransaction = {
+    id: string;
+    amount: TransactionAmount;
+    merchant: Merchant;
+    date: string;
+};
+
 export type TransactionDetail = {
+    /**
+     * The one of a refund. Absent if it has none.
+     */
+    purchase?: LinkedTransaction;
+    /**
+     * The ones of a purchase, the newest first.
+     */
+    refunds: Array<LinkedTransaction>;
+    /**
+     * What is left to refund of a purchase, in pesos. Absent in a refund.
+     */
+    refundable?: string;
     transaction: Transaction;
     period: TransactionPeriod;
     /**
@@ -543,7 +592,7 @@ export type TransactionDetail = {
 };
 
 export type TransactionChangeProblem = {
-    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached';
+    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds';
     title: string;
     status: number;
     detail?: string;
@@ -559,7 +608,7 @@ export type InvalidTransactionProblem = {
 };
 
 export type TransactionConflictProblem = {
-    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached';
+    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase';
     title: string;
     status: number;
     detail?: string;
@@ -1932,11 +1981,11 @@ export type CreateTransactionErrors = {
      */
     403: PrivacyNoticeProblem;
     /**
-     * Unknown account or card, or one of another user
+     * Unknown transaction, account or card, or one of another user
      */
     404: Problem;
     /**
-     * The requestId recorded another purchase, the date is in the future or before the start of the account, the account is archived, or the user reached the maximum of the day
+     * The requestId recorded another transaction, the date is in the future or before the start of the account, the account is archived, the user reached the maximum of the day, or the refund is before its purchase or exceeds what is left of it
      */
     409: TransactionConflictProblem;
     /**
@@ -1957,7 +2006,7 @@ export type CreateTransactionError = CreateTransactionErrors[keyof CreateTransac
 
 export type CreateTransactionResponses = {
     /**
-     * This request had already recorded the purchase
+     * This request had already recorded the transaction
      */
     200: Transaction;
     /**
@@ -2000,7 +2049,7 @@ export type DeleteTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, or the user reached the maximum of edits of the day
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, or a purchase and its refunds would no longer match
      */
     409: TransactionChangeProblem;
     /**
@@ -2098,7 +2147,7 @@ export type UpdateTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, or the user reached the maximum of edits of the day
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, or a purchase and its refunds would no longer match
      */
     409: TransactionChangeProblem;
     /**

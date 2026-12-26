@@ -342,9 +342,9 @@ export const listTransactions = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Record a purchase
+ * Record a purchase or a refund
  *
- * Sending the same requestId again returns the purchase that it recorded. A user can record up to 200 purchases a day.
+ * Sending the same requestId again returns the transaction that it recorded. A user can record up to 200 transactions a day. A refund counts in the period of its own date. With a purchaseId, it is in the account of that purchase and not before it, and all of its refunds never add up to more than it.
  */
 export const createTransaction = <ThrowOnError extends boolean = false>(options: Options<CreateTransactionData, ThrowOnError>): RequestResult<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError> => (options.client ?? client).post<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -358,6 +358,8 @@ export const createTransaction = <ThrowOnError extends boolean = false>(options:
 
 /**
  * Delete a transaction and its history for good
+ *
+ * A purchase cannot be deleted while it has refunds.
  */
 export const deleteTransaction = <ThrowOnError extends boolean = false>(options: Options<DeleteTransactionData, ThrowOnError>): RequestResult<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -377,7 +379,7 @@ export const getTransaction = <ThrowOnError extends boolean = false>(options: Op
 /**
  * Edit a transaction
  *
- * Replaces every value, so a missing category or cardId removes it. The history keeps what changed. Without any difference nothing is stored. A user can edit up to 5 times a day.
+ * Replaces every value, so a missing category or cardId removes it. The history keeps what changed. Without any difference nothing is stored. A user can edit up to 5 times a day. The type and the purchase of a refund never change. A purchase cannot change account while it has refunds, nor be left after them or below what they add up to.
  */
 export const updateTransaction = <ThrowOnError extends boolean = false>(options: Options<UpdateTransactionData, ThrowOnError>): RequestResult<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError> => (options.client ?? client).put<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
