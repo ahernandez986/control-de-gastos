@@ -1,6 +1,7 @@
 name: API
 
-# Runs on every pull request, because required checks must always report.
+# Runs on every pull request, because required checks must always report. A job that the change cannot
+# break is skipped, which counts as passed. Never use paths here: the check would wait forever.
 on:
   pull_request:
   push:
@@ -9,9 +10,20 @@ on:
 permissions:
   contents: read
 
+# A new push cancels the previous run of its pull request. Runs of main are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    name: Changes
+    uses: ./.github/workflows/changes.yml
+
   client:
     name: API client
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.client != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
