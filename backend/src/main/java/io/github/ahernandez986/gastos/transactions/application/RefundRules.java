@@ -30,9 +30,13 @@ class RefundRules {
 	 * @throws TransactionNotFoundException if the user has no such purchase
 	 */
 	Stored purchaseOf(UUID userId, Kind kind) {
-		return kind.linked() ? transactions.find(userId, kind.purchaseId())
+		return kind.linked() ? findPurchase(userId, kind.purchaseId()) : null;
+	}
+
+	private Stored findPurchase(UUID userId, UUID id) {
+		return transactions.find(userId, id)
 			.filter(found -> found.kind().type() == Kind.Type.PURCHASE)
-			.orElseThrow(TransactionNotFoundException::new) : null;
+			.orElseThrow(TransactionNotFoundException::new);
 	}
 
 	/** @param purchase the one of the refund, or null if it has none */
@@ -52,7 +56,7 @@ class RefundRules {
 			check(edited, refunds);
 		}
 		else if (stored.kind().linked()) {
-			Stored purchase = purchaseOf(userId, stored.kind());
+			Stored purchase = findPurchase(userId, stored.kind().purchaseId());
 			Stream<Movement> others = transactions.refundsOf(userId, purchase.id())
 				.stream()
 				.filter(refund -> !refund.id().equals(stored.id()))
