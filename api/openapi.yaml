@@ -902,10 +902,11 @@ paths:
           $ref: '#/components/responses/Problem'
     post:
       operationId: createTransaction
-      summary: Record a purchase
+      summary: Record a purchase or a refund
       description: >-
-        Sending the same requestId again returns the purchase that it recorded. A user can record up to 200
-        purchases a day.
+        Sending the same requestId again returns the transaction that it recorded. A user can record up to 200
+        transactions a day. A refund counts in the period of its own date. With a purchaseId, it is in the
+        account of that purchase and not before it, and all of its refunds never add up to more than it.
       requestBody:
         required: true
         content:
@@ -914,7 +915,7 @@ paths:
               $ref: '#/components/schemas/NewTransaction'
       responses:
         '200':
-          description: This request had already recorded the purchase
+          description: This request had already recorded the transaction
           content:
             application/json:
               schema:
@@ -937,11 +938,12 @@ paths:
         '403':
           $ref: '#/components/responses/PrivacyNoticeOutdated'
         '404':
-          $ref: '#/components/responses/AccountNotFound'
+          $ref: '#/components/responses/TransactionNotFound'
         '409':
           description: >-
-            The requestId recorded another purchase, the date is in the future or before the start of the
-            account, the account is archived, or the user reached the maximum of the day
+            The requestId recorded another transaction, the date is in the future or before the start of the
+            account, the account is archived, the user reached the maximum of the day, or the refund is before
+            its purchase or exceeds what is left of it
           content:
             application/problem+json:
               schema:
@@ -982,7 +984,9 @@ paths:
       summary: Edit a transaction
       description: >-
         Replaces every value, so a missing category or cardId removes it. The history keeps what changed.
-        Without any difference nothing is stored. A user can edit up to 5 times a day.
+        Without any difference nothing is stored. A user can edit up to 5 times a day. The type and the
+        purchase of a refund never change. A purchase cannot change account while it has refunds, nor be left
+        after them or below what they add up to.
       parameters:
         - $ref: '#/components/parameters/TransactionId'
       requestBody:
@@ -1022,6 +1026,7 @@ paths:
     delete:
       operationId: deleteTransaction
       summary: Delete a transaction and its history for good
+      description: A purchase cannot be deleted while it has refunds.
       parameters:
         - $ref: '#/components/parameters/TransactionId'
         - name: version
@@ -1150,7 +1155,8 @@ components:
     TransactionChangeConflict:
       description: >-
         The transaction changed since that version, the date is in the future or before the start of the
-        account, it would move to an archived account, or the user reached the maximum of edits of the day
+        account, it would move to an archived account, the user reached the maximum of edits of the day, or a
+        purchase and its refunds would no longer match
       content:
         application/problem+json:
           schema:
@@ -1806,8 +1812,10 @@ components:
           $ref: '#/components/schemas/StatementPeriod'
         spent:
           type: string
-          description: Total recorded in the current period, in pesos. Text, so that no client rounds it.
-          pattern: '^(0|[1-9][0-9]*)\.[0-9]{2}$'
+          description: >-
+            Purchases of the current period less its refunds, in pesos. Negative if the refunds exceed the
+            purchases. Text, so that no client rounds it.
+          pattern: '^-?(0|[1-9][0-9]*)\.[0-9]{2}$'
     CreditAccountList:
       type: object
       required: [today, accounts]
@@ -1818,7 +1826,7 @@ components:
           description: In Mexico City. The periods are the ones of this day.
         lastUsed:
           type: object
-          description: Where the last purchase was recorded. Absent if there is none.
+          description: Where the last transaction was recorded. Absent if there is none.
           required: [accountId]
           properties:
             accountId:
@@ -1827,7 +1835,7 @@ components:
             cardId:
               type: string
               format: uuid
-              description: Absent if that purchase has no card.
+              description: Absent if that transaction has no card.
         accounts:
           type: array
           maxItems: 10
@@ -1857,14 +1865,26 @@ components:
         - EDUCATION
         - TRAVEL
         - OTHER
+    TransactionType:
+      type: string
+      description: The amount is always positive. A refund subtracts it from the total.
+      enum: [PURCHASE, REFUND]
     NewTransaction:
       type: object
       required: [requestId, accountId, amount, merchant, date]
       properties:
+        type:
+          description: A purchase if it is absent.
+          allOf:
+            - $ref: '#/components/schemas/TransactionType'
+        purchaseId:
+          type: string
+          format: uuid
+          description: Only in a refund, the purchase of the same account that it belongs to.
         requestId:
           type: string
           format: uuid
-          description: Random, one per form. It keeps a retry from recording another purchase.
+          description: Random, one per form. It keeps a retry from recording another transaction.
         accountId:
           type: string
           format: uuid
@@ -1881,18 +1901,26 @@ components:
           format: date
           description: In Mexico City, from the start of the account to today.
         category:
-          $ref: '#/components/schemas/Category'
+          description: Not allowed with a purchaseId, because the refund has the one of its purchase.
+          allOf:
+            - $ref: '#/components/schemas/Category'
     TransactionVersion:
       type: integer
       description: It grows with every edit. An older one is rejected.
       minimum: 1
     Transaction:
       type: object
-      required: [id, version, accountId, amount, merchant, date, periodNumber]
+      required: [id, version, type, accountId, amount, merchant, date, periodNumber]
       properties:
         id:
           type: string
           format: uuid
+        type:
+          $ref: '#/components/schemas/TransactionType'
+        purchaseId:
+          type: string
+          format: uuid
+          description: The purchase of a refund. Absent if it has none.
         version:
           $ref: '#/components/schemas/TransactionVersion'
         accountId:
@@ -1909,10 +1937,12 @@ components:
           type: string
           format: date
         category:
-          $ref: '#/components/schemas/Category'
+          description: In a refund with a purchase, the one that the purchase has now.
+          allOf:
+            - $ref: '#/components/schemas/Category'
         periodNumber:
           type: integer
-          description: The period of the account that this purchase counts in.
+          description: The period of the account that it counts in.
           minimum: 1
     CategoryFilter:
       type: string
@@ -1933,8 +1963,8 @@ components:
         - OTHER
     TransactionTotal:
       type: string
-      description: In pesos. Text, so that no client rounds it.
-      pattern: '^(0|[1-9][0-9]*)\.[0-9]{2}$'
+      description: In pesos. Negative if the refunds exceed the purchases. Text, so that no client rounds it.
+      pattern: '^-?(0|[1-9][0-9]*)\.[0-9]{2}$'
     TransactionPeriod:
       type: object
       description: Both ends are included. Dates in Mexico City.
@@ -2004,7 +2034,9 @@ components:
           format: date
           description: In Mexico City, from the start of the account to today.
         category:
-          $ref: '#/components/schemas/Category'
+          description: Not allowed in a refund with a purchase.
+          allOf:
+            - $ref: '#/components/schemas/Category'
     TransactionChange:
       type: object
       description: One field of an edit. A missing value was empty.
@@ -2021,10 +2053,38 @@ components:
         changedAt:
           type: string
           format: date-time
+    LinkedTransaction:
+      type: object
+      description: The other side of a refund and its purchase.
+      required: [id, amount, merchant, date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        amount:
+          $ref: '#/components/schemas/TransactionAmount'
+        merchant:
+          $ref: '#/components/schemas/Merchant'
+        date:
+          type: string
+          format: date
     TransactionDetail:
       type: object
-      required: [transaction, period, changes]
+      required: [transaction, period, refunds, changes]
       properties:
+        purchase:
+          description: The one of a refund. Absent if it has none.
+          allOf:
+            - $ref: '#/components/schemas/LinkedTransaction'
+        refunds:
+          type: array
+          description: The ones of a purchase, the newest first.
+          items:
+            $ref: '#/components/schemas/LinkedTransaction'
+        refundable:
+          type: string
+          description: What is left to refund of a purchase, in pesos. Absent in a refund.
+          pattern: '^(0|[1-9][0-9]{0,6})\.[0-9]{2}$'
         transaction:
           $ref: '#/components/schemas/Transaction'
         period:
@@ -2045,6 +2105,9 @@ components:
             - /problems/transaction-date-out-of-range
             - /problems/account-archived
             - /problems/daily-edit-limit-reached
+            - /problems/refund-exceeds-purchase
+            - /problems/refund-before-purchase
+            - /problems/purchase-has-refunds
         title:
           type: string
         status:
@@ -2079,6 +2142,8 @@ components:
             - /problems/transaction-date-out-of-range
             - /problems/account-archived
             - /problems/daily-limit-reached
+            - /problems/refund-exceeds-purchase
+            - /problems/refund-before-purchase
         title:
           type: string
         status:
