@@ -48,7 +48,7 @@ interface Props {
 
 export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefund, savedRefundId }: Props) {
   const purchase = usePurchase(session, id, onDeleted);
-  const { state, form, message, working, outdated, edit, remove, refuseDeletion } = purchase;
+  const { state, form, message, working, outdated, edit, move, remove, refuseDeletion } = purchase;
   const slow = useSlow(working !== null);
   const seen = useSeen(savedRefundId);
   const savedRefund = savedRefundId !== undefined && !seen;
@@ -75,6 +75,20 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
         )}
         {refundable && archived && (
           <Text style={styles.label}>Restaura esta cuenta en Tarjetas para registrar una devolución.</Text>
+        )}
+        {detail.move && (
+          <Button
+            disabled={working !== null}
+            kind="secondary"
+            label={
+              working === 'moving'
+                ? 'Moviendo…'
+                : detail.move === 'NEXT'
+                  ? 'Pasar al siguiente corte'
+                  : 'Regresar al corte de su fecha'
+            }
+            onPress={() => void move(detail.move === 'NEXT')}
+          />
         )}
         <DangerTextButton
           disabled={working !== null}
@@ -158,6 +172,7 @@ function Summary({ detail: { transaction, period }, accounts }: { detail: Transa
           label={period.confirmed ? 'Corte' : 'Corte estimado'}
           value={dateRange(period.start, period.cutoff)}
         />
+        {transaction.movedByHand && <Field divided label="Cambio de corte" value="Movida a mano" />}
       </Card>
     </>
   );

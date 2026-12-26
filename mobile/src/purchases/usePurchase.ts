@@ -6,6 +6,7 @@ import {
   deleteTransaction,
   getTransaction,
   listCreditAccounts,
+  moveTransaction,
   updateTransaction,
   type CreditAccountList,
   type Transaction,
@@ -60,6 +61,11 @@ const PROBLEMS: Record<string, string> = {
   '/problems/purchase-has-refunds': HAS_REFUNDS,
   ...REFUND_PROBLEMS,
 };
+const UNCERTAIN_MOVE = 'El servidor no respondió, así que no sabemos si cambió de corte. Inténtalo de nuevo.';
+const notMoved = (noun: string) =>
+  `Esta ${noun} cambió en otro dispositivo. Te mostramos los datos actuales; no cambió de corte.`;
+const notNear = (noun: string) =>
+  `Esta ${noun} ya no se puede mover: su corte no está confirmado o no es de sus últimos días.`;
 
 const isSame = (transaction: Transaction, values: Values): boolean =>
   transaction.accountId === values.accountId &&
@@ -77,7 +83,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
   const [form, setForm] = useState<PurchaseForm | null>(null);
   const [errors, setErrors] = useState<PurchaseErrors>({});
   const [message, setMessage] = useState<Message | null>(null);
-  const [working, setWorking] = useState<'saving' | 'deleting' | null>(null);
+  const [working, setWorking] = useState<'saving' | 'deleting' | 'moving' | null>(null);
   const busy = useRef(false);
   /** The attempts without an answer, which may have arrived. */
   const unanswered = useRef<Values[]>([]);
@@ -161,6 +167,10 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
       unanswered.current = [];
       setUncertain(false);
       setForm(null);
+      if (transaction?.movedByHand && !detail.transaction.movedByHand) {
+        setMessage({ text: `${SAVED} La ${noun} volvió al corte que le toca por su fecha: ${dateRange(start, cutoff)}.` });
+        return;
+      }
       setMessage({
         text: moved ? `${SAVED} La ${noun} ahora cuenta en el corte del ${dateRange(start, cutoff)}.` : SAVED,
       });
@@ -246,6 +256,46 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     [client, form, id, load, message, noun, saved, stopEditing, transaction],
   );
 
+  /** To the next period, or back to the one of its date. */
+  const move = useCallback(
+    async (moved: boolean) => {
+      if (busy.current || !transaction) {
+        return;
+      }
+      busy.current = true;
+      setWorking('moving');
+      setMessage(null);
+      const { version } = transaction;
+      const result = await callApi(
+        (signal) => moveTransaction({ client, path: { transactionId: id }, body: { version, moved }, signal }),
+        SESSION_TIMEOUT_MS,
+      );
+      const done = ({ period }: TransactionDetail) =>
+        setMessage({ text: `La ${noun} ahora cuenta en el corte del ${dateRange(period.start, period.cutoff)}.` });
+      if (result.kind === 'ok') {
+        setState((current) => (current.name === 'ready' ? { ...current, detail: result.data } : current));
+        done(result.data);
+      } else if (result.kind === 'no-answer' || result.status >= 500) {
+        setMessage({ text: UNCERTAIN_MOVE, failed: true });
+      } else {
+        const current = await load();
+        if (current?.transaction.movedByHand === moved) {
+          // It was the one of this phone, whose answer was lost, or another one asked for the same.
+          done(current);
+        } else if (current !== undefined) {
+          const near = result.type !== '/problems/not-near-confirmed-cutoff';
+          setMessage({
+            text: current === null ? NOT_CHECKED : (near ? notMoved : notNear)(noun),
+            failed: true,
+          });
+        }
+      }
+      busy.current = false;
+      setWorking(null);
+    },
+    [client, id, load, noun, transaction],
+  );
+
   const remove = useCallback(async () => {
     if (busy.current || !transaction) {
       return;
@@ -311,6 +361,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     change,
     stopEditing,
     save,
+    move,
     remove,
     refuseDeletion,
   };

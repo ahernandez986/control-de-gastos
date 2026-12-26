@@ -10,6 +10,7 @@ export default function Transactions() {
     <TransactionsScreen
       onAddAccount={() => router.push('/new-account')}
       onCards={() => router.navigate('/cards')}
+      onCutoff={(accountId, period) => router.navigate({ pathname: '/cutoff', params: { accountId, period } })}
       onTransaction={(id) => router.navigate({ pathname: '/purchase', params: { id } })}
       session={session}
     />
