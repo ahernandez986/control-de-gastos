@@ -7,11 +7,11 @@ import java.util.List;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
-import io.github.ahernandez986.gastos.transactions.application.PurchaseConflictException.Reason;
+import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException.Reason;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Detail;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
-import io.github.ahernandez986.gastos.transactions.domain.Purchase;
+import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,13 +28,13 @@ public class TransactionEdits {
 
 	private final CurrentSessions sessions;
 
-	private final PurchaseRules rules;
+	private final MovementRules rules;
 
 	private final TransactionStore transactions;
 
 	private final Clock clock;
 
-	TransactionEdits(CurrentSessions sessions, PurchaseRules rules, TransactionStore transactions, Clock clock) {
+	TransactionEdits(CurrentSessions sessions, MovementRules rules, TransactionStore transactions, Clock clock) {
 		this.sessions = sessions;
 		this.rules = rules;
 		this.transactions = transactions;
@@ -48,23 +48,23 @@ public class TransactionEdits {
 	/**
 	 * @throws TransactionNotFoundException if it is not of the user
 	 * @throws AccountNotFoundException if the new account or card is not of the user
-	 * @throws PurchaseConflictException if it changed since that version, or it cannot be edited like that
+	 * @throws TransactionConflictException if it changed since that version, or it cannot be edited like that
 	 */
 	@Transactional
-	public Detail edit(Target target, Purchase edited) {
+	public Detail edit(Target target, Movement edited) {
 		Stored stored = lock(target);
 		UUID userId = target.userId();
-		List<FieldChange> changes = stored.purchase().changesTo(edited);
+		List<FieldChange> changes = stored.movement().changesTo(edited);
 		Instant now = clock.instant();
-		LocalDate today = LocalDate.ofInstant(now, PurchaseRules.ZONE);
+		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
 		if (changes.isEmpty()) {
 			return detail(userId, stored, today);
 		}
-		boolean sameAccount = stored.purchase().accountId().equals(edited.accountId());
+		boolean sameAccount = stored.movement().accountId().equals(edited.accountId());
 		rules.check(userId, edited, today, sameAccount);
 		if (transactions.countEditsSince(userId,
-				today.atStartOfDay(PurchaseRules.ZONE).toInstant()) >= MAX_PER_DAY) {
-			throw new PurchaseConflictException(Reason.DAILY_EDIT_LIMIT_REACHED);
+				today.atStartOfDay(MovementRules.ZONE).toInstant()) >= MAX_PER_DAY) {
+			throw new TransactionConflictException(Reason.DAILY_EDIT_LIMIT_REACHED);
 		}
 		Stored changed = new Stored(stored.id(), stored.version() + 1, edited, stored.createdAt());
 		transactions.update(userId, changed, changes, now);
@@ -72,7 +72,7 @@ public class TransactionEdits {
 	}
 
 	private Detail detail(UUID userId, Stored stored, LocalDate today) {
-		return new Detail(stored, rules.periodOf(userId, stored.purchase(), today),
+		return new Detail(stored, rules.periodOf(userId, stored.movement(), today),
 				transactions.changesOf(userId, stored.id()));
 	}
 
@@ -86,7 +86,7 @@ public class TransactionEdits {
 		sessions.requireOpenAndLockUser(target.userId(), target.sessionId());
 		Stored stored = transactions.find(target.userId(), target.id()).orElseThrow(TransactionNotFoundException::new);
 		if (stored.version() != target.version()) {
-			throw new PurchaseConflictException(Reason.CHANGED);
+			throw new TransactionConflictException(Reason.CHANGED);
 		}
 		return stored;
 	}

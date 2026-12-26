@@ -7,28 +7,28 @@ import java.util.Optional;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
-import io.github.ahernandez986.gastos.transactions.application.PurchaseConflictException.Reason;
+import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException.Reason;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
-import io.github.ahernandez986.gastos.transactions.domain.Purchase;
+import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Records a purchase of the authenticated user. Every date is the one of Mexico City. */
 @Service
-public class RecordPurchase {
+public class RecordTransaction {
 
 	/** Nobody makes so many by hand, and it keeps anyone from filling the database. */
 	private static final int MAX_PER_DAY = 200;
 
 	private final CurrentSessions sessions;
 
-	private final PurchaseRules rules;
+	private final MovementRules rules;
 
 	private final TransactionStore transactions;
 
 	private final Clock clock;
 
-	RecordPurchase(CurrentSessions sessions, PurchaseRules rules, TransactionStore transactions, Clock clock) {
+	RecordTransaction(CurrentSessions sessions, MovementRules rules, TransactionStore transactions, Clock clock) {
 		this.sessions = sessions;
 		this.rules = rules;
 		this.transactions = transactions;
@@ -46,26 +46,26 @@ public class RecordPurchase {
 	 * The lock of the user makes simultaneous requests wait, so the same one never records two purchases,
 	 * and nobody deletes the account or the card meanwhile.
 	 * @throws AccountNotFoundException if the account or the card is not of the user
-	 * @throws PurchaseConflictException if it cannot be recorded in that account now
+	 * @throws TransactionConflictException if it cannot be recorded in that account now
 	 */
 	@Transactional
-	public Recorded add(UUID userId, UUID sessionId, UUID requestId, Purchase purchase) {
+	public Recorded add(UUID userId, UUID sessionId, UUID requestId, Movement movement) {
 		sessions.requireOpenAndLockUser(userId, sessionId);
 		Optional<Stored> existing = transactions.findByRequest(userId, requestId);
 		// Before the other checks: the account may have changed since the first attempt.
 		if (existing.isPresent()) {
-			if (!existing.get().purchase().equals(purchase)) {
-				throw new PurchaseConflictException(Reason.ALREADY_CREATED);
+			if (!existing.get().movement().equals(movement)) {
+				throw new TransactionConflictException(Reason.ALREADY_CREATED);
 			}
-			return new Recorded(existing.get(), rules.periodNumberOf(userId, existing.get().purchase()), false);
+			return new Recorded(existing.get(), rules.periodNumberOf(userId, existing.get().movement()), false);
 		}
 		Instant now = clock.instant();
-		LocalDate today = LocalDate.ofInstant(now, PurchaseRules.ZONE);
-		int period = rules.check(userId, purchase, today, false);
-		if (transactions.countSince(userId, today.atStartOfDay(PurchaseRules.ZONE).toInstant()) >= MAX_PER_DAY) {
-			throw new PurchaseConflictException(Reason.DAILY_LIMIT_REACHED);
+		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
+		int period = rules.check(userId, movement, today, false);
+		if (transactions.countSince(userId, today.atStartOfDay(MovementRules.ZONE).toInstant()) >= MAX_PER_DAY) {
+			throw new TransactionConflictException(Reason.DAILY_LIMIT_REACHED);
 		}
-		Stored recorded = new Stored(UUID.randomUUID(), 1, purchase, now);
+		Stored recorded = new Stored(UUID.randomUUID(), 1, movement, now);
 		transactions.add(userId, requestId, recorded);
 		return new Recorded(recorded, period, true);
 	}

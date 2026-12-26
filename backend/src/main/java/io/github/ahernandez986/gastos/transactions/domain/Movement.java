@@ -18,23 +18,23 @@ import io.github.ahernandez986.gastos.transactions.domain.FieldChange.Field;
  * @param date in Mexico City
  * @param category null if nobody chose one
  */
-public record Purchase(UUID accountId, UUID cardId, BigDecimal amount, Merchant merchant, LocalDate date,
+public record Movement(UUID accountId, UUID cardId, BigDecimal amount, Merchant merchant, LocalDate date,
 		Category category) {
 
 	private static final BigDecimal MIN = new BigDecimal("0.01");
 
 	private static final BigDecimal MAX = new BigDecimal("9999999.99");
 
-	public Purchase {
-		InvalidPurchaseException.require(accountId != null && amount != null && merchant != null && date != null);
-		InvalidPurchaseException
+	public Movement {
+		InvalidMovementException.require(accountId != null && amount != null && merchant != null && date != null);
+		InvalidMovementException
 			.require(amount.scale() <= 2 && amount.compareTo(MIN) >= 0 && amount.compareTo(MAX) <= 0);
 		// So that two equal amounts are always equal records.
 		amount = amount.setScale(2, RoundingMode.UNNECESSARY);
 	}
 
 	/** Only the fields that are different in the other one. */
-	public List<FieldChange> changesTo(Purchase edited) {
+	public List<FieldChange> changesTo(Movement edited) {
 		return Stream
 			.of(new FieldChange(Field.ACCOUNT, text(accountId), text(edited.accountId)),
 					new FieldChange(Field.CARD, text(cardId), text(edited.cardId)),
@@ -53,7 +53,7 @@ public record Purchase(UUID accountId, UUID cardId, BigDecimal amount, Merchant 
 	/** Records print their fields, and these are personal data. */
 	@Override
 	public String toString() {
-		return "Purchase";
+		return "Movement";
 	}
 
 }

@@ -9,7 +9,7 @@ import java.util.UUID;
 
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
-import io.github.ahernandez986.gastos.transactions.domain.Purchase;
+import io.github.ahernandez986.gastos.transactions.domain.Movement;
 
 public interface TransactionStore {
 
@@ -17,7 +17,7 @@ public interface TransactionStore {
 	 * @param id of the transaction
 	 * @param version grows with every edit
 	 */
-	record Stored(UUID id, int version, Purchase purchase, Instant createdAt) {
+	record Stored(UUID id, int version, Movement movement, Instant createdAt) {
 	}
 
 	/** The transactions of an account between two days, both included. */

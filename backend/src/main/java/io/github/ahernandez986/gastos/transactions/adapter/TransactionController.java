@@ -15,9 +15,9 @@ import java.util.stream.Stream;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountPeriod;
 import io.github.ahernandez986.gastos.transactions.application.AccountNotFoundException;
-import io.github.ahernandez986.gastos.transactions.application.PurchaseConflictException;
-import io.github.ahernandez986.gastos.transactions.application.RecordPurchase;
-import io.github.ahernandez986.gastos.transactions.application.RecordPurchase.Recorded;
+import io.github.ahernandez986.gastos.transactions.application.RecordTransaction;
+import io.github.ahernandez986.gastos.transactions.application.RecordTransaction.Recorded;
+import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException;
 import io.github.ahernandez986.gastos.transactions.application.TransactionEdits;
 import io.github.ahernandez986.gastos.transactions.application.TransactionEdits.Target;
 import io.github.ahernandez986.gastos.transactions.application.TransactionNotFoundException;
@@ -32,9 +32,9 @@ import io.github.ahernandez986.gastos.transactions.application.TransactionViews.
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Query;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
-import io.github.ahernandez986.gastos.transactions.domain.InvalidPurchaseException;
+import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
-import io.github.ahernandez986.gastos.transactions.domain.Purchase;
+import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -65,13 +65,13 @@ class TransactionController {
 	private static final Pattern CURSOR = Pattern
 		.compile("([0-9]{4}-[0-9]{2}-[0-9]{2})_([0-9]{1,16})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
 
-	private final RecordPurchase purchases;
+	private final RecordTransaction purchases;
 
 	private final TransactionEdits edits;
 
 	private final TransactionViews views;
 
-	TransactionController(RecordPurchase purchases, TransactionEdits edits, TransactionViews views) {
+	TransactionController(RecordTransaction purchases, TransactionEdits edits, TransactionViews views) {
 		this.purchases = purchases;
 		this.edits = edits;
 		this.views = views;
@@ -80,9 +80,9 @@ class TransactionController {
 	record TransactionRequest(UUID requestId, UUID accountId, UUID cardId, String amount, String merchant,
 			LocalDate date, Category category) {
 
-		Purchase toDomain() {
+		Movement toDomain() {
 			require(requestId != null);
-			return purchase(accountId, cardId, amount, merchant, date, category);
+			return movement(accountId, cardId, amount, merchant, date, category);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -96,9 +96,9 @@ class TransactionController {
 	record ChangesRequest(Integer version, UUID accountId, UUID cardId, String amount, String merchant,
 			LocalDate date, Category category) {
 
-		Purchase toDomain() {
+		Movement toDomain() {
 			require(version != null);
-			return purchase(accountId, cardId, amount, merchant, date, category);
+			return movement(accountId, cardId, amount, merchant, date, category);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -115,9 +115,9 @@ class TransactionController {
 			Category category, int periodNumber) {
 
 		static Transaction of(Stored stored, int periodNumber) {
-			Purchase purchase = stored.purchase();
-			return new Transaction(stored.id(), stored.version(), purchase.accountId(), purchase.cardId(),
-					purchase.amount().toPlainString(), purchase.merchant().value(), purchase.date(), purchase.category(),
+			Movement movement = stored.movement();
+			return new Transaction(stored.id(), stored.version(), movement.accountId(), movement.cardId(),
+					movement.amount().toPlainString(), movement.merchant().value(), movement.date(), movement.category(),
 					periodNumber);
 		}
 
@@ -200,7 +200,7 @@ class TransactionController {
 	@PutMapping("/{transactionId}")
 	TransactionDetail edit(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId,
 			@RequestBody ChangesRequest body) {
-		Purchase edited = body.toDomain();
+		Movement edited = body.toDomain();
 		return TransactionDetail
 			.of(edits.edit(new Target(userId(token), sessionId(token), transactionId, body.version()), edited));
 	}
@@ -226,10 +226,10 @@ class TransactionController {
 		return UUID.fromString(token.getClaimAsString("sid"));
 	}
 
-	private static Purchase purchase(UUID accountId, UUID cardId, String amount, String merchant, LocalDate date,
+	private static Movement movement(UUID accountId, UUID cardId, String amount, String merchant, LocalDate date,
 			Category category) {
 		require(amount != null && AMOUNT.matcher(amount).matches());
-		return new Purchase(accountId, cardId, new BigDecimal(amount), new Merchant(merchant), date, category);
+		return new Movement(accountId, cardId, new BigDecimal(amount), new Merchant(merchant), date, category);
 	}
 
 	/** Only the names of the contract: Spring would also accept others, such as an empty one. */
@@ -272,8 +272,8 @@ class TransactionController {
 		}
 	}
 
-	private static InvalidPurchaseException invalid() {
-		return new InvalidPurchaseException(InvalidPurchaseException.Reason.INVALID_DATA);
+	private static InvalidMovementException invalid() {
+		return new InvalidMovementException(InvalidMovementException.Reason.INVALID_DATA);
 	}
 
 	@ExceptionHandler
@@ -293,7 +293,7 @@ class TransactionController {
 	}
 
 	@ExceptionHandler
-	ErrorResponseException rejected(InvalidPurchaseException ex) {
+	ErrorResponseException rejected(InvalidMovementException ex) {
 		return problem(HttpStatus.BAD_REQUEST, switch (ex.reason()) {
 			case INVALID_DATA -> null;
 			case MERCHANT_NOT_ALLOWED -> "/problems/merchant-not-allowed";
@@ -301,7 +301,7 @@ class TransactionController {
 	}
 
 	@ExceptionHandler
-	ErrorResponseException conflicting(PurchaseConflictException ex) {
+	ErrorResponseException conflicting(TransactionConflictException ex) {
 		return problem(HttpStatus.CONFLICT, switch (ex.reason()) {
 			case ALREADY_CREATED -> "/problems/transaction-already-created";
 			case CHANGED -> "/problems/transaction-changed";

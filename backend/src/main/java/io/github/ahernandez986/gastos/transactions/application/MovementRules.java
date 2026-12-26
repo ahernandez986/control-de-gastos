@@ -7,20 +7,20 @@ import java.util.UUID;
 import io.github.ahernandez986.gastos.cards.AccountDays;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountDay;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountPeriod;
-import io.github.ahernandez986.gastos.transactions.application.PurchaseConflictException.Reason;
-import io.github.ahernandez986.gastos.transactions.domain.InvalidPurchaseException;
-import io.github.ahernandez986.gastos.transactions.domain.Purchase;
+import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException.Reason;
+import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
+import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Component;
 
 /** What an account asks of its purchases, when they are recorded and when they are edited. */
 @Component
-class PurchaseRules {
+class MovementRules {
 
 	static final ZoneId ZONE = ZoneId.of("America/Mexico_City");
 
 	private final AccountDays accounts;
 
-	PurchaseRules(AccountDays accounts) {
+	MovementRules(AccountDays accounts) {
 		this.accounts = accounts;
 	}
 
@@ -28,42 +28,42 @@ class PurchaseRules {
 	 * @param allowArchived whether it was already in that account
 	 * @return the number of the period that it counts in
 	 * @throws AccountNotFoundException if the account or the card is not of the user
-	 * @throws PurchaseConflictException if that account does not take it
+	 * @throws TransactionConflictException if that account does not take it
 	 */
-	int check(UUID userId, Purchase purchase, LocalDate today, boolean allowArchived) {
+	int check(UUID userId, Movement movement, LocalDate today, boolean allowArchived) {
 		// Before looking for its period, which goes through every month until that day.
-		if (purchase.date().isAfter(today)) {
-			throw new PurchaseConflictException(Reason.DATE_OUT_OF_RANGE);
+		if (movement.date().isAfter(today)) {
+			throw new TransactionConflictException(Reason.DATE_OUT_OF_RANGE);
 		}
-		AccountDay account = find(userId, purchase);
-		requireCard(account, purchase.cardId());
+		AccountDay account = find(userId, movement);
+		requireCard(account, movement.cardId());
 		if (account.archived() && !allowArchived) {
-			throw new PurchaseConflictException(Reason.ACCOUNT_ARCHIVED);
+			throw new TransactionConflictException(Reason.ACCOUNT_ARCHIVED);
 		}
 		if (account.periodNumber() == null) {
-			throw new PurchaseConflictException(Reason.DATE_OUT_OF_RANGE);
+			throw new TransactionConflictException(Reason.DATE_OUT_OF_RANGE);
 		}
 		return account.periodNumber();
 	}
 
 	/** Of a purchase that is already stored. */
-	int periodNumberOf(UUID userId, Purchase purchase) {
-		return find(userId, purchase).periodNumber();
+	int periodNumberOf(UUID userId, Movement movement) {
+		return find(userId, movement).periodNumber();
 	}
 
 	/** Of a purchase that is already stored. */
-	AccountPeriod periodOf(UUID userId, Purchase purchase, LocalDate today) {
-		return accounts.findPeriod(userId, purchase.accountId(), periodNumberOf(userId, purchase), today)
+	AccountPeriod periodOf(UUID userId, Movement movement, LocalDate today) {
+		return accounts.findPeriod(userId, movement.accountId(), periodNumberOf(userId, movement), today)
 			.orElseThrow(AccountNotFoundException::new);
 	}
 
-	private AccountDay find(UUID userId, Purchase purchase) {
-		return accounts.find(userId, purchase.accountId(), purchase.date()).orElseThrow(AccountNotFoundException::new);
+	private AccountDay find(UUID userId, Movement movement) {
+		return accounts.find(userId, movement.accountId(), movement.date()).orElseThrow(AccountNotFoundException::new);
 	}
 
 	private static void requireCard(AccountDay account, UUID cardId) {
 		if (cardId == null && account.needsCard()) {
-			throw new InvalidPurchaseException(InvalidPurchaseException.Reason.INVALID_DATA);
+			throw new InvalidMovementException(InvalidMovementException.Reason.INVALID_DATA);
 		}
 		if (cardId != null && !account.cards().contains(cardId)) {
 			throw new AccountNotFoundException();

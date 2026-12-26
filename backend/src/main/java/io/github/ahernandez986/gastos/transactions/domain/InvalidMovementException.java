@@ -1,7 +1,7 @@
 package io.github.ahernandez986.gastos.transactions.domain;
 
 /** Says which rule was broken, and never the value, which could be the number of a card. */
-public class InvalidPurchaseException extends RuntimeException {
+public class InvalidMovementException extends RuntimeException {
 
 	public enum Reason {
 
@@ -11,7 +11,7 @@ public class InvalidPurchaseException extends RuntimeException {
 
 	private final Reason reason;
 
-	public InvalidPurchaseException(Reason reason) {
+	public InvalidMovementException(Reason reason) {
 		super(reason.name());
 		this.reason = reason;
 	}
@@ -22,7 +22,7 @@ public class InvalidPurchaseException extends RuntimeException {
 
 	static void require(boolean valid) {
 		if (!valid) {
-			throw new InvalidPurchaseException(Reason.INVALID_DATA);
+			throw new InvalidMovementException(Reason.INVALID_DATA);
 		}
 	}
 
