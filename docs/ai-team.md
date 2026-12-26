@@ -588,7 +588,7 @@ El aviso describe lo que guardará toda la Fase 3, para pedir una sola aceptaci�
 
 La primera pantalla de la fase: la pestaña Tarjetas y el alta de una cuenta de Banamex o Banorte, con sus fechas estimadas. El dueño aprobó antes el contrato, las tablas y los textos.
 
-**Decisiones del dueño.** Se pueden agregar varias tarjetas desde el alta, aunque el mockup muestra una. El plazo del demo se explicará en la versión 4 del aviso (tarea 3.12), para no pedir otra aceptación ahora.
+**Decisiones del dueño.** Se pueden agregar varias tarjetas desde el alta, aunque el mockup muestra una. El plazo del demo se explicará en la versión 4 del aviso (tarea 3.11), para no pedir otra aceptación ahora.
 
 **El borrado simultáneo**, pendiente desde el ADR 0011, se resolvió con un bloqueo del usuario en cada escritura. La misma comprobación cierra lo que RA-02 dejaba abierto para la Fase 3.
 

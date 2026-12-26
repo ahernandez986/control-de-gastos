@@ -102,6 +102,12 @@ flowchart LR
 | T | Un reintento resta dos veces | El mismo `requestId` de las compras, que también compara el tipo y la compra ligada | Implementado (3.7) |
 | R | Se borra una compra y sus devoluciones quedan sin explicación | Responde 409 mientras las tenga, y la base también lo impide. Al borrar la cuenta de usuario se borran juntas | Implementado (3.7) |
 | D | Las devoluciones se usan para saltarse los máximos del día | Comparten los de las compras: 200 registros y 5 ediciones. Riesgo restante: una compra no tiene un máximo de devoluciones, y su detalle las trae todas. Con 200 al día, una cuenta permitida tardaría un mes en juntar 6,000 | Implementado (3.7) |
+| S | Alguien confirma el corte de una cuenta ajena, o mueve una compra ajena | La cuenta y la compra se buscan solo entre las del usuario del token, y lo ajeno responde el mismo 404 que lo desconocido. La llave de `statement_cutoffs` une cada corte con una cuenta del mismo usuario. Cada operación tiene su ataque en `IsolationTests` | Implementado (3.8) |
+| T | Dos teléfonos corrigen el mismo corte y uno pisa al otro | Cada cambio dice qué versión de la cuenta vio la persona, con el usuario bloqueado. El segundo recibe 409 | Implementado (3.8) |
+| T | Un corte futuro, cruzado con otro o de un periodo abierto altera los totales | Solo se confirma un periodo cerrado, con una fecha anterior a hoy y entre los cortes vecinos. Una corrección que dejaría una compra movida a mano en un periodo que aún no empieza se rechaza completa | Implementado (3.8) |
+| R | No queda registro de quién movió una compra de corte | Decidido por el dueño: mover no cambia ningún dato de la compra, así que no va al historial ni cuenta como edición. La app dice cuáles están movidas a mano, y siempre se pueden regresar | Implementado (3.8) |
+| I | Una fecha de corte o una compra llega a los logs o a un error | Los objetos no imprimen sus campos y los errores no repiten lo que se mandó. Una prueba manda valores inválidos y revisa la respuesta y el log | Implementado (3.8) |
+| D | Un número de periodo o una fecha enormes ocupan el servidor, o alguien llena la base con cortes | El periodo se compara con el abierto antes de calcularlo, y las fechas fuera del periodo se rechazan. Hay una fila por periodo cerrado como máximo, y mover una compra no crea filas. La respuesta lista 100 movimientos y cuenta los demás | Implementado (3.8) |
 
 ### Captura de notificaciones (Fase 5)
 
