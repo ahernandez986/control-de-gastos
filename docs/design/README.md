@@ -31,8 +31,12 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
 | `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. El dueño lo confirmó al mostrar el gasto |
 | `Tarjetas` | Muestra las fechas de corte y de pago además del gasto | Son lo que la persona compara con su estado de cuenta |
-| `Inicio` | Muestra una cuenta a la vez, con su gasto y sus fechas. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. Días restantes, límite, últimas compras y lo demás del mockup llegan en las tareas siguientes de la Fase 3 |
-| `Inicio` | Debajo del gasto dice "Es lo que has registrado; puede no coincidir con tu banco." | Es una suma de la app, no el saldo del banco |
+| `Inicio` | Muestra una cuenta a la vez. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. MSI y "Por revisar" llegan en las fases 4 y 5 |
+| `Inicio` | Los avisos del límite y del corte van debajo del gasto. El del pago va dentro de la tarjeta "Pago del corte anterior", que se queda hasta su fecha límite | Cada aviso queda junto al dato que lo explica |
+| `Inicio` | El aviso de pago se oculta hasta cerrar la app | La app no sabe si ya se pagó, y el aviso dura 4 días como máximo: no vale la pena guardarlo |
+| `Inicio` | Lista los movimientos que podrían pasar al siguiente corte, en los últimos 3 días hábiles | El banco los carga días después |
+| `Inicio` | Dice "Últimos movimientos" y "Ver todos", con el día y sin la hora | También hay devoluciones, y la hora no se guarda |
+| `Inicio` | Debajo del gasto dice "Es lo que has registrado hasta hoy; puede no coincidir con tu banco." | Es una suma de la app, no el saldo del banco |
 | Nueva compra | No tiene mockup. Vienen puestos hoy y la última tarjeta; la tarjeta y la categoría son listas plegadas, y la fecha son "Hoy", "Ayer" y "Otra fecha" | Lo normal es escribir solo el monto y el comercio. Las listas pueden pasar de 10 opciones |
 | Nueva compra | Arriba se elige "Compra" o "Devolución". La devolución de una compra se registra desde su detalle: trae el comercio y la tarjeta, y no pide categoría | La categoría es la de su compra |
 | `Inicio`, `Tarjetas` | Un corte negativo dice "Saldo a favor del corte" y el monto va sin signo | Se entiende sin saber qué significa un gasto negativo |

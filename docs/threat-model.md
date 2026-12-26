@@ -109,6 +109,10 @@ flowchart LR
 | I | Una fecha de corte o una compra llega a los logs o a un error | Los objetos no imprimen sus campos y los errores no repiten lo que se mandó. Una prueba manda valores inválidos y revisa la respuesta y el log | Implementado (3.8) |
 | R | Alguien con un token de acceso robado cambia cortes o mueve compras | Sin control propio: el token dura 15 minutos, y no se guarda el corte anterior. La persona lo puede corregir con su estado de cuenta | Documentado, riesgo restante |
 | D | Un número de periodo o una fecha enormes ocupan el servidor, o alguien llena la base con cortes | El periodo se compara con el abierto antes de calcularlo, y las fechas fuera del periodo se rechazan. Hay una fila por periodo cerrado como máximo, y mover una compra no crea filas. Las escrituras repetidas solo las frena el límite de peticiones por sesión. La respuesta lista 100 movimientos y cuenta los demás | Implementado (3.8) |
+| S | Alguien lee el resumen de la cuenta de otra persona | La cuenta se busca solo entre las del usuario del token, y las sumas y las listas vuelven a filtrar por ese usuario. Lo ajeno responde el mismo 404 que lo desconocido. Tiene su ataque en `IsolationTests` | Implementado (3.9) |
+| T | Inicio muestra un límite o un aviso que no corresponde al total | El servidor calcula todo en una sola lectura de la base, y la app solo muestra el resumen si coincide con el total y el corte de la lista de cuentas | Implementado (3.9) |
+| I | El resumen o la cuenta que se pidió llegan a los logs o a un error | Los objetos no imprimen sus campos, y una cuenta inválida responde sin repetir lo que se mandó. La dirección solo lleva el identificador | Implementado (3.9) |
+| D | Alguien pide el resumen muchas veces | Son unas cuantas consultas acotadas a los periodos abiertos o por pagar, con listas de 3 y 10. Las frena el límite de peticiones por sesión | Implementado (3.9) |
 
 ### Captura de notificaciones (Fase 5)
 
