@@ -404,7 +404,7 @@ Los dos bancos tienen un día de corte nominal y lo mueven si cae en día inháb
 - Cada cuenta tiene tipo de corte: `DIA_HABIL_ANTERIOR` o `SIGUIENTE_DIA_HABIL`, con días de pago configurables (20 por omisión). La app propone el del banco.
 - Al cambiar el día o el tipo de corte, los periodos cerrados no cambian. El abierto termina en el primer corte de la regla nueva que sea hoy o después.
 - Calendario de días inhábiles bancarios de México (sábados, domingos y los que publica la CNBV), versionado como datos y actualizable cada año.
-- El corte calculado se muestra como **estimado** hasta que el usuario confirme el real con su estado de cuenta; al confirmarlo, la app reasigna compras y avisa qué cambió.
+- El corte calculado se muestra como **estimado** hasta que el usuario confirme el real con su estado de cuenta; al confirmarlo, la app reasigna compras y avisa qué cambió. Solo se confirma un periodo cerrado, y se puede corregir o volver al estimado.
 - Pruebas obligatorias: corte en sábado, en domingo, en domingo seguido de festivo, en 1 de enero, y pago que cae en domingo.
 
 ### Fecha de operación vs. fecha de cargo [Decidido]
@@ -413,7 +413,7 @@ Los estados de cuenta asignan cada compra al periodo por su **fecha de cargo**, 
 
 - Asignar por fecha de operación, pero marcar como **"cerca del corte"** las compras de los últimos 3 días hábiles del periodo.
 - La pantalla de inicio indica que esas compras podrían pasar al siguiente corte.
-- Al confirmar el corte real, el usuario puede mover cualquiera de ellas de periodo.
+- Al confirmar el corte real, el usuario puede mover cualquiera de ellas de periodo, también una devolución. Mover no es una edición: no va al historial ni cuenta para el máximo diario. Una corrección posterior del corte conserva lo movido; cambiar la fecha o la cuenta de la compra lo deshace.
 
 ### Terminación en notificaciones de Banorte [Decidido]
 
@@ -532,14 +532,14 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
 | `ingestion_events` | Origen, texto temporal, movimiento asociado, HMAC, estado y fecha de borrado |
-| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado y compra original |
+| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado, compra original y periodo al que se movió a mano |
 | `transaction_changes` | Historial de ediciones |
 | `installment_plans` | Plazo. Las mensualidades se calculan, no se guardan |
 | `merchant_rules` | Categoría de cada comercio y si la eligió el usuario o la IA |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
 
-**Faltantes por diseñar en su fase [Propuesto]:** errores de proceso, registro de publicación de eventos y periodo asignado manualmente a una compra.
+**Faltantes por diseñar en su fase [Propuesto]:** errores de proceso y registro de publicación de eventos.
 
 Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `DESCARTADO`.
 
@@ -559,14 +559,14 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | POST | `/api/v1/ingestions` | Recibir notificación |
 | CRUD | `/api/v1/credit-accounts` | Cuentas de crédito. `/{accountId}/archived` las archiva o restaura |
 | POST, PUT, DELETE | `/api/v1/credit-accounts/{accountId}/cards` | Tarjetas de cada cuenta |
-| GET | `/api/v1/credit-accounts/{id}/periods/current` | Periodo actual |
-| CRUD | `/api/v1/transactions` | Movimientos y captura manual |
+| PUT, DELETE | `/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff` | Confirmar el corte real de un periodo cerrado, o volver al estimado |
+| CRUD | `/api/v1/transactions` | Movimientos y captura manual, de un periodo a la vez |
+| PUT | `/api/v1/transactions/{id}/period` | Mover una compra al siguiente periodo, o regresarla |
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
 | POST | `/api/v1/transactions/{id}/review` | Resolver pendientes |
 
 Las rutas de `auth` ya construidas, con el callback de Google, JWKS, sesiones, reautenticación y aviso, están en `api/openapi.yaml`.
 
-**Rutas por diseñar en su fase [Propuesto]:** confirmar corte, cambiar una compra de periodo, periodos anteriores.
 
 Documentar con OpenAPI y usar un formato de error uniforme.
 

@@ -42,6 +42,8 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Movimientos` | Una devolución dice "Devolución" en lugar de su categoría y lleva el signo "−". Si el corte queda negativo, dice "Saldo a favor: $250.00". Con un filtro conserva el signo: "−$200.00 de $300.00" | VoiceOver puede saltarse el signo, y el color no basta. Con un filtro se comparan dos montos |
 | `Movimientos` | Con un filtro, el total dice "$634.00 de $8,450.20" | El total del corte sigue a la vista |
 | `Movimientos` | El icono de cada compra mide 36 pt y la tarjeta conserva su margen de 20 pt | Son las medidas del resto de la app |
+| `Movimientos` | Un corte cerrado lleva "Confirmar corte", o "Corregir corte" si ya está confirmado. Abre su propia pantalla, con el calendario a la vista, y al guardar lista qué movimientos cambiaron de corte | El corte se compara con el estado de cuenta. La lista explica por qué cambió un total |
+| `Movimientos`, `Detalle y MSI` | Una compra movida dice "Movida a mano". Se mueve y se regresa desde su detalle, con un botón secundario y sin confirmar | Se puede deshacer con el mismo botón |
 | `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente. MSI llega en la Fase 4 |
 | `Detalle y MSI` | "Registrar devolución" es un botón secundario. Las devoluciones de una compra van en su propia tarjeta, con lo que queda por devolver, y cada una abre su detalle | Se ve de dónde sale el total sin salir de la compra |
 | `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. Todas las compras se capturan a mano por ahora |

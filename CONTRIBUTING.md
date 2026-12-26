@@ -74,6 +74,8 @@ CI fails if a route is missing from the contract or the API, if a response does 
 
 Add libraries with `npx expo install`, so their versions match the SDK, and only if they work in Expo Go. Keep the SDK at the version that Expo Go supports on the App Store. Anything named `EXPO_PUBLIC_` is visible in the app, so it can never hold a secret. Outside development the app only accepts an HTTPS address.
 
+To try the cutoffs without waiting for a period to close, start the demo in the app against the local backend and run `scripts/try-cutoffs.sh`. It adds an invented account with closed periods and purchases near the last cutoff, only to the local database.
+
 `src/identity.ts` holds the name, the logo, and the summary and features of the welcome screen. The colors and the letter are in `src/theme/`. `app.json` repeats the name, because it cannot read that file, and also has the `slug` and the `scheme`; it has no icon or splash screen yet. A test fails if the names differ, or if another source file in `src/`, except tests, writes the name or the summary as a whole text.
 
 Routes live in `src/app/` and only compose screens: tests and logic go in the other folders. Only `session/tokenStore.ts` may keep tokens, and a test fails if the app uses another storage. For any operation that needs a session, pass `session.client` to the generated client: it adds the token and renews it once for every waiting request. Never send a refresh token from anywhere else.
