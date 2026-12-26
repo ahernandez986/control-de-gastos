@@ -17,6 +17,7 @@ node_modules/
 .expo/
 dist/
 coverage/
+__pycache__/
 
 # Editors and operating systems
 .idea/

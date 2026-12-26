@@ -38,6 +38,25 @@ CI then sends the results to [SonarQube Cloud](https://sonarcloud.io/project/ove
 
 The gate only sees `domain` and `application`. The architecture rules keep classes in known layers, but logic placed in the public API of a module is not measured: keep it out in review.
 
+## What CI runs
+
+A pull request runs only the jobs that it can break. `scripts/changed-jobs.py` lists the files of each area, and the workflows skip a job only if its answer is exactly `false`. GitHub counts a skipped job as passed. If the script fails, everything runs.
+
+| Changed | Backend tests, Compose smoke test | Mobile app | API client |
+|---|---|---|---|
+| `backend/` | Yes | | |
+| `mobile/` | | Yes | Only for the generated client |
+| `api/` | Yes | Yes | Yes |
+| `docs/aviso-de-privacidad.md` | Yes | Yes | |
+| `docker-compose.yml`, `.env.example`, `.gitleaks.toml`, `scripts/smoke-test.sh` | Yes | | |
+| Other documents | | | |
+| Only the version and the changelog, proved with the content | | | |
+
+- The secret scan, the commits, the agent permissions, the release config and CodeQL always run. Every push to `main` runs everything, because Render deploys only after those checks.
+- The rules are the ones of `main`: a pull request that changes the script is judged by the previous one, and runs everything. A pull request to another branch also runs everything. Editing the workflows themselves can still skip a job, so review those changes with care.
+- If a test starts reading a file outside its folder, `scripts/changed-jobs.test.py` fails until the file is in the list. It finds paths written as one text that starts with `../`, so write them that way.
+- Never use `paths` in these workflows: a required check would wait forever.
+
 ## Bank holidays
 
 `backend/src/main/resources/bank-holidays.txt` lists the days when Mexican banks close. The CNBV publishes the next year in the Diario Oficial de la Federación, between November and December: search for *días del año 2028 en que las entidades financieras deberán cerrar*. Add its dates, with the link to the official text, and the year to `BankHolidaysTests`. Some holidays are written as a weekday, such as the first Monday of February.

@@ -51,10 +51,9 @@ class DockerImagesTests {
 	/** Compose replaces a missing variable with its default without a warning, so the example lists those of the login. */
 	@Test
 	void exampleOfTheEnvironmentHasEveryVariableOfTheLogin() throws IOException {
-		Path root = DOCKERFILE.resolveSibling("..");
-		String example = Files.readString(root.resolve(".env.example"));
+		String example = Files.readString(DOCKERFILE.resolveSibling("../.env.example"));
 		List<String> variables = Pattern.compile("\\$\\{((?:AUTH|PRIVACY)_\\w+)")
-			.matcher(Files.readString(root.resolve("docker-compose.yml")))
+			.matcher(Files.readString(DOCKERFILE.resolveSibling("../docker-compose.yml")))
 			.results()
 			.map(match -> match.group(1))
 			.distinct()

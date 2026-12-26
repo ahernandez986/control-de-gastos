@@ -1,0 +1,40 @@
+name: Changes
+
+# Tells the other workflows which jobs a pull request can break. Whoever calls it must run its jobs
+# unless the answer is exactly "false", so that a failure here never skips a required check.
+on:
+  workflow_call:
+    outputs:
+      backend:
+        value: ${{ jobs.list.outputs.backend }}
+      app:
+        value: ${{ jobs.list.outputs.app }}
+      client:
+        value: ${{ jobs.list.outputs.client }}
+
+permissions:
+  contents: read
+
+jobs:
+  list:
+    name: List
+    # Render deploys main only after its checks, so there everything runs. Also in a pull request to another
+    # branch: its checks would still count after changing its base to main.
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.jobs.outputs.backend }}
+      app: ${{ steps.jobs.outputs.app }}
+      client: ${{ steps.jobs.outputs.client }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # The merge with main and its parents
+      # The script of main decides, so changing the script does not skip the checks of that same pull request.
+      - id: jobs
+        shell: bash # With pipefail, so that an error of the script is seen
+        run: |
+          git show HEAD^1:scripts/changed-jobs.py > "$RUNNER_TEMP/changed-jobs.py"
+          python3 -I "$RUNNER_TEMP/changed-jobs.py" HEAD^1 HEAD | tee -a "$GITHUB_OUTPUT"

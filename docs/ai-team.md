@@ -840,3 +840,20 @@ Cada release cambia la versión en `pom.xml`, y eso volvía a descargar todas la
 | `security` | La caché también guardaba Maven, y el wrapper solo comprueba su SHA-256 al descargarlo: uno alterado se usaría siempre | Maven quedó en una capa; la caché solo guarda las dependencias |
 | `security` | La guía decía cómo conservar la caché, no cómo borrarla tras un compromiso | Agregado, también en el modelo de amenazas |
 | `qa` | Si se borra la caché pero no la capa anterior, `package` descarga todo sin reintentos | Ese paso también reintenta |
+
+### CI por áreas (tarea 3.11, tercer PR)
+
+Un PR solo corre los checks que puede romper: un cambio de documentos ya no prueba el backend ni la app. Un release tampoco los corre, pero solo si el contenido prueba que nada cambió además de la versión y el historial. En `main` corre todo, porque de ahí despliega Render.
+
+**Si hay duda, corre todo.** Un job se omite solo con un `false` claro. Un error, una respuesta vacía o un cambio en las propias reglas los corre todos.
+
+**Reglas rotas a propósito.** Nueve, y todas hicieron fallar una prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `security` | Un PR hacia otra rama podía omitir sus checks y luego cambiar su base a `main`, donde seguirían contando | Las omisiones solo valen en los PR hacia `main` |
+| `security` | Un falso release podía cambiar `false` por `0` en la configuración de la app, porque Python los toma como iguales | Se comparan como texto |
+| `qa` | Ninguna prueba fijaba que decide el script de `main` | Agregada |
+| `qa` | Un error del script dejaba su job en verde | Ahora se ve en rojo, y todo corre igual |
