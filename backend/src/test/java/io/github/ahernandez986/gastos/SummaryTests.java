@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
+import io.github.ahernandez986.gastos.auth.adapter.FakeGoogle;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -146,6 +147,27 @@ class SummaryTests extends CreditAccountApi {
 		}
 		assertThat(near(summary(phone, account))).containsEntry("count", 11L);
 		assertThat(ids(near(summary(phone, account)).get("transactions"))).hasSize(10);
+	}
+
+	/** Even if their rows were in this account. */
+	@Test
+	void nothingOfAnotherPersonCounts() throws Exception {
+		Map<String, Object> account = created(signIn(), banamex());
+		LoginFlow.Phone other = app().signIn(LoginFlow.person("100000000000000000002", FakeGoogle.EMAIL), "iPhone 14");
+		Map<String, Object> theirs = created(other, banamex());
+		clock.stopAt(Instant.parse("2027-01-08T18:00:00Z"));
+		Phone phone = signIn();
+		other = app().signIn(LoginFlow.person("100000000000000000002", FakeGoogle.EMAIL), "iPhone 14");
+		buy(other, theirs, 0, "99.00", "2027-01-08", null);
+		Map<String, Object> own = buy(phone, account, 0, "1.00", "2027-01-08", null);
+		jdbc.update("UPDATE transactions SET account_id = ?", UUID.fromString((String) account.get("id")));
+
+		Map<String, Object> summary = summary(phone, account);
+
+		assertThat(summary).containsEntry("spent", "1.00");
+		assertThat(near(summary)).containsEntry("count", 1L);
+		assertThat(ids(near(summary).get("transactions"))).containsExactly(id(own));
+		assertThat(ids(summary.get("latest"))).containsExactly(id(own));
 	}
 
 	@Test
