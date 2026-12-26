@@ -36,7 +36,8 @@ class SentryErrorReports implements ErrorReports, AutoCloseable {
 	/** The same error is sent once in this time, so that repeating it cannot use up the free quota. */
 	static final Duration PAUSE = Duration.ofHours(1);
 
-	private final Cache<String, Boolean> sent;
+	/** By place, a mark of the report that was sent. */
+	private final Cache<String, Object> sent;
 
 	SentryErrorReports(String dsn, String release, String environment, Ticker ticker) {
 		this.sent = Caffeine.newBuilder().ticker(ticker).expireAfterWrite(PAUSE).maximumSize(1_000).build();
@@ -73,7 +74,9 @@ class SentryErrorReports implements ErrorReports, AutoCloseable {
 	public void unexpected(Throwable error) {
 		try {
 			List<Throwable> chain = chain(error);
-			if (sent.asMap().putIfAbsent(place(chain), true) == null) {
+			// Only the first report of the hour finds its own mark.
+			Object mark = new Object();
+			if (sent.get(place(chain), place -> mark) == mark) {
 				SentryEvent event = new SentryEvent();
 				event.setLevel(SentryLevel.ERROR);
 				// Sentry reads the causes first.
