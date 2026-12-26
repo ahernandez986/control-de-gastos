@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
+import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 
 public interface TransactionStore {
@@ -16,8 +17,9 @@ public interface TransactionStore {
 	/**
 	 * @param id of the transaction
 	 * @param version grows with every edit
+	 * @param category the one that it counts in: a refund with a purchase uses the one of that purchase
 	 */
-	record Stored(UUID id, int version, Movement movement, Instant createdAt) {
+	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Instant createdAt) {
 	}
 
 	/** The transactions of an account between two days, both included. */
@@ -40,7 +42,7 @@ public interface TransactionStore {
 	}
 
 	/**
-	 * @param spent in those days, whatever the filter
+	 * @param spent in those days, whatever the filter. Negative if the refunds exceed the purchases
 	 * @param count of the ones that match it
 	 * @param matching what those add up to
 	 */
@@ -57,10 +59,13 @@ public interface TransactionStore {
 	record PastChange(FieldChange change, Instant changedAt) {
 	}
 
-	/** The purchase that this request of the user recorded. */
+	/** The transaction that this request of the user recorded. */
 	Optional<Stored> findByRequest(UUID userId, UUID requestId);
 
 	Optional<Stored> find(UUID userId, UUID id);
+
+	/** The refunds of a purchase, the newest first. */
+	List<Stored> refundsOf(UUID userId, UUID purchaseId);
 
 	/** The newest first. */
 	List<PastChange> changesOf(UUID userId, UUID id);

@@ -157,6 +157,7 @@ class IsolationTests {
 			// Only the victim: some changes need an account without transactions.
 			assertThat(buy(victim, UUID.randomUUID(), accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(201);
 			assertThat(edit(victim, purchaseOf(victim), 1, accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(200);
+			assertThat(refund(victim, purchaseOf(victim), accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(201);
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
@@ -334,7 +335,12 @@ class IsolationTests {
 		HttpResponse<String> withTheirCard = buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(victim));
 		assertUnknown(withTheirCard, "POST", path, TransactionTests.purchase(UUID.randomUUID(), accountOf(attacker),
 				UUID.randomUUID(), LoginFlow.today()), attacker);
-		UUID request = jdbc.queryForObject("SELECT request_id FROM transactions WHERE user_id = ?", UUID.class,
+		HttpResponse<String> ofTheirPurchase = refund(attacker, purchaseOf(victim), accountOf(attacker), cardOf(attacker));
+		assertThat(ofTheirPurchase.body()).doesNotContain(secretsOfTheVictim);
+		HttpResponse<String> ofNobody = refund(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker));
+		assertThat(List.of(ofTheirPurchase.statusCode(), ofNobody.statusCode())).containsExactly(404, 404);
+		assertThat(withoutInstance(ofTheirPurchase)).isEqualTo(withoutInstance(ofNobody));
+		UUID request = jdbc.queryForObject("SELECT request_id FROM transactions WHERE user_id = ? AND type = 'PURCHASE'", UUID.class,
 				victim.phone().user());
 
 		HttpResponse<String> own = buy(attacker, request, accountOf(attacker), cardOf(attacker));
@@ -375,12 +381,14 @@ class IsolationTests {
 
 		assertThat(buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(201);
 		assertThat(call("GET", purchasePath(purchaseOf(attacker)), attacker).statusCode()).isEqualTo(200);
+		assertUnknownPurchase(call("GET", purchasePath(refundOf(victim)), attacker), "GET", "", attacker);
 	}
 
 	/** Also their own purchase, into the account or with the card of the victim. */
 	private void editAPurchase(Person attacker, Person victim) throws Exception {
 		String body = changes(2, accountOf(attacker), cardOf(attacker), "Otra");
 		assertUnknownPurchase(attack("PUT", PURCHASE, body, attacker, victim), "PUT", body, attacker);
+		assertUnknownPurchase(call("PUT", purchasePath(refundOf(victim)), body, attacker), "PUT", body, attacker);
 		assertThat(buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(201);
 		UUID own = purchaseOf(attacker);
 
@@ -392,6 +400,8 @@ class IsolationTests {
 
 	private void deleteAPurchase(Person attacker, Person victim) throws Exception {
 		assertUnknownPurchase(attack("DELETE", PURCHASE, "", attacker, victim), "DELETE", "", attacker);
+		assertUnknownPurchase(call("DELETE", purchasePath(refundOf(victim)) + "?version=1", attacker), "DELETE", "",
+				attacker);
 
 		assertThat(buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(201);
 		assertThat(call("DELETE", purchasePath(purchaseOf(attacker)) + "?version=1", attacker).statusCode())
@@ -422,7 +432,17 @@ class IsolationTests {
 	}
 
 	private UUID purchaseOf(Person person) throws Exception {
-		return jdbc.queryForObject("SELECT id FROM transactions WHERE user_id = ?", UUID.class, person.phone().user());
+		return jdbc.queryForObject("SELECT id FROM transactions WHERE user_id = ? AND type = 'PURCHASE'", UUID.class, person.phone().user());
+	}
+
+	private UUID refundOf(Person person) throws Exception {
+		return jdbc.queryForObject("SELECT id FROM transactions WHERE user_id = ? AND type = 'REFUND'", UUID.class,
+				person.phone().user());
+	}
+
+	private HttpResponse<String> refund(Person person, UUID purchase, UUID account, UUID card) throws Exception {
+		return call("POST", TransactionTests.TRANSACTIONS, RefundTests.refund(purchase, account, card, "1.00",
+				LoginFlow.today()).replace(TransactionTests.MERCHANT, person.device()), person);
 	}
 
 	/** The merchant is the name of the device, which is a secret of the victim. */

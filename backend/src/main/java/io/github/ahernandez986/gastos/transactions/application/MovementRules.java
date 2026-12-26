@@ -12,7 +12,7 @@ import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementExcepti
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Component;
 
-/** What an account asks of its purchases, when they are recorded and when they are edited. */
+/** What an account asks of its movements, when they are recorded and when they are edited. */
 @Component
 class MovementRules {
 
@@ -46,12 +46,12 @@ class MovementRules {
 		return account.periodNumber();
 	}
 
-	/** Of a purchase that is already stored. */
+	/** Of a movement that is already stored. */
 	int periodNumberOf(UUID userId, Movement movement) {
 		return find(userId, movement).periodNumber();
 	}
 
-	/** Of a purchase that is already stored. */
+	/** Of a movement that is already stored. */
 	AccountPeriod periodOf(UUID userId, Movement movement, LocalDate today) {
 		return accounts.findPeriod(userId, movement.accountId(), periodNumberOf(userId, movement), today)
 			.orElseThrow(AccountNotFoundException::new);

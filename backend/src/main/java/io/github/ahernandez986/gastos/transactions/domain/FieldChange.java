@@ -1,7 +1,7 @@
 package io.github.ahernandez986.gastos.transactions.domain;
 
 /**
- * What an edit did to one field of a purchase.
+ * What an edit did to one field of a movement.
  *
  * @param oldValue null if it was empty
  * @param newValue null if it is empty now

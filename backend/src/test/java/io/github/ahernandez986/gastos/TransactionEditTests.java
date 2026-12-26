@@ -184,8 +184,8 @@ class TransactionEditTests extends CreditAccountApi {
 		Map<String, Object> edited = ok(put(phone, purchasePath(id),
 				changes(1, second.get("id"), null, "99.50", " Café Luna ", TODAY)));
 
-		assertThat(edited.get("transaction")).isEqualTo(Map.of("id", id, "version", 2L, "accountId", second.get("id"),
-				"amount", "99.50", "merchant", "Café Luna", "date", TODAY, "periodNumber", 1L));
+		assertThat(edited.get("transaction")).isEqualTo(Map.of("id", id, "version", 2L, "type", "PURCHASE", "accountId",
+				second.get("id"), "amount", "99.50", "merchant", "Café Luna", "date", TODAY, "periodNumber", 1L));
 		assertThat(history(edited)).containsExactlyInAnyOrder(
 				change("ACCOUNT", first.get("id"), second.get("id")), change("CARD", cardId(first, 0), null),
 				change("AMOUNT", "142.00", "99.50"), change("MERCHANT", MERCHANT, "Café Luna"),
@@ -475,36 +475,6 @@ class TransactionEditTests extends CreditAccountApi {
 				changes(version, account.get("id"), cardId(account, 0), amount, MERCHANT, TODAY));
 	}
 
-	private Map<String, Object> buy(Phone phone, Map<String, Object> account, int card, String amount, String date,
-			String category) throws Exception {
-		String body = TransactionTests.purchase(UUID.randomUUID(), account.get("id"), cardId(account, card), date)
-			.replace("142.00", amount);
-		HttpResponse<String> response = post(phone, TRANSACTIONS,
-				category == null ? body : body.replace("}", ",\"category\":\"" + category + "\"}"));
-		assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
-		return JSONObjectUtils.parse(response.body());
-	}
-
-	private Map<String, Object> listed(Phone phone, Map<String, Object> account, String filters) throws Exception {
-		return ok(get(phone, query(account, filters)));
-	}
-
-	private HttpResponse<String> get(Phone phone, String path) throws Exception {
-		return app().call("GET", path, "", phone.accessToken());
-	}
-
-	private static String query(Map<String, Object> account, String filters) {
-		return TRANSACTIONS + "?accountId=" + account.get("id") + filters;
-	}
-
-	private static String purchasePath(Object id) {
-		return TRANSACTIONS + "/" + id;
-	}
-
-	private static String id(Map<String, Object> purchase) {
-		return (String) purchase.get("id");
-	}
-
 	private static Map<String, Object> change(String field, Object from, Object to) {
 		Map<String, Object> change = new HashMap<>(
 				Map.of("field", field, "oldValue", from, "changedAt", "2026-12-23T18:01:00Z"));
@@ -516,21 +486,6 @@ class TransactionEditTests extends CreditAccountApi {
 
 	private static List<Object> dates(Map<String, Object> list) {
 		return transactions(list).stream().map(found -> found.get("date")).toList();
-	}
-
-	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> transactions(Map<String, Object> list) {
-		return (List<Map<String, Object>>) list.get("transactions");
-	}
-
-	@SuppressWarnings("unchecked")
-	private static Map<String, Object> transaction(Map<String, Object> detail) {
-		return (Map<String, Object>) detail.get("transaction");
-	}
-
-	@SuppressWarnings("unchecked")
-	private static List<Map<String, Object>> history(Map<String, Object> detail) {
-		return (List<Map<String, Object>>) detail.get("changes");
 	}
 
 }

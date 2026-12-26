@@ -1,5 +1,6 @@
 package io.github.ahernandez986.gastos.transactions.application;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -14,6 +15,8 @@ import io.github.ahernandez986.gastos.transactions.application.TransactionStore.
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.PastChange;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Totals;
+import io.github.ahernandez986.gastos.transactions.domain.Kind;
+import io.github.ahernandez986.gastos.transactions.domain.PurchaseRefunds;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,15 +33,18 @@ public class TransactionViews {
 
 	private final MovementRules rules;
 
+	private final RefundRules refunds;
+
 	private final TransactionStore transactions;
 
 	private final Clock clock;
 
-	TransactionViews(CurrentSessions sessions, AccountDays accounts, MovementRules rules,
+	TransactionViews(CurrentSessions sessions, AccountDays accounts, MovementRules rules, RefundRules refunds,
 			TransactionStore transactions, Clock clock) {
 		this.sessions = sessions;
 		this.accounts = accounts;
 		this.rules = rules;
+		this.refunds = refunds;
 		this.transactions = transactions;
 		this.clock = clock;
 	}
@@ -54,8 +60,21 @@ public class TransactionViews {
 	public record Page(LocalDate today, AccountPeriod period, Totals totals, List<Stored> transactions, Cursor next) {
 	}
 
-	/** @param changes the newest first */
-	public record Detail(Stored transaction, AccountPeriod period, List<PastChange> changes) {
+	/**
+	 * @param purchase the one of a refund, or null if it has none
+	 * @param refunds the ones of a purchase, the newest first
+	 * @param refundable what is left to refund of a purchase, or null in a refund
+	 * @param changes the newest first
+	 */
+	public record Detail(Stored transaction, AccountPeriod period, Stored purchase, List<Stored> refunds,
+			BigDecimal refundable, List<PastChange> changes) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Detail";
+		}
+
 	}
 
 	/** @throws AccountNotFoundException if the account, the card or the period is not of the user */
@@ -86,7 +105,17 @@ public class TransactionViews {
 	public Detail find(UUID userId, UUID sessionId, UUID id) {
 		sessions.requireOpen(userId, sessionId);
 		Stored stored = transactions.find(userId, id).orElseThrow(TransactionNotFoundException::new);
-		return new Detail(stored, rules.periodOf(userId, stored.movement(), today()), transactions.changesOf(userId, id));
+		return detail(userId, stored, today());
+	}
+
+	/** Of a transaction that the caller has just read or changed. */
+	Detail detail(UUID userId, Stored stored, LocalDate today) {
+		boolean refund = stored.kind().type() == Kind.Type.REFUND;
+		List<Stored> found = refund ? List.of() : transactions.refundsOf(userId, stored.id());
+		BigDecimal refundable = refund ? null
+				: new PurchaseRefunds(stored.movement(), found.stream().map(Stored::movement).toList()).refundable();
+		return new Detail(stored, rules.periodOf(userId, stored.movement(), today),
+				refunds.purchaseOf(userId, stored.kind()), found, refundable, transactions.changesOf(userId, stored.id()));
 	}
 
 	private LocalDate today() {

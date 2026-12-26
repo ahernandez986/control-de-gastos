@@ -33,6 +33,7 @@ import io.github.ahernandez986.gastos.transactions.application.TransactionViews.
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
+import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.http.HttpStatus;
@@ -65,20 +66,25 @@ class TransactionController {
 	private static final Pattern CURSOR = Pattern
 		.compile("([0-9]{4}-[0-9]{2}-[0-9]{2})_([0-9]{1,16})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})");
 
-	private final RecordTransaction purchases;
+	private final RecordTransaction recording;
 
 	private final TransactionEdits edits;
 
 	private final TransactionViews views;
 
-	TransactionController(RecordTransaction purchases, TransactionEdits edits, TransactionViews views) {
-		this.purchases = purchases;
+	TransactionController(RecordTransaction recording, TransactionEdits edits, TransactionViews views) {
+		this.recording = recording;
 		this.edits = edits;
 		this.views = views;
 	}
 
-	record TransactionRequest(UUID requestId, UUID accountId, UUID cardId, String amount, String merchant,
-			LocalDate date, Category category) {
+	/** @param type null for a purchase, which is what the first versions of the app recorded */
+	record TransactionRequest(UUID requestId, Kind.Type type, UUID purchaseId, UUID accountId, UUID cardId,
+			String amount, String merchant, LocalDate date, Category category) {
+
+		Kind kind() {
+			return new Kind(type == null ? Kind.Type.PURCHASE : type, purchaseId);
+		}
 
 		Movement toDomain() {
 			require(requestId != null);
@@ -111,13 +117,14 @@ class TransactionController {
 
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	record Transaction(UUID id, int version, UUID accountId, UUID cardId, String amount, String merchant, LocalDate date,
-			Category category, int periodNumber) {
+	record Transaction(UUID id, int version, Kind.Type type, UUID purchaseId, UUID accountId, UUID cardId,
+			String amount, String merchant, LocalDate date, Category category, int periodNumber) {
 
 		static Transaction of(Stored stored, int periodNumber) {
 			Movement movement = stored.movement();
-			return new Transaction(stored.id(), stored.version(), movement.accountId(), movement.cardId(),
-					movement.amount().toPlainString(), movement.merchant().value(), movement.date(), movement.category(),
+			return new Transaction(stored.id(), stored.version(), stored.kind().type(), stored.kind().purchaseId(),
+					movement.accountId(), movement.cardId(),
+					movement.amount().toPlainString(), movement.merchant().value(), movement.date(), stored.category(),
 					periodNumber);
 		}
 
@@ -174,12 +181,40 @@ class TransactionController {
 
 	}
 
-	record TransactionDetail(Transaction transaction, Period period, List<Change> changes) {
+	/** The other side of a refund and its purchase. */
+	record LinkedTransaction(UUID id, String amount, String merchant, LocalDate date) {
+
+		static LinkedTransaction of(Stored stored) {
+			Movement movement = stored.movement();
+			return new LinkedTransaction(stored.id(), movement.amount().toPlainString(), movement.merchant().value(),
+					movement.date());
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "LinkedTransaction";
+		}
+
+	}
+
+	/** The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record TransactionDetail(Transaction transaction, Period period, LinkedTransaction purchase,
+			List<LinkedTransaction> refunds, String refundable, List<Change> changes) {
 
 		static TransactionDetail of(Detail detail) {
 			return new TransactionDetail(Transaction.of(detail.transaction(), detail.period().number()),
-					Period.of(detail.period()),
+					Period.of(detail.period()), detail.purchase() == null ? null : LinkedTransaction.of(detail.purchase()),
+					detail.refunds().stream().map(LinkedTransaction::of).toList(),
+					detail.refundable() == null ? null : detail.refundable().toPlainString(),
 					detail.changes().stream().map(Change::of).toList());
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "TransactionDetail";
 		}
 
 	}
@@ -213,7 +248,8 @@ class TransactionController {
 
 	@PostMapping
 	ResponseEntity<Transaction> create(@AuthenticationPrincipal Jwt token, @RequestBody TransactionRequest body) {
-		Recorded recorded = purchases.add(userId(token), sessionId(token), body.requestId(), body.toDomain());
+		Recorded recorded = recording.add(userId(token), sessionId(token), body.requestId(), body.kind(),
+				body.toDomain());
 		return ResponseEntity.status(recorded.created() ? HttpStatus.CREATED : HttpStatus.OK)
 			.body(Transaction.of(recorded.transaction(), recorded.periodNumber()));
 	}
@@ -309,6 +345,9 @@ class TransactionController {
 			case ACCOUNT_ARCHIVED -> "/problems/account-archived";
 			case DAILY_LIMIT_REACHED -> "/problems/daily-limit-reached";
 			case DAILY_EDIT_LIMIT_REACHED -> "/problems/daily-edit-limit-reached";
+			case REFUND_EXCEEDS_PURCHASE -> "/problems/refund-exceeds-purchase";
+			case REFUND_BEFORE_PURCHASE -> "/problems/refund-before-purchase";
+			case PURCHASE_HAS_REFUNDS -> "/problems/purchase-has-refunds";
 		});
 	}
 

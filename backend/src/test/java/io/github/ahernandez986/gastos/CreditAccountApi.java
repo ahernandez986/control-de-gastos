@@ -213,6 +213,51 @@ abstract class CreditAccountApi {
 		return JSONObjectUtils.parse(response.body());
 	}
 
+	Map<String, Object> buy(Phone phone, Map<String, Object> account, int card, String amount, String date,
+			String category) throws Exception {
+		String body = TransactionTests.purchase(UUID.randomUUID(), account.get("id"), cardId(account, card), date)
+			.replace("142.00", amount);
+		HttpResponse<String> response = post(phone, TransactionTests.TRANSACTIONS,
+				category == null ? body : body.replace("}", ",\"category\":\"" + category + "\"}"));
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(201);
+		return JSONObjectUtils.parse(response.body());
+	}
+
+	Map<String, Object> listed(Phone phone, Map<String, Object> account, String filters) throws Exception {
+		return ok(get(phone, query(account, filters)));
+	}
+
+	HttpResponse<String> get(Phone phone, String path) throws Exception {
+		return app().call("GET", path, "", phone.accessToken());
+	}
+
+	static String query(Map<String, Object> account, String filters) {
+		return TransactionTests.TRANSACTIONS + "?accountId=" + account.get("id") + filters;
+	}
+
+	static String purchasePath(Object id) {
+		return TransactionTests.TRANSACTIONS + "/" + id;
+	}
+
+	static String id(Map<String, Object> purchase) {
+		return (String) purchase.get("id");
+	}
+
+	@SuppressWarnings("unchecked")
+	static List<Map<String, Object>> transactions(Map<String, Object> list) {
+		return (List<Map<String, Object>>) list.get("transactions");
+	}
+
+	@SuppressWarnings("unchecked")
+	static Map<String, Object> transaction(Map<String, Object> detail) {
+		return (Map<String, Object>) detail.get("transaction");
+	}
+
+	@SuppressWarnings("unchecked")
+	static List<Map<String, Object>> history(Map<String, Object> detail) {
+		return (List<Map<String, Object>>) detail.get("changes");
+	}
+
 	@SuppressWarnings("unchecked")
 	static Map<String, Object> period(Map<String, Object> account) {
 		return (Map<String, Object>) account.get("currentPeriod");

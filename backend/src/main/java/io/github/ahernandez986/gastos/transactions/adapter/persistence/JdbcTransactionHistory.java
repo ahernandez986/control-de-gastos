@@ -43,7 +43,8 @@ class JdbcTransactionHistory implements TransactionHistory {
 		Map<UUID, BigDecimal> spent = new HashMap<>();
 		List<LastUse> uses = jdbc.sql("""
 				SELECT t.account_id, t.card_id,
-				       coalesce(sum(t.amount) FILTER (WHERE t.date BETWEEN p.first_day AND p.last_day), 0) AS spent
+				       coalesce(sum(CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END)
+				                FILTER (WHERE t.date BETWEEN p.first_day AND p.last_day), 0) AS spent
 				FROM transactions t
 				LEFT JOIN unnest(CAST(ARRAY[:accounts] AS UUID[]), CAST(ARRAY[:first] AS DATE[]),
 				                 CAST(ARRAY[:last] AS DATE[])) AS p (account_id, first_day, last_day)
