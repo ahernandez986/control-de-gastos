@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -331,6 +331,30 @@ export const updateCard = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
+ * Return a closed period to its estimated cutoff
+ */
+export const removeConfirmedCutoff = <ThrowOnError extends boolean = false>(options: Options<RemoveConfirmedCutoffData, ThrowOnError>): RequestResult<RemoveConfirmedCutoffResponses, RemoveConfirmedCutoffErrors, ThrowOnError> => (options.client ?? client).delete<RemoveConfirmedCutoffResponses, RemoveConfirmedCutoffErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff',
+    ...options
+});
+
+/**
+ * Set or correct the real cutoff of a closed period
+ *
+ * The one of the bank statement, before today. The dates of the next periods are estimated from it, so some transactions can change period. The ones moved by hand stay where the person put them.
+ */
+export const confirmCutoff = <ThrowOnError extends boolean = false>(options: Options<ConfirmCutoffData, ThrowOnError>): RequestResult<ConfirmCutoffResponses, ConfirmCutoffErrors, ThrowOnError> => (options.client ?? client).put<ConfirmCutoffResponses, ConfirmCutoffErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
  * List the transactions of an account in one period
  *
  * The newest first, up to 100. The filters change the list and its total, but not the total of the period.
@@ -384,6 +408,21 @@ export const getTransaction = <ThrowOnError extends boolean = false>(options: Op
 export const updateTransaction = <ThrowOnError extends boolean = false>(options: Options<UpdateTransactionData, ThrowOnError>): RequestResult<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError> => (options.client ?? client).put<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/transactions/{transactionId}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Move a transaction to the next period, or back
+ *
+ * Only one of the last 3 business days of a period with a confirmed cutoff can move, because the bank may have charged it later. It can always go back to the period of its date. It is not an edit, so it is not in the history. Changing its date or its account later also takes it back.
+ */
+export const moveTransaction = <ThrowOnError extends boolean = false>(options: Options<MoveTransactionData, ThrowOnError>): RequestResult<MoveTransactionResponses, MoveTransactionErrors, ThrowOnError> => (options.client ?? client).put<MoveTransactionResponses, MoveTransactionErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/transactions/{transactionId}/period',
     ...options,
     headers: {
         'Content-Type': 'application/json',

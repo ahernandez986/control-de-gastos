@@ -846,6 +846,73 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/credit-accounts/{accountId}/periods/{period}/cutoff:
+    put:
+      operationId: confirmCutoff
+      summary: Set or correct the real cutoff of a closed period
+      description: >-
+        The one of the bank statement, before today. The dates of the next periods are estimated from it, so
+        some transactions can change period. The ones moved by hand stay where the person put them.
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/PeriodNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmedCutoff'
+      responses:
+        '200':
+          description: The period as it is now, and what changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CutoffChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/PeriodNotFound'
+        '409':
+          $ref: '#/components/responses/CutoffConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: removeConfirmedCutoff
+      summary: Return a closed period to its estimated cutoff
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+        - $ref: '#/components/parameters/PeriodNumber'
+        - $ref: '#/components/parameters/AccountVersion'
+      responses:
+        '200':
+          description: The period as it is now, and what changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CutoffChange'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/PeriodNotFound'
+        '409':
+          $ref: '#/components/responses/CutoffConflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/transactions:
     get:
       operationId: listTransactions
@@ -1052,6 +1119,45 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/transactions/{transactionId}/period:
+    put:
+      operationId: moveTransaction
+      summary: Move a transaction to the next period, or back
+      description: >-
+        Only one of the last 3 business days of a period with a confirmed cutoff can move, because the bank may
+        have charged it later. It can always go back to the period of its date. It is not an edit, so it is not
+        in the history. Changing its date or its account later also takes it back.
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionMove'
+      responses:
+        '200':
+          description: The transaction as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/TransactionNotFound'
+        '409':
+          $ref: '#/components/responses/TransactionChangeConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
 components:
   securitySchemes:
     accessToken:
@@ -1081,6 +1187,14 @@ components:
       schema:
         type: string
         format: uuid
+    PeriodNumber:
+      name: period
+      in: path
+      required: true
+      description: The number of the period in its account.
+      schema:
+        type: integer
+        minimum: 1
     AccountVersion:
       name: version
       in: query
@@ -1155,8 +1269,8 @@ components:
     TransactionChangeConflict:
       description: >-
         The transaction changed since that version, the date is in the future or before the start of the
-        account, it would move to an archived account, the user reached the maximum of edits of the day, or a
-        purchase and its refunds would no longer match
+        account, it would move to an archived account, the user reached the maximum of edits of the day, a
+        purchase and its refunds would no longer match, or it is not near a confirmed cutoff
       content:
         application/problem+json:
           schema:
@@ -1169,6 +1283,14 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/AccountChangeProblem'
+    CutoffConflict:
+      description: >-
+        The account changed since that version, the period is still open, the cutoff is not before today and
+        between the ones next to it, or a transaction moved by hand would be in a period that has not started
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/CutoffConflictProblem'
     InvalidCode:
       description: Invalid request, or a code that is wrong, expired, used or does not match the verifier
       content:
@@ -1910,7 +2032,7 @@ components:
       minimum: 1
     Transaction:
       type: object
-      required: [id, version, type, accountId, amount, merchant, date, periodNumber]
+      required: [id, version, type, accountId, amount, merchant, date, periodNumber, movedByHand]
       properties:
         id:
           type: string
@@ -1944,6 +2066,9 @@ components:
           type: integer
           description: The period of the account that it counts in.
           minimum: 1
+        movedByHand:
+          type: boolean
+          description: True if the person chose its period. Otherwise it is the one of its date.
     CategoryFilter:
       type: string
       description: A category, or NONE for the transactions without one.
@@ -2089,11 +2214,84 @@ components:
           $ref: '#/components/schemas/Transaction'
         period:
           $ref: '#/components/schemas/TransactionPeriod'
+        move:
+          type: string
+          description: To the next period, or back to the one of its date. Absent if it cannot move.
+          enum: [NEXT, BACK]
         changes:
           type: array
           description: The newest first.
           items:
             $ref: '#/components/schemas/TransactionChange'
+    TransactionMove:
+      type: object
+      required: [version, moved]
+      properties:
+        version:
+          $ref: '#/components/schemas/TransactionVersion'
+        moved:
+          type: boolean
+          description: True for the period after the one of its date, and false for that one.
+    ConfirmedCutoff:
+      type: object
+      required: [version, cutoff]
+      properties:
+        version:
+          $ref: '#/components/schemas/AccountVersion'
+        cutoff:
+          type: string
+          format: date
+          description: The last day of the period, included.
+    RelocatedTransaction:
+      type: object
+      required: [transaction, previousPeriodNumber]
+      properties:
+        transaction:
+          $ref: '#/components/schemas/Transaction'
+        previousPeriodNumber:
+          type: integer
+          minimum: 1
+    CutoffChange:
+      type: object
+      required: [period, changedCount, changed, movedByHand]
+      properties:
+        period:
+          $ref: '#/components/schemas/TransactionPeriod'
+        changedCount:
+          type: integer
+          description: How many transactions changed period.
+          minimum: 0
+        changed:
+          type: array
+          description: The newest ones, up to 100.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/RelocatedTransaction'
+        movedByHand:
+          type: array
+          description: The newest ones that the person moved into this period or out of it, up to 100. They did not change.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Transaction'
+    CutoffConflictProblem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          enum:
+            - /problems/account-changed
+            - /problems/period-open
+            - /problems/cutoff-out-of-range
+            - /problems/moved-to-future-period
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
     TransactionChangeProblem:
       type: object
       required: [type, title, status]
@@ -2108,6 +2306,7 @@ components:
             - /problems/refund-exceeds-purchase
             - /problems/refund-before-purchase
             - /problems/purchase-has-refunds
+            - /problems/not-near-confirmed-cutoff
         title:
           type: string
         status:
