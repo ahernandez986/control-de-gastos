@@ -83,6 +83,8 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
   const unanswered = useRef<Values[]>([]);
   /** Whether what this phone shows may be older than what was saved. */
   const [uncertain, setUncertain] = useState(false);
+  /** Whether the last load failed, so what this phone shows may be old. */
+  const [outdated, setOutdated] = useState(false);
 
   /** Returns the purchase, undefined if it is gone, or null if the server did not say. */
   const load = useCallback(async (): Promise<TransactionDetail | undefined | null> => {
@@ -97,9 +99,15 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     if (detail.kind !== 'ok' || accounts.kind !== 'ok') {
       const reason = [detail, accounts].some(({ kind }) => kind === 'no-answer') ? 'offline' : 'unavailable';
       setState((current) => (current.name === 'ready' ? current : { name: 'failed', reason }));
+      setOutdated(true);
       return null;
     }
     setState({ name: 'ready', detail: detail.data, accounts: accounts.data });
+    setOutdated(false);
+    if (detail.data.refunds.length === 0) {
+      // The person has just deleted them.
+      setMessage((current) => (current?.text === HAS_REFUNDS ? null : current));
+    }
     return detail.data;
   }, [client, id]);
 
@@ -285,7 +293,9 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     if (message?.text === HAS_REFUNDS) {
       announce(HAS_REFUNDS);
     }
-  }, [message]);
+    // Another phone may have deleted them.
+    void load();
+  }, [load, message]);
 
   return {
     state,
@@ -294,6 +304,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     message,
     working,
     uncertain,
+    outdated,
     retry,
     reload: load,
     edit,

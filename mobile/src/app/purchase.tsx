@@ -7,8 +7,8 @@ import { announce } from '../ui/useAnnouncement';
 import { useGoBack } from '../ui/useGoBack';
 
 export default function Purchase() {
-  // Only an identifier. No link from outside brings it (native-intent).
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // Only identifiers. No link from outside brings them (native-intent).
+  const { id, savedRefundId } = useLocalSearchParams<{ id: string; savedRefundId?: string }>();
   const router = useRouter();
   const goBack = useGoBack();
   const session = useSession();
@@ -22,6 +22,7 @@ export default function Purchase() {
       }}
       onOpen={(other) => router.push({ pathname: '/purchase', params: { id: other } })}
       onRefund={() => router.push({ pathname: '/new-refund', params: { purchaseId: id } })}
+      savedRefundId={savedRefundId}
       session={session}
     />
   ) : null;

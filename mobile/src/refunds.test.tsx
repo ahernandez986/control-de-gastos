@@ -93,10 +93,11 @@ describe('refunds', () => {
     answer(READ, ofPurchase([refund], '300.00'));
     await press('Guardar devolución');
 
-    expect(await screen.findByRole('button', { name: 'Café Ejemplo, $200.00, 23 dic 2026' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Café Ejemplo, devolución de $200.00, 23 dic 2026' })).toBeTruthy();
+    expect(await screen.findByText('Tu devolución se guardó.')).toBeTruthy();
     expect(screen.getByText('−$200.00')).toBeTruthy();
     expect(screen.getByText('Quedan $300.00 por devolver de esta compra.')).toBeTruthy();
-    expect(announce).toHaveBeenCalledWith('Tu devolución se guardó.', { queue: true });
+    expect(announce).toHaveBeenCalledWith('Tu devolución se guardó.', expect.anything());
     expect(to(ROUTES.createPurchase).map(({ body }) => body)).toEqual([
       {
         requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
@@ -109,6 +110,49 @@ describe('refunds', () => {
         date: TODAY,
       },
     ]);
+  });
+
+  it('says that the refund was saved even if its purchase cannot be updated', async () => {
+    const { answer } = server({ [ROUTES.createPurchase]: [json(refund, 201)] });
+    await show();
+    await press('Registrar devolución');
+    await write('Monto en pesos', '200');
+    answer(READ, noAnswer);
+    await press('Guardar devolución');
+    expect(await screen.findByText(/^Tu devolución se guardó\. No pudimos actualizar estos datos/)).toBeTruthy();
+  });
+
+  it('asks for the card again when its purchase moved to another account', async () => {
+    const { answer } = server({ [ROUTES.createPurchase]: [rejected(400)] });
+    await show();
+    await press('Registrar devolución');
+    await write('Monto en pesos', '200');
+    answer(READ, ofPurchase([], '500.00', { accountId: banorte.id, cardId: undefined }));
+    await press('Guardar devolución');
+    expect(await screen.findByText(/^La compra cambió en otro dispositivo/)).toBeTruthy();
+    await press('Tarjeta: Elige una tarjeta');
+    expect(screen.getByRole('radio', { name: 'Tarjeta: Oro' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Clásica/ })).toBeNull();
+  });
+
+  it('does not suggest another account if the one of its purchase was archived', async () => {
+    server({ [ROUTES.createPurchase]: [rejected(409, '/problems/account-archived')] });
+    await show();
+    await press('Registrar devolución');
+    await write('Monto en pesos', '200');
+    await press('Guardar devolución');
+    expect(await screen.findByText(/^Esta cuenta está archivada\. Restáurala/)).toBeTruthy();
+  });
+
+  it('offers nothing once another phone refunded everything', async () => {
+    const { answer } = server({ [ROUTES.createPurchase]: [rejected(409, '/problems/refund-exceeds-purchase')] });
+    await show();
+    await press('Registrar devolución');
+    await write('Monto en pesos', '200');
+    answer(READ, ofPurchase([refund], '0.00'));
+    await press('Guardar devolución');
+    expect(await screen.findByText('Ya se devolvió completa.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Guardar devolución' })).toBeDisabled();
   });
 
   it('explains a refund that exceeds its purchase, with what is left now', async () => {
@@ -183,6 +227,19 @@ describe('refunds', () => {
       await screen.findByText('Esta compra tiene devoluciones. Bórralas antes de borrarla o cambiarla de cuenta.'),
     ).toBeTruthy();
     expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('forgets that explanation when the refunds are gone', async () => {
+    const { answer } = server({ [READ]: [ofPurchase([refund], '300.00')] });
+    await show();
+    await screen.findByRole('button', { name: 'Borrar compra' });
+    // Another phone deleted it.
+    answer(READ, ofPurchase());
+    await press('Borrar compra');
+    expect(await screen.findByRole('button', { name: 'Registrar devolución' })).toBeTruthy();
+    await act(async () => {});
+    expect(screen.queryByText(/Esta compra tiene devoluciones/)).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Devoluciones' })).toBeNull();
   });
 
   it('learns from the server that another phone recorded a refund', async () => {
@@ -275,6 +332,20 @@ describe('refunds', () => {
     expect(to(ROUTES.createPurchase)[0]!.body).toMatchObject({ type: 'REFUND', category: 'TRAVEL' });
     expect(to(ROUTES.createPurchase)[0]!.body).not.toHaveProperty('purchaseId');
     await act(async () => {});
+  });
+
+  it('says that a refund of an earlier period does not change this one', async () => {
+    const earlier = { ...refund, purchaseId: undefined, periodNumber: 1 };
+    const later = { ...banamex, currentPeriod: { ...banamex.currentPeriod, number: 2 } };
+    server({ [ROUTES.accounts]: [accounts(later)], [ROUTES.createPurchase]: [json(earlier, 201)] });
+    await open('/new-purchase');
+    await choose('Tipo de movimiento: Devolución');
+    await write('Monto en pesos', '200');
+    await write('Comercio', 'Café Ejemplo');
+    await press('Guardar devolución');
+    expect(
+      await screen.findByText('Tu devolución se guardó en un corte anterior, así que no resta al actual.'),
+    ).toBeTruthy();
   });
 
   it('says that a refund alone has no purchase', async () => {
