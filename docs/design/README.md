@@ -56,6 +56,8 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |
 | `Seguridad`, `Tarjetas` | Lo relacionado con Atajos no se muestra | Llega en la Fase 5 |
+| `Detalle y MSI` | No lleva el plazo "Otro" ni el botón para elegir la primera mensualidad | Los seis plazos cubren lo habitual, y la primera mensualidad sigue el periodo de la compra. Vale para la Fase 4 |
+| `Por revisar` | Un solo diseño para todos los casos: el motivo y dos botones, "Completar" y "Descartar". No existe "Posible duplicado" | Una sola forma de resolver cualquier caso. Vale para la Fase 5 |
 
 **Modo demo.** La franja es permanente. En `Ajustes`, "Modo demo" reemplaza al nombre y el correo, el aviso no muestra fecha de aceptación y no se ofrece borrar la cuenta, porque el demo no usa Google y se borra solo.
 

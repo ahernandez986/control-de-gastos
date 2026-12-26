@@ -111,6 +111,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 23 dic 2026 | Fase 3: hasta la Fase 4, las compras a meses se registran completas |
 | 23 dic 2026 | Fase 3: el aviso pasa a la versión 3. Suma devoluciones, tipo de tarjeta, cortes confirmados, fecha de inicio e historial de cambios, y deja de mencionar el límite de crédito |
 | 24 dic 2026 | Fase 3: una cuenta archivada se puede restaurar. La terminación de una tarjeta solo se corrige sin movimientos; después se reemplaza. El banco y la fecha de inicio quedan fijos |
+| 26 dic 2026 | Fases 4 a 7: recortar el alcance para tener una app sencilla, agregar un demo web y conservar DPoP en la Fase 8 ([detalle](#alcance-de-las-fases-4-a-8)) |
 
 ## Revisiones y hallazgos
 
@@ -553,6 +554,23 @@ También faltaba explicar para qué sirve el túnel, cómo saber la IP de la com
 **Revisiones.** `qa` encontró antes de la prueba dos fallas altas en el script y la guía: un prefijo como `no`, que YAML lee como falso, rompía el login, y el comando para deshacer podía borrar cambios sin guardar. `security` pidió crear el servicio antes que los secretos, para no guardarlos en una nota. Todo se corrigió.
 
 **Lección.** Las pruebas y las revisiones no sustituyen a una persona que sigue la guía por primera vez. Lo que aún no se ha comprobado así es publicar una app nueva en Render y Neon.
+
+## Alcance de las fases 4 a 8
+
+El 26 de diciembre de 2026, al medir cuánto faltaba, el dueño pidió una app sencilla y revisó con Claude Code el alcance fase por fase. Aprobó cada recorte antes de tocar la especificación. La regla fue quitar opciones y piezas, no exactitud, seguridad ni privacidad.
+
+| Fase | Se quita | Por qué |
+|---|---|---|
+| 4. MSI | El plazo "Otro", elegir la primera mensualidad, el trato especial de la devolución parcial y las pruebas con PIT | Seis plazos cubren lo habitual, mover la compra ya mueve sus mensualidades y los casos obligatorios prueban el cálculo |
+| 5. Captura | Procesamiento asíncrono con reintentos y cola de errores, "posible duplicado", un diseño por cada motivo en "Por revisar", varios tokens de captura y la caché de reglas | Leer un texto corto cabe en la petición. La autorización y la hora con segundos distinguen dos compras iguales |
+| 6. IA | El extractor, ocultar datos del texto, mandar a "Por revisar" si falla la IA, los reintentos y la tabla de ejecuciones | El texto de una notificación ya no sale a Gemini. Una compra sin categoría sigue siendo una compra con su monto correcto |
+| 7. Portafolio | k6, OpenTelemetry y Grafana, el simulador como página aparte, ZAP como revisión permanente y métricas nuevas de los agentes | Habrá muy pocos usuarios, y Sentry avisa de los errores |
+
+**Se agrega** un demo web en la Fase 7, porque nadie más puede abrir la app con facilidad en Expo Go. El simulador de notificaciones es un botón dentro de él.
+
+**Se conserva** DPoP en la Fase 8. Claude Code propuso pasarlo a la versión 2 y el dueño no lo aceptó.
+
+**Lo que se pierde.** El procesamiento asíncrono y la observabilidad son buenas piezas para mostrar en un portafolio de backend. Se quitan porque esta app no las necesita; el outbox sigue en uso al borrar cuentas.
 
 ## Fase 3: tarjetas y movimientos manuales
 

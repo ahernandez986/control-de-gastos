@@ -24,7 +24,7 @@ flowchart LR
   APP[App en Expo] <-->|JWT| API
   API --> DB[(PostgreSQL)]
   API <-->|OIDC| G[Google]
-  API -->|texto oculto| AI[Gemini]
+  API -->|solo el comercio| AI[Gemini]
 ```
 
 Es un monolito modular con ocho módulos, cada uno con arquitectura hexagonal. Las pruebas fallan si un módulo entra en otro o si el dominio depende de un framework. Los módulos se comunican con eventos que se guardan en la misma transacción que el cambio.

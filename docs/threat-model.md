@@ -19,7 +19,7 @@ flowchart LR
   M -->|login| G[Google]
   API -->|OIDC| G
   API -->|TLS| DB[(Neon)]
-  API -->|texto oculto| AI[Gemini]
+  API -->|solo el comercio| AI[Gemini]
   GH[GitHub y CI] -->|despliegue| API
 ```
 
@@ -111,19 +111,19 @@ flowchart LR
 | T | Un texto manipulado altera el monto o la tarjeta | Parser por banco; lo que no reconoce queda «Por revisar». Tarjeta no registrada o moneda extranjera sin pesos: «Por revisar» | Fase 5 |
 | R | El usuario no reconoce una compra capturada | Se guarda la notificación antes de procesarla y su texto se conserva 30 días | Fase 5 |
 | I | El texto trae el nombre del usuario o datos de la tarjeta | Se quita el nombre antes de guardar; de la tarjeta solo la terminación. El texto se borra a los 30 días y se compara después con un HMAC. Nunca va a logs ni a eventos | Eventos y logs: implementado (1.6, 1.7). Resto: Fase 5 |
-| D | Una avalancha de peticiones o el arranque en frío de Render pierden compras | Guardar primero y procesar después, con outbox. Límite por token. El arranque en frío bajó de 109 a 130 s a unos 40 s, y Atajos espera ese tiempo (1.13). En la Fase 5 se repite con el envío real y el teléfono bloqueado | Outbox: implementado (1.6). Arranque y Atajos: medidos (1.13). Límite y prueba con envío real: Fase 5 |
+| D | Una avalancha de peticiones o el arranque en frío de Render pierden compras | Guardar el texto antes de interpretarlo, en la misma petición; si falla el parser, queda «Por revisar». Límite por token. El arranque en frío bajó de 109 a 130 s a unos 40 s, y Atajos espera ese tiempo (1.13). En la Fase 5 se repite con el envío real y el teléfono bloqueado | Arranque y Atajos: medidos (1.13). Resto: Fase 5 |
 | E | El token de captura se usa para leer datos | Solo permite registrar notificaciones; una prueba comprueba que no puede leer | Fase 5 |
 
-### Agentes de IA (Fase 6)
+### Categorizador con IA (Fase 6)
 
 | | Amenaza | Control | Estado |
 |---|---|---|---|
 | S | Una respuesta falsa suplanta a Gemini | TLS con certificados públicos hacia un dominio fijo | Fase 6 |
-| T | Una notificación contiene instrucciones para el modelo (inyección de prompt) | El texto es dato, nunca instrucción. Salida validada contra un esquema y una lista de categorías. El monto extraído debe aparecer en el texto. Confianza menor a 0.80: «Por revisar» | Fase 6 |
-| R | No se sabe qué modelo o prompt produjo un resultado | Registro por ejecución: agente, modelo, versión del prompt, duración, tokens y resultado, sin el texto | Fase 6 |
-| I | El nivel gratuito de Gemini puede usar lo que recibe | Se ocultan nombres, números de tarjeta, referencias y saldos; el categorizador recibe solo el comercio; el usuario activa la IA tras un aviso y puede apagarla. Falta decidir si el extractor lo usa | Fase 6 |
-| D | Se agota la cuota gratuita | Tiempo máximo, reintentos limitados y límite diario por usuario. Sin IA, la compra se guarda como «Por revisar» | Fase 6 |
-| E | El modelo modifica datos | Los agentes no tienen herramientas para escribir; solo devuelven una propuesta validada | Fase 6 |
+| T | El nombre de un comercio contiene instrucciones para el modelo (inyección de prompt) | El comercio es dato, nunca instrucción. Salida validada contra un esquema y una lista de categorías. Confianza menor a 0.80: sin categoría. Lo peor que puede pasar es una categoría equivocada; el monto no pasa por la IA | Fase 6 |
+| R | No se sabe qué modelo produjo un resultado | Un log por ejecución, con modelo, duración y resultado, sin el comercio | Fase 6 |
+| I | El nivel gratuito de Gemini puede usar lo que recibe | Recibe solo el nombre del comercio, sin números largos; el texto de la notificación nunca se envía. Viene apagada: el usuario la activa tras un aviso y puede apagarla. Riesgo restante: algunos comercios llevan el nombre de una persona, y el aviso lo dice | Fase 6 |
+| D | Se agota la cuota gratuita | Una consulta por comercio, sin reintentos, con tiempo máximo y límite diario por usuario. Sin IA, la compra se suma y queda sin categoría | Fase 6 |
+| E | El modelo modifica datos | El agente no tiene herramientas para escribir; solo devuelve una propuesta validada | Fase 6 |
 
 ### Datos guardados
 
