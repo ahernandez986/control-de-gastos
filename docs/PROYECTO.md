@@ -115,7 +115,7 @@ El dueño es Tech Lead. El repo debe mostrar criterio de arquitectura y liderazg
 
 1. **Hexagonal por módulo:** dominio, aplicación, puertos y adaptadores. El dominio no depende de Spring ni de JPA. Pruebas con ArchUnit que fallan si se rompen esas reglas o si un módulo accede a la base o a las clases internas de otro.
 2. **Eventos internos con Outbox:** Spring Modulith con su registro de publicación en PostgreSQL. **[Propuesto]** Eventos iniciales: compra recibida, compra confirmada, compra cancelada y categoría corregida. Sin broker externo. Los eventos llevan solo identificadores, nunca el texto de la notificación, para que no sobreviva al borrado de 30 días.
-3. **Captura que no pierde datos:** guardar el texto antes de interpretarlo, en la misma petición. Lo que falla queda `POR_REVISAR`, y un reenvío no se registra dos veces. Sin sondeo constante a la base: impediría que Neon se suspenda y agotaría sus horas gratuitas.
+3. **Captura que no pierde datos:** guardar el texto antes de interpretarlo, en la misma petición. Lo que falla queda `POR_REVISAR`, y un reenvío no se registra dos veces. Los eventos internos conservan su idempotencia y se retoman al arrancar. Sin sondeo constante a la base: impediría que Neon se suspenda y agotaría sus horas gratuitas.
 4. **API contract-first:** el archivo OpenAPI es la fuente de verdad. El cliente TypeScript de la app se genera desde él. Errores con RFC 9457 (Problem Details). Pruebas de contrato en CI que fallan si la API no cumple el archivo.
 
 **Rendimiento y calidad**
@@ -206,7 +206,7 @@ Solo los correos autorizados por el dueño. Los demás pueden usar el demo.
 
 Botón "Probar demo" sin cuenta de Google. Crea un usuario temporal con datos inventados, aislado de los demás. Deja de funcionar a las 24 horas y se borra después.
 
-En la Fase 7 se publica también como **demo web**: la misma app en el navegador, solo con el demo y sin login con Google. Su botón "Simular notificación" manda un texto bancario inventado, que pasa por los mismos parsers.
+En la Fase 7 se publica también como **demo web**: la misma app en el navegador, solo con el demo y sin login con Google. Su botón "Simular notificación" manda un texto bancario inventado, que pasa por los mismos parsers. **[Por validar]** Definir al planear la fase cómo lo envía, porque crear un token de captura exige un login con Google, y agregar el demo web al modelo de amenazas.
 
 ## 5. Captura de compras
 
@@ -307,7 +307,7 @@ Realizaste una COMPRA con tu tarjeta ************4444 en CASA DE TE de $85.00M.N
 - El mes es una abreviatura en español (`Ene`, `Dic`) y la hora usa 24 horas. Interpretar con un mapa propio de meses.
 - No trae autorización: usar la regla de duplicados sin autorización, con terminación, comercio, monto, fecha y hora con segundos.
 - Incluye el nombre completo del usuario. Quitar el saludo **antes de guardar**; nunca enviarlo a la IA ni a logs.
-- iOS recorta visualmente los textos largos con "…" y a veces oculta la hora. **[Por validar]** si Atajos recibe el texto completo. Si la hora no llega, usar `receivedAt` y marcarla como aproximada.
+- iOS recorta visualmente los textos largos con "…" y a veces oculta la hora. **[Por validar]** si Atajos recibe el texto completo. Si la hora no llega, queda `POR_REVISAR`, con `receivedAt` como hora sugerida.
 - El comercio puede contener " de "; cubrirlo con pruebas.
 - Cancelaciones, devoluciones y rechazos: formato desconocido. Mientras tanto, `POR_REVISAR`.
 
@@ -339,9 +339,9 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - El teléfono manda el texto tal cual; el backend lo interpreta.
 - **[Propuesto]** `source` indica el origen: `BANAMEX_APP` o `BANORTE_APP`. Cada uno tiene su parser.
 - Excepción al guardado: quitar el nombre del usuario antes de escribir en la base.
-- Guardar primero e interpretar después, en la misma petición. Si falla el parser, queda `POR_REVISAR`. Sin reintentos ni cola de errores.
+- Guardar primero e interpretar después, en la misma petición. El texto se guarda ya como `POR_REVISAR`, en su propia transacción, y cambia al interpretarlo: si el parser falla o el servidor se detiene, sigue a la vista. Sin reintentos ni cola de errores.
 - Un parser independiente por banco, con sus propias pruebas.
-- Ignorar compras rechazadas y cualquier movimiento que no sea compra o devolución.
+- Ignorar compras rechazadas y cualquier movimiento que no sea compra o devolución, solo si el parser los reconoce con certeza. Lo desconocido queda `POR_REVISAR`.
 - Tarjeta no registrada: `POR_REVISAR`, para no mezclar débito.
 - Moneda extranjera sin monto en pesos: `POR_REVISAR`.
 - El texto original se borra a los 30 días. De la tarjeta, solo la terminación (3 dígitos en Banamex, 4 en Banorte).
@@ -478,7 +478,7 @@ Principio: **primero reglas, IA solo cuando hace falta**.
 |---|---|---|
 | Categorizador | El comercio es nuevo | Una categoría de la lista permitida y confianza |
 
-Cada comercio se consulta una sola vez y su respuesta se guarda. Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
+Cada comercio se consulta una sola vez y su respuesta se guarda. Un fallo no cuenta como respuesta: la siguiente compra de ese comercio vuelve a preguntar. **[Propuesto]** Guardarla en `merchant_rules`, distinguiendo lo que eligió la IA de lo que eligió el usuario. Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
 
 **[Decidido]** No hay agente extractor: lo que el parser no reconoce queda `POR_REVISAR` y lo completa el usuario.
 
@@ -535,7 +535,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado y compra original |
 | `transaction_changes` | Historial de ediciones |
 | `installment_plans` | Plazo. Las mensualidades se calculan, no se guardan |
-| `merchant_rules` | Categoría elegida por el usuario para cada comercio |
+| `merchant_rules` | Categoría de cada comercio y si la eligió el usuario o la IA |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
 
@@ -733,7 +733,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 - [ ] Demo web publicado, con el botón "Simular notificación".
 - [ ] Video de un minuto en el iPhone, capturas, diagrama y README en ambos idiomas, con el enlace al demo.
 - [ ] Un escaneo base de OWASP ZAP contra el entorno desplegado, con su resultado documentado.
-- [ ] Resumen del trabajo con los agentes, a partir de `docs/ai-team.md`.
+- [ ] Resumen del trabajo con los agentes, a partir de `docs/ai-team.md`, y ADR al día.
 
 **Listo cuando:** un reclutador entiende el proyecto en un minuto y puede probar el demo desde un enlace, sin cuenta ni instalación.
 
