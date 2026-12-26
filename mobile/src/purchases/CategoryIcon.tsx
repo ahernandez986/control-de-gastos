@@ -32,7 +32,7 @@ const ICONS: Record<Category, LucideIcon> = {
   OTHER: Receipt,
 };
 
-/** Decorative: the name of the category, or that it is a refund, is always written next to it. */
+/** Decorative: VoiceOver always reads the category, and that it is a refund is always written next to it. */
 export function CategoryIcon({ category, refund = false }: { category?: Category; refund?: boolean }) {
   const Icon = refund ? Undo2 : category ? ICONS[category] : Receipt;
   return (

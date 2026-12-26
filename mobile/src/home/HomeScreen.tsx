@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { AccountSummary, CreditAccount, TransactionType } from '../api/generated';
@@ -18,7 +18,7 @@ import { ExpandableChoice } from '../ui/ExpandableChoice';
 import { totalOf } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
-import { useAnnouncement } from '../ui/useAnnouncement';
+import { announce, useAnnouncement } from '../ui/useAnnouncement';
 import { useSeen } from '../ui/useSeen';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { AccountDetails, LimitProgress, inDays } from './AccountDetails';
@@ -30,6 +30,9 @@ const SAVED_EARLIER = {
   REFUND: 'Tu devolución se guardó en un corte anterior, así que no resta al actual.',
 };
 const NO_DETAILS = 'No pudimos cargar el detalle de tu corte. Tu gasto sí está actualizado.';
+const OLD_DETAILS = 'No pudimos actualizar el detalle de tu corte. Quizá no veas lo más reciente.';
+const UPDATING = 'Actualizando tu gasto…';
+const UPDATED = 'Tu corte está actualizado.';
 const NOT_UPDATED = 'No pudimos actualizar tu gasto. Quizá no veas los últimos movimientos.';
 
 /** The purchase or the refund that brought the person here. */
@@ -53,8 +56,12 @@ interface Props {
 }
 
 /** Both answers must tell the same: one of them may have arrived before a change, or failed. */
-const agrees = ({ spent, currentPeriod }: CreditAccount, today: string, summary: AccountSummary) =>
-  summary.spent === spent && summary.today === today && summary.period.cutoff === currentPeriod.cutoff;
+const agrees = ({ spent, spendingLimit, currentPeriod }: CreditAccount, today: string, summary: AccountSummary) =>
+  summary.spent === spent &&
+  summary.today === today &&
+  summary.limit?.amount === spendingLimit &&
+  summary.period.cutoff === currentPeriod.cutoff &&
+  summary.period.paymentDue === currentPeriod.paymentDue;
 
 export function HomeScreen(props: Props) {
   const { session, accountId, saved, onAccount, onAddAccount, onCards, onTransaction, onTransactions } = props;
@@ -68,14 +75,37 @@ export function HomeScreen(props: Props) {
   const [hidden, setHidden] = useState<string[]>([]);
   const summary =
     account && data && details.summary && agrees(account, data.today, details.summary) ? details.summary : null;
-  const updating = loading || details.loading;
+  const settled = !loading && !details.loading;
+  // Both arrived, but something changed between them, such as the day or a purchase from another phone.
+  const differs = settled && !failure && !details.failed && details.summary !== null && !summary;
+  /** The one that differed, whose answer the app asks for again. Only once: after that, the person decides. */
+  const [rejected, setRejected] = useState<AccountSummary | null>(null);
+  if (differs && !rejected) {
+    setRejected(details.summary);
+  } else if (summary && rejected) {
+    setRejected(null);
+  }
+  const repeating = differs && rejected === details.summary;
+  const [retrying, setRetrying] = useState(false);
+  const updating = !settled || repeating;
   const slow = useSlow(account !== undefined && updating);
-  useAnnouncement(slow ? SLOW_MESSAGE : null);
   const outdated = !updating && (failure !== null || details.failed || !summary);
+  // The button that they pressed disappears, so VoiceOver tells what happens.
+  useAnnouncement(slow ? SLOW_MESSAGE : retrying && !updating && !outdated ? UPDATED : null);
+  const { retry: retryDetails } = details;
+  useEffect(() => {
+    if (repeating) {
+      retry();
+      void retryDetails();
+    }
+  }, [repeating, retry, retryDetails]);
   const retryBoth = () => {
+    announce(UPDATING);
+    setRetrying(true);
     retry();
-    void details.retry();
+    void retryDetails();
   };
+  const problem = failure || differs ? NOT_UPDATED : summary ? OLD_DETAILS : NO_DETAILS;
   const savedBanner = saved && !seen && (
     <Banner message={{ text: (saved.earlierPeriod ? SAVED_EARLIER : SAVED)[saved.type] }} />
   );
@@ -90,7 +120,7 @@ export function HomeScreen(props: Props) {
       {account ? (
         <ScrollView contentContainerStyle={styles.content}>
           {savedBanner}
-          <Banner message={outdated ? { text: failure ? NOT_UPDATED : NO_DETAILS, failed: true } : null} />
+          <Banner message={outdated ? { text: problem, failed: true } : null} />
           {outdated && <Button compact kind="secondary" label="Reintentar" onPress={retryBoth} />}
           {open.length > 1 && (
             <ExpandableChoice
@@ -105,16 +135,18 @@ export function HomeScreen(props: Props) {
           {updating && (
             <View style={styles.loading}>
               <ActivityIndicator accessibilityElementsHidden color={colors.primary} />
-              <Text style={[styles.note, styles.loadingText]}>{slow ? SLOW_MESSAGE : 'Actualizando tu gasto…'}</Text>
+              <Text style={[styles.note, styles.loadingText]}>{slow ? SLOW_MESSAGE : UPDATING}</Text>
             </View>
           )}
           {/* Not while it may be out of date: the person could record the same purchase again. */}
-          {!loading && !failure && account.spent === '0.00' && !summary?.latest.length && (
+          {!updating && !outdated && summary?.latest.length === 0 && account.spent === '0.00' && (
             <Text style={styles.note}>Tu corte va en ceros. Registra una compra con el botón +.</Text>
           )}
           {summary && (
             <AccountDetails
               account={account}
+              // Another account starts folded.
+              key={account.id}
               isHidden={(period) => hidden.includes(`${account.id} ${period}`)}
               onAll={() => onTransactions(account.id)}
               onHide={(period) => setHidden((current) => [...current, `${account.id} ${period}`])}

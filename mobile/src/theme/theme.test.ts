@@ -53,6 +53,10 @@ describe('theme', () => {
     expect(contrast(colors.inputBorder, colors[background])).toBeGreaterThanOrEqual(3);
   });
 
+  it.each<Color>(['primary', 'warning', 'danger'])('keeps a %s bar visible over its track', (bar) => {
+    expect(contrast(colors[bar], colors.neutralSoft)).toBeGreaterThanOrEqual(3);
+  });
+
   it('loads every weight that the text styles use', () => {
     const loaded = fonts.flatMap(({ fontFamily, fontDefinitions }) =>
       fontDefinitions.map(({ weight }) => `${fontFamily} ${weight}`),
