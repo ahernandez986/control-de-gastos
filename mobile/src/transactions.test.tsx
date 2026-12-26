@@ -90,7 +90,7 @@ describe('transactions', () => {
     await press('Corte anterior');
 
     expect(await screen.findByText('11 nov a 10 dic 2026')).toBeTruthy();
-    expect(screen.getByText('No hay compras en este corte.')).toBeTruthy();
+    expect(screen.getByText('No hay movimientos en este corte.')).toBeTruthy();
     expect(screen.queryByText('Café Ejemplo')).toBeNull();
     await press('Corte siguiente');
     expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
@@ -117,7 +117,7 @@ describe('transactions', () => {
     await press('Categoría: Todas las categorías');
     await choose('Categoría: Sin categoría');
 
-    expect(await screen.findByText('Ninguna compra coincide con los filtros.')).toBeTruthy();
+    expect(await screen.findByText('Ningún movimiento coincide con los filtros.')).toBeTruthy();
     await press('Quitar filtros');
     expect(await screen.findByText('Café Ejemplo')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Quitar filtros' })).toBeNull();
@@ -199,7 +199,7 @@ describe('transactions', () => {
     });
     await open('/transactions');
     expect(await screen.findByText(text)).toBeTruthy();
-    expect(screen.queryByText('No hay compras en este corte.')).toBeNull();
+    expect(screen.queryByText('No hay movimientos en este corte.')).toBeNull();
     answer(listOf(banamex), listed([bought]));
     await press('Reintentar');
     expect(await screen.findByText('Café Ejemplo')).toBeTruthy();

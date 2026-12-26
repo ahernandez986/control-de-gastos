@@ -1,4 +1,13 @@
-import type { Category, CreditAccount, CreditAccountList, CreditCard, NewTransaction, Transaction } from '../api/generated';
+import type {
+  Category,
+  CreditAccount,
+  CreditAccountList,
+  CreditCard,
+  LinkedTransaction,
+  NewTransaction,
+  Transaction,
+  TransactionType,
+} from '../api/generated';
 import { cardName, spokenCard } from '../cards/labels';
 import type { Option } from '../ui/Choice';
 import { parseAmount } from '../ui/money';
@@ -28,6 +37,12 @@ export interface PurchaseForm {
 export type PurchaseErrors = Partial<Record<'amount' | 'merchant', string>>;
 
 export const EMPTY_PURCHASE: PurchaseForm = { amount: '', merchant: '', payment: null, date: null, category: 'NONE' };
+
+/** What the server says when a purchase and its refunds would no longer match. */
+export const REFUND_PROBLEMS: Record<string, string> = {
+  '/problems/refund-exceeds-purchase': 'Las devoluciones no pueden sumar más que la compra.',
+  '/problems/refund-before-purchase': 'La devolución no puede ser anterior a su compra.',
+};
 
 export const MERCHANT_NOT_ALLOWED = 'Escribe el comercio sin números de tarjeta.';
 
@@ -100,13 +115,28 @@ export function purchaseChoices(
   return { payments, payment, today, first, date, valid: !account || (date >= first && date <= today) };
 }
 
-/** A purchase that already exists, to edit it. */
-export const formOf = ({ accountId, cardId, amount, merchant, date, category }: Transaction): PurchaseForm => ({
+/** A refund stays in the account of its purchase, and is not before it. */
+export function refundChoices(
+  data: CreditAccountList,
+  form: PurchaseForm,
+  accountId: string,
+  purchase: LinkedTransaction,
+): PurchaseChoices {
+  const accounts = data.accounts.filter(({ id }) => id === accountId);
+  const choices = purchaseChoices({ ...data, accounts }, form, null);
+  const { today, date } = choices;
+  // The account started before its purchase.
+  return { ...choices, first: purchase.date, valid: date >= purchase.date && date <= today };
+}
+
+/** A purchase or a refund that already exists, to edit it. */
+export const formOf = ({ accountId, cardId, amount, merchant, date, category, purchaseId }: Transaction): PurchaseForm => ({
   amount,
   merchant,
   payment: valueOf(accountId, cardId),
   date,
-  category: category ?? 'NONE',
+  // The one of a linked refund is of its purchase.
+  category: (!purchaseId && category) || 'NONE',
 });
 
 export const accountOf = (payment: string): string => payment.split('/')[0]!;
@@ -125,14 +155,22 @@ export function validate({ amount, merchant }: PurchaseForm): PurchaseErrors {
   return errors;
 }
 
+export type Kind = Required<Pick<NewTransaction, 'type'>> & Pick<NewTransaction, 'purchaseId'>;
+
 /** Only for a form without errors, with its card and its date. */
-export const toRequest = (form: PurchaseForm, payment: string, date: string, requestId: string): NewTransaction => ({
+export const toRequest = (form: PurchaseForm, payment: string, date: string, requestId: string, kind: Kind): NewTransaction => ({
   requestId,
+  ...kind,
   ...valuesOf(form, payment, date),
 });
 
+export type Values = Omit<NewTransaction, 'requestId' | 'type' | 'purchaseId'>;
+
+/** Both words are feminine, so the rest of a sentence never changes. */
+export const nounOf = (type: TransactionType): string => (type === 'REFUND' ? 'devolución' : 'compra');
+
 /** Every value of a purchase, which is what an edit sends. */
-export function valuesOf(form: PurchaseForm, payment: string, date: string): Omit<NewTransaction, 'requestId'> {
+export function valuesOf(form: PurchaseForm, payment: string, date: string): Values {
   const [accountId, cardId] = payment.split('/');
   return {
     accountId: accountId!,

@@ -20,7 +20,7 @@ import { describeFailure } from './failures';
 import { useDeleteAccount } from './useDeleteAccount';
 
 const DELETED: { icon: LucideIcon; text: string }[] = [
-  { icon: CreditCard, text: 'Tus cuentas de crédito, tarjetas y compras' },
+  { icon: CreditCard, text: 'Tus cuentas de crédito, tarjetas, compras y devoluciones' },
   { icon: Smartphone, text: 'Todas tus sesiones, en todos tus dispositivos' },
   { icon: Shield, text: 'Tu perfil y tu actividad de seguridad' },
 ];

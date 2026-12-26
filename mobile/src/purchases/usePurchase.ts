@@ -8,9 +8,9 @@ import {
   listCreditAccounts,
   updateTransaction,
   type CreditAccountList,
-  type NewTransaction,
   type Transaction,
   type TransactionDetail,
+  type TransactionType,
 } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
@@ -18,11 +18,14 @@ import { dateRange } from '../ui/dates';
 import { announce } from '../ui/useAnnouncement';
 import {
   MERCHANT_NOT_ALLOWED,
+  REFUND_PROBLEMS,
   formOf,
+  nounOf,
   validate,
   valuesOf,
   type PurchaseErrors,
   type PurchaseForm,
+  type Values,
 } from './purchaseForm';
 
 type State =
@@ -32,12 +35,11 @@ type State =
   /** Another device deleted it. */
   | { name: 'gone' };
 
-type Values = Omit<NewTransaction, 'requestId'>;
-
 const SAVED = 'Tu cambio se guardó.';
-const CHANGED =
-  'Esta compra cambió en otro dispositivo. Te mostramos los datos actuales; tu cambio no se guardó.';
-const NOT_DELETED = 'Esta compra cambió en otro dispositivo. Te mostramos los datos actuales; no se borró.';
+const changed = (noun: string) =>
+  `Esta ${noun} cambió en otro dispositivo. Te mostramos los datos actuales; tu cambio no se guardó.`;
+const notDeleted = (noun: string) =>
+  `Esta ${noun} cambió en otro dispositivo. Te mostramos los datos actuales; no se borró.`;
 /** The first attempt arrived, but the person changed something before trying again. */
 const EARLIER_SAVED =
   'Tu intento anterior sí se guardó, pero este no. Revisa los datos actuales y vuelve a hacer el cambio.';
@@ -45,15 +47,18 @@ const NOT_CHECKED = 'No pudimos comprobar si tu cambio se guardó. Inténtalo de
 const UNCERTAIN = 'El servidor no respondió, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
 const UNCERTAIN_DELETION = 'El servidor no respondió, así que no sabemos si se borró. Inténtalo de nuevo.';
 const NOT_SAVED = 'El servidor no pudo guardar el cambio. Inténtalo de nuevo en unos minutos.';
-const DELETION_FAILED = 'El servidor no pudo borrar la compra. Inténtalo de nuevo en unos minutos.';
-const NOT_DELETED_OR_LOADED =
-  'Esta compra cambió en otro dispositivo y no se borró. No pudimos cargar los datos actuales. Inténtalo de nuevo.';
+const deletionFailed = (noun: string) => `El servidor no pudo borrar la ${noun}. Inténtalo de nuevo en unos minutos.`;
+const notDeletedOrLoaded = (noun: string) =>
+  `Esta ${noun} cambió en otro dispositivo y no se borró. No pudimos cargar los datos actuales. Inténtalo de nuevo.`;
 const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
+const HAS_REFUNDS = 'Esta compra tiene devoluciones. Bórralas antes de borrarla o cambiarla de cuenta.';
 
 const PROBLEMS: Record<string, string> = {
   '/problems/daily-edit-limit-reached': 'Ya hiciste 5 ediciones hoy, que es el máximo. Continúa mañana.',
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
+  '/problems/purchase-has-refunds': HAS_REFUNDS,
+  ...REFUND_PROBLEMS,
 };
 
 const isSame = (transaction: Transaction, values: Values): boolean =>
@@ -62,10 +67,11 @@ const isSame = (transaction: Transaction, values: Values): boolean =>
   transaction.amount === values.amount &&
   transaction.merchant === values.merchant &&
   transaction.date === values.date &&
-  transaction.category === values.category;
+  // The one of a linked refund is of its purchase, so nobody edits it.
+  (transaction.purchaseId !== undefined || transaction.category === values.category);
 
-/** Loads one purchase, and sends its changes one at a time. `onDeleted` runs once the server confirms it. */
-export function usePurchase({ client }: Session, id: string, onDeleted: () => void) {
+/** Loads one purchase or refund, and sends its changes one at a time. `onDeleted` runs once the server confirms it. */
+export function usePurchase({ client }: Session, id: string, onDeleted: (type: TransactionType) => void) {
   const [state, setState] = useState<State>({ name: 'connecting' });
   /** Null while the person only looks at it. */
   const [form, setForm] = useState<PurchaseForm | null>(null);
@@ -118,6 +124,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
   }, []);
 
   const transaction = state.name === 'ready' ? state.detail.transaction : null;
+  const noun = nounOf(transaction?.type ?? 'PURCHASE');
 
   const edit = useCallback(() => {
     if (transaction) {
@@ -147,10 +154,10 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
       setUncertain(false);
       setForm(null);
       setMessage({
-        text: moved ? `${SAVED} La compra ahora cuenta en el corte del ${dateRange(start, cutoff)}.` : SAVED,
+        text: moved ? `${SAVED} La ${noun} ahora cuenta en el corte del ${dateRange(start, cutoff)}.` : SAVED,
       });
     },
-    [transaction],
+    [noun, transaction],
   );
 
   const save = useCallback(
@@ -206,7 +213,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
           unanswered.current = [];
           setUncertain(false);
           setForm(formOf(current.transaction));
-          setMessage({ text: earlier ? EARLIER_SAVED : CHANGED, failed: true });
+          setMessage({ text: earlier ? EARLIER_SAVED : changed(noun), failed: true });
         }
       } else if (type === '/problems/merchant-not-allowed') {
         setErrors({ merchant: MERCHANT_NOT_ALLOWED });
@@ -221,14 +228,14 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
             unanswered.current = [];
             setUncertain(false);
             setForm(formOf(current.transaction));
-            setMessage({ text: CHANGED, failed: true });
+            setMessage({ text: changed(noun), failed: true });
           }
         }
       }
       busy.current = false;
       setWorking(null);
     },
-    [client, form, id, load, message, saved, stopEditing, transaction],
+    [client, form, id, load, message, noun, saved, stopEditing, transaction],
   );
 
   const remove = useCallback(async () => {
@@ -255,18 +262,45 @@ export function usePurchase({ client }: Session, id: string, onDeleted: () => vo
     busy.current = false;
     setWorking(null);
     if (result.kind === 'ok' || (result.kind === 'error' && result.status === 404)) {
-      onDeleted();
+      onDeleted(transaction.type);
     } else if (result.kind === 'no-answer' || result.status >= 500) {
       setMessage({ text: UNCERTAIN_DELETION, failed: true });
     } else if (result.type === '/problems/transaction-changed') {
       const current = await load();
       if (current !== undefined) {
-        setMessage({ text: current ? NOT_DELETED : NOT_DELETED_OR_LOADED, failed: true });
+        setMessage({ text: (current ? notDeleted : notDeletedOrLoaded)(noun), failed: true });
       }
+    } else if (result.type === '/problems/purchase-has-refunds') {
+      // Recorded from another phone.
+      setMessage({ text: HAS_REFUNDS, failed: true });
+      void load();
     } else {
-      setMessage({ text: DELETION_FAILED, failed: true });
+      setMessage({ text: deletionFailed(noun), failed: true });
     }
-  }, [client, id, load, onDeleted, transaction]);
+  }, [client, id, load, noun, onDeleted, transaction]);
 
-  return { state, form, errors, message, working, uncertain, retry, edit, change, stopEditing, save, remove };
+  /** Instead of asking to confirm what the server would reject. */
+  const refuseDeletion = useCallback(() => {
+    setMessage({ text: HAS_REFUNDS, failed: true });
+    if (message?.text === HAS_REFUNDS) {
+      announce(HAS_REFUNDS);
+    }
+  }, [message]);
+
+  return {
+    state,
+    form,
+    errors,
+    message,
+    working,
+    uncertain,
+    retry,
+    reload: load,
+    edit,
+    change,
+    stopEditing,
+    save,
+    remove,
+    refuseDeletion,
+  };
 }

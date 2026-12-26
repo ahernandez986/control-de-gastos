@@ -8,6 +8,7 @@ import Package from 'lucide-react-native/icons/package';
 import Plane from 'lucide-react-native/icons/plane';
 import Receipt from 'lucide-react-native/icons/receipt';
 import Repeat from 'lucide-react-native/icons/repeat';
+import Undo2 from 'lucide-react-native/icons/undo-2';
 import Shirt from 'lucide-react-native/icons/shirt';
 import ShoppingCart from 'lucide-react-native/icons/shopping-cart';
 import Utensils from 'lucide-react-native/icons/utensils';
@@ -31,9 +32,9 @@ const ICONS: Record<Category, LucideIcon> = {
   OTHER: Receipt,
 };
 
-/** Decorative: the name of the category is always written next to it. */
-export function CategoryIcon({ category }: { category?: Category }) {
-  const Icon = category ? ICONS[category] : Receipt;
+/** Decorative: the name of the category, or that it is a refund, is always written next to it. */
+export function CategoryIcon({ category, refund = false }: { category?: Category; refund?: boolean }) {
+  const Icon = refund ? Undo2 : category ? ICONS[category] : Receipt;
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.box}>
       <Icon color={colors.primary} size={18} strokeWidth={2} />

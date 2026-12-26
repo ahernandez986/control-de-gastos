@@ -2,7 +2,7 @@ import CreditCard from 'lucide-react-native/icons/credit-card';
 import Receipt from 'lucide-react-native/icons/receipt';
 import { StyleSheet, Text, View } from 'react-native';
 
-import type { CreditAccountList, Transaction } from '../api/generated';
+import type { CreditAccountList, NewTransaction, Transaction, TransactionType } from '../api/generated';
 import { NoAccounts } from '../cards/NoAccounts';
 import { useAccounts } from '../cards/useAccounts';
 import { DemoBanner } from '../session/DemoBanner';
@@ -10,6 +10,7 @@ import type { Session } from '../session/session';
 import { useDemo } from '../session/SessionProvider';
 import { colors, spacing, typography } from '../theme/tokens';
 import { Button } from '../ui/Button';
+import { Choice } from '../ui/Choice';
 import { confirm } from '../ui/confirm';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
@@ -19,8 +20,13 @@ import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { PurchaseFields } from './PurchaseFields';
-import { purchaseChoices, usualPayment } from './purchaseForm';
+import { nounOf, purchaseChoices, usualPayment } from './purchaseForm';
 import { useNewPurchase } from './useNewPurchase';
+
+const TYPES = [
+  { value: 'PURCHASE' as const, label: 'Compra' },
+  { value: 'REFUND' as const, label: 'Devolución' },
+];
 
 interface Props {
   session: Session;
@@ -43,22 +49,7 @@ export function NewPurchaseScreen({ session, onSaved, onBack, onHome, onAddAccou
   const { recorded } = purchase;
 
   if (recorded !== undefined) {
-    return (
-      <Screen>
-        <DemoBanner />
-        <StatusView
-          detail={
-            recorded
-              ? `Un intento anterior sí llegó: ${pesos(recorded.amount)} en ${recorded.merchant}. Lo que cambiaste después no se guardó.`
-              : 'Un intento anterior sí llegó, con los datos que tenía en ese momento. Lo que cambiaste después no se guardó.'
-          }
-          icon={Receipt}
-          title="Esta compra ya se había guardado"
-        >
-          <Button label="Ver mi corte" onPress={onHome} />
-        </StatusView>
-      </Screen>
-    );
+    return <AlreadyRecorded onHome={onHome} recorded={recorded} type={purchase.type} />;
   }
   if (data?.accounts.some(({ archived }) => !archived)) {
     return <Form data={data} onBack={onBack} purchase={purchase} />;
@@ -84,6 +75,32 @@ export function NewPurchaseScreen({ session, onSaved, onBack, onHome, onAddAccou
   );
 }
 
+interface AlreadyRecordedProps {
+  /** Null if it is not certain which attempt arrived. */
+  recorded: NewTransaction | null;
+  type: TransactionType;
+  onHome: () => void;
+}
+
+export function AlreadyRecorded({ recorded, type, onHome }: AlreadyRecordedProps) {
+  return (
+    <Screen>
+      <DemoBanner />
+      <StatusView
+        detail={
+          recorded
+            ? `Un intento anterior sí llegó: ${pesos(recorded.amount)} en ${recorded.merchant}. Lo que cambiaste después no se guardó.`
+            : 'Un intento anterior sí llegó, con los datos que tenía en ese momento. Lo que cambiaste después no se guardó.'
+        }
+        icon={Receipt}
+        title={`Esta ${nounOf(recorded?.type ?? type)} ya se había guardado`}
+      >
+        <Button label="Ver mi corte" onPress={onHome} />
+      </StatusView>
+    </Screen>
+  );
+}
+
 interface FormProps {
   data: CreditAccountList;
   purchase: ReturnType<typeof useNewPurchase>;
@@ -91,7 +108,7 @@ interface FormProps {
 }
 
 function Form({ data, purchase, onBack }: FormProps) {
-  const { form, change, errors, message, saving, uncertain, save } = purchase;
+  const { form, type, change, changeType, errors, message, saving, uncertain, save } = purchase;
   const demo = useDemo();
   const slow = useSlow(saving);
   const choices = purchaseChoices(data, form, usualPayment(data));
@@ -110,15 +127,22 @@ function Form({ data, purchase, onBack }: FormProps) {
     <FormScreen busy={saving} message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} onBack={leave}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
-          Nueva compra
+          Nueva {nounOf(type)}
         </Text>
         {demo && <Text style={styles.lead}>Es una cuenta de prueba: usa datos inventados.</Text>}
       </View>
-      <PurchaseFields change={change} choices={choices} disabled={saving} errors={errors} form={form} />
+      <Choice
+        disabled={saving}
+        label="Tipo de movimiento"
+        onChange={changeType}
+        options={TYPES}
+        value={type}
+      />
+      <PurchaseFields type={type} change={change} choices={choices} disabled={saving} errors={errors} form={form} />
       <Button
         disabled={saving || payment === null || !valid}
         icon={<CreditCard color={colors.onPrimary} size={18} strokeWidth={2} />}
-        label={saving ? 'Guardando…' : 'Guardar compra'}
+        label={saving ? 'Guardando…' : `Guardar ${nounOf(type)}`}
         onPress={() => payment && void save(payment, date)}
       />
     </FormScreen>

@@ -18,7 +18,7 @@ import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { dateRange, dayHeading } from '../ui/dates';
 import { ExpandableChoice } from '../ui/ExpandableChoice';
-import { pesos } from '../ui/money';
+import { isNegative, pesos, spokenPesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { useAnnouncement } from '../ui/useAnnouncement';
@@ -27,6 +27,7 @@ import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { CategoryIcon } from './CategoryIcon';
 import { NO_CATEGORY } from './PurchaseFields';
 import { CATEGORIES } from './categories';
+import { nounOf } from './purchaseForm';
 import { useTransactions, type TransactionQuery } from './useTransactions';
 
 const NO_MORE = 'No pudimos cargar más movimientos. Inténtalo de nuevo.';
@@ -200,7 +201,7 @@ function Movements({ session, account, accounts, chosen, onChoose, onRetryAccoun
           {/* Not while it may be out of date. */}
           {list.count === 0 && !loading && !failure && (
             <Text style={styles.note}>
-              {filtered ? 'Ninguna compra coincide con los filtros.' : 'No hay compras en este corte.'}
+              {filtered ? 'Ningún movimiento coincide con los filtros.' : 'No hay movimientos en este corte.'}
             </Text>
           )}
           <Days account={account} list={list} onTransaction={onTransaction} />
@@ -280,15 +281,22 @@ const countOf = ({ count }: TransactionList) => (count === 1 ? '1 movimiento' : 
 
 /** For VoiceOver, after another period or filter. */
 const summaryOf = (list: TransactionList, filtered: boolean) =>
-  `${countOf(list)}, ${pesos(list.total)}${filtered ? ` de ${pesos(list.spent)}` : ''}`;
+  `${countOf(list)}, ${favorOf(list, filtered)}${spokenPesos(totalShown(list, filtered))}${filtered ? ` de ${spokenPesos(list.spent)}` : ''}`;
+
+/** The total of a whole period says that it is in favor. The one of a filter keeps its sign, to compare it. */
+const favorOf = ({ total }: TransactionList, filtered: boolean) =>
+  !filtered && isNegative(total) ? 'Saldo a favor: ' : '';
+const totalShown = ({ total }: TransactionList, filtered: boolean) =>
+  !filtered && isNegative(total) ? total.slice(1) : total;
 
 function Summary({ list, filtered }: { list: TransactionList; filtered: boolean }) {
   const largeText = useLargeText();
   return (
-    <View accessible style={[styles.summary, largeText && styles.stacked]}>
+    <View accessibilityLabel={summaryOf(list, filtered)} accessible style={[styles.summary, largeText && styles.stacked]}>
       <Text style={styles.count}>{countOf(list)}</Text>
       <Text style={styles.total}>
-        {pesos(list.total)}
+        {favorOf(list, filtered)}
+        {pesos(totalShown(list, filtered))}
         {filtered && <Text style={styles.count}> de {pesos(list.spent)}</Text>}
       </Text>
     </View>
@@ -333,25 +341,30 @@ interface RowProps {
   onPress: () => void;
 }
 
-function Row({ transaction: { merchant, amount, category, cardId }, account, divided, onPress }: RowProps) {
+function Row({ transaction: { type, merchant, amount, category, cardId }, account, divided, onPress }: RowProps) {
   const largeText = useLargeText();
   const card = account.cards.find(({ id }) => id === cardId);
-  const name = category ? CATEGORIES[category] : NO_CATEGORY;
+  const refund = type === 'REFUND';
+  const name = refund ? 'Devolución' : category ? CATEGORIES[category] : NO_CATEGORY;
   return (
     <Pressable
-      accessibilityHint="Abre la compra para verla, editarla o borrarla."
-      accessibilityLabel={[merchant, pesos(amount), name, ...(card ? [spokenCard(card)] : [])].join(', ')}
+      accessibilityHint={`Abre la ${nounOf(type)} para verla, editarla o borrarla.`}
+      accessibilityLabel={[
+        merchant,
+        ...(refund ? [`devolución de ${pesos(amount)}`] : [pesos(amount), name]),
+        ...(card ? [spokenCard(card)] : []),
+      ].join(', ')}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.row, divided && cardDivider, pressed && styles.pressed]}
     >
-      <CategoryIcon category={category} />
+      <CategoryIcon category={category} refund={refund} />
       <View style={[styles.rowContent, largeText && styles.stacked]}>
         <View style={styles.rowText}>
           <Text style={styles.merchant}>{merchant}</Text>
           <Text style={styles.detail}>{card ? `${name} · ${cardName(card)}` : name}</Text>
         </View>
-        <Text style={styles.amount}>{pesos(amount)}</Text>
+        <Text style={[styles.amount, refund && styles.refund]}>{pesos(refund ? `-${amount}` : amount)}</Text>
       </View>
     </Pressable>
   );
@@ -398,4 +411,5 @@ const styles = StyleSheet.create({
   merchant: { ...typography.bodyStrong, color: colors.text },
   detail: { ...typography.small, color: colors.textMuted },
   amount: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
+  refund: { color: colors.primary },
 });

@@ -1,4 +1,4 @@
-import { parseAmount, pesos } from './money';
+import { parseAmount, pesos, spokenPesos, totalOf } from './money';
 
 describe('money', () => {
   it.each([
@@ -25,5 +25,16 @@ describe('money', () => {
   it('separates the thousands', () => {
     expect(pesos('1234567.89')).toBe('$1,234,567.89');
     expect(pesos('150.00')).toBe('$150.00');
+  });
+
+  it('tells a negative total with a sign, and to VoiceOver with a word', () => {
+    expect(pesos('-1250.00')).toBe('−$1,250.00');
+    expect(pesos('-150.00')).toBe('−$150.00');
+    expect(spokenPesos('-1250.00')).toBe('menos $1,250.00');
+  });
+
+  it('calls a negative period a balance in favor, and zero a spending', () => {
+    expect(totalOf('-1250.00')).toEqual({ label: 'Saldo a favor del corte', amount: '$1,250.00' });
+    expect(totalOf('0.00')).toEqual({ label: 'Gasto del corte', amount: '$0.00' });
   });
 });

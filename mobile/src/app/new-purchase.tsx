@@ -15,8 +15,8 @@ export default function NewPurchase() {
     }
     router.navigate({ pathname: tab, params });
   };
-  const toPurchase = ({ id, accountId }: Transaction, earlierPeriod: boolean) =>
-    toTab('/', { accountId, savedId: id, earlier: earlierPeriod ? 'yes' : 'no' });
+  const toPurchase = ({ id, type, accountId }: Transaction, earlierPeriod: boolean) =>
+    toTab('/', { accountId, savedId: id, savedType: type, earlier: earlierPeriod ? 'yes' : 'no' });
   return session ? (
     <NewPurchaseScreen
       onAddAccount={() => router.push('/new-account')}

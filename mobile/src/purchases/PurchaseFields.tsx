@@ -2,6 +2,7 @@ import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import type { TransactionType } from '../api/generated';
 import { options } from '../cards/labels';
 import { colors, spacing, typography } from '../theme/tokens';
 import { Card } from '../ui/Card';
@@ -12,7 +13,14 @@ import { ExpandableChoice } from '../ui/ExpandableChoice';
 import { TextField } from '../ui/TextField';
 import { useAnnouncement } from '../ui/useAnnouncement';
 import { CATEGORIES } from './categories';
-import { MAX_MERCHANT, type PurchaseChoices, type PurchaseErrors, type PurchaseForm } from './purchaseForm';
+import {
+  MAX_MERCHANT,
+  REFUND_PROBLEMS,
+  nounOf,
+  type PurchaseChoices,
+  type PurchaseErrors,
+  type PurchaseForm,
+} from './purchaseForm';
 
 const OTHER = 'other';
 
@@ -24,10 +32,14 @@ interface Props {
   errors: PurchaseErrors;
   change: (changes: Partial<PurchaseForm>) => void;
   disabled: boolean;
+  /** By default, a purchase. */
+  type?: TransactionType;
+  /** A refund with its purchase, which has the category. */
+  linked?: boolean;
 }
 
-/** What a purchase has, to record it or to edit it. */
-export function PurchaseFields({ form, choices, errors, change, disabled }: Props) {
+/** What a purchase or a refund has, to record it or to edit it. */
+export function PurchaseFields({ form, choices, errors, change, disabled, type = 'PURCHASE', linked = false }: Props) {
   const [calendar, setCalendar] = useState(false);
   const { payments, payment, today, first, date, valid } = choices;
   const yesterday = addDays(today, -1);
@@ -36,7 +48,12 @@ export function PurchaseFields({ form, choices, errors, change, disabled }: Prop
     ...(yesterday >= first ? [{ value: yesterday, label: 'Ayer' }] : []),
     ...(yesterday > first ? [{ value: OTHER, label: 'Otra fecha' }] : []),
   ];
-  const problem = valid ? null : `Esta cuenta empieza el ${calendarDate(first)}. Elige otra fecha.`;
+  const problem = valid
+    ? null
+    : linked
+      ? REFUND_PROBLEMS['/problems/refund-before-purchase']!
+      : `Esta cuenta empieza el ${calendarDate(first)}. Elige otra fecha.`;
+  const dateName = `Fecha de la ${nounOf(type)}`;
   useAnnouncement(problem);
   const usual = days.find(({ value }) => value === date);
   const another = payment !== null && valid && (!usual || (calendar && days.length > 2));
@@ -86,12 +103,12 @@ export function PurchaseFields({ form, choices, errors, change, disabled }: Prop
           value={another ? OTHER : (usual?.value ?? null)}
         />
         {/* Also for "Hoy": the form may have been open since yesterday. */}
-        {valid && <Text style={styles.lead}>Fecha de la compra: {calendarDate(date)}</Text>}
+        {valid && <Text style={styles.lead}>{dateName}: {calendarDate(date)}</Text>}
         {another && (
           <DatePicker
             disabled={disabled}
             first={first}
-            label="Fecha de la compra"
+            label={dateName}
             last={today}
             onChange={(day) => change({ date: day })}
             value={date}
@@ -103,14 +120,16 @@ export function PurchaseFields({ form, choices, errors, change, disabled }: Prop
             <Text style={styles.problemText}>{problem}</Text>
           </View>
         )}
-        <ExpandableChoice
-          disabled={disabled}
-          label="Categoría (opcional)"
-          onChange={(category) => change({ category })}
-          options={[{ value: 'NONE' as const, label: NO_CATEGORY }, ...options(CATEGORIES)]}
-          placeholder={NO_CATEGORY}
-          value={form.category}
-        />
+        {!linked && (
+          <ExpandableChoice
+            disabled={disabled}
+            label="Categoría (opcional)"
+            onChange={(category) => change({ category })}
+            options={[{ value: 'NONE' as const, label: NO_CATEGORY }, ...options(CATEGORIES)]}
+            placeholder={NO_CATEGORY}
+            value={form.category}
+          />
+        )}
       </View>
     </Card>
   );
