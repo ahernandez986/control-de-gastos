@@ -1,5 +1,104 @@
 # Changelog
 
+## [0.18.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.17.2...v0.18.0) (2026-12-26)
+
+
+### Features
+
+* **api:** define confirmed cutoffs and purchases moved by hand ([cedc618](https://github.com/ahernandez986/control-de-gastos/commit/cedc6180d7707f7842c21347af8c8358926da525))
+* **api:** define how to list, edit and delete transactions ([6685282](https://github.com/ahernandez986/control-de-gastos/commit/6685282548aee01b011f855aa5d81d8915a981f7))
+* **api:** define refunds and their purchase ([371abac](https://github.com/ahernandez986/control-de-gastos/commit/371abacbe014bb8f775a739e30572d8c0fa67823))
+* **api:** describe how a purchase is recorded ([d44bbff](https://github.com/ahernandez986/control-de-gastos/commit/d44bbffe0f9821126c2f0b7906f188f5ded054da))
+* **api:** describe how accounts and cards change ([54892da](https://github.com/ahernandez986/control-de-gastos/commit/54892daad56b30f8f3ebcf7952aaabcc925ca30c))
+* **api:** describe the credit accounts ([cdc2380](https://github.com/ahernandez986/control-de-gastos/commit/cdc23808f1eaef9bd15ff98edf95b4113a183b5b))
+* **auth:** publish version 3 of the privacy notice ([3c6adf4](https://github.com/ahernandez986/control-de-gastos/commit/3c6adf4bad8f99180419c5d0aaa868e4cd3a77ba)), closes [#109](https://github.com/ahernandez986/control-de-gastos/issues/109)
+* calculate the statement periods of an account ([422559d](https://github.com/ahernandez986/control-de-gastos/commit/422559d8c3a57ae12f8b9c5a54d88186362c84a8))
+* **cards:** create and list credit accounts ([1428931](https://github.com/ahernandez986/control-de-gastos/commit/1428931b3aef96bd5c6058834514af6a5136e8ed))
+* **cards:** edit, archive and replace accounts and cards ([974003f](https://github.com/ahernandez986/control-de-gastos/commit/974003ffc422d29c7ef6a064ed51c64a5c2f33bc))
+* **demo:** start with invented accounts and transactions ([fe39aef](https://github.com/ahernandez986/control-de-gastos/commit/fe39aef6627061c8cf5aaecc2b4aca7ff36452f3))
+* **mobile:** add the cards tab and the new account screens ([38ea61f](https://github.com/ahernandez986/control-de-gastos/commit/38ea61f01c643e4b7a8dd0fcb31ed776d901eeb6))
+* **mobile:** complete the home screen ([57edde1](https://github.com/ahernandez986/control-de-gastos/commit/57edde1cc3062065e1744d3df23ccfeb3fca2590))
+* **mobile:** confirm the real cutoff and move purchases ([2932154](https://github.com/ahernandez986/control-de-gastos/commit/2932154e802d6cfaeb18ee2adad18720099b2413))
+* **mobile:** edit, archive and replace accounts and cards ([c22c29b](https://github.com/ahernandez986/control-de-gastos/commit/c22c29b6cb2a329a6d4cae2fb0cd1acf01ed6092))
+* **mobile:** list, edit and delete purchases ([972296c](https://github.com/ahernandez986/control-de-gastos/commit/972296c0937f86e110b9b2e618a238318c1d6d7f))
+* **mobile:** record a purchase and show the spending of the period ([b963c14](https://github.com/ahernandez986/control-de-gastos/commit/b963c14a8f5fa1bef21e7c8a51a2f562d5dc8609))
+* **mobile:** record refunds and show balances in favor ([85b55ad](https://github.com/ahernandez986/control-de-gastos/commit/85b55add7d5b9d8acc1586291b71341300bbb3d7))
+* **transactions:** confirm the real cutoff and move purchases ([9bc327c](https://github.com/ahernandez986/control-de-gastos/commit/9bc327c6e3e3c046006450c97b939cdab29130be))
+* **transactions:** list, edit and delete purchases with their history ([7894a5d](https://github.com/ahernandez986/control-de-gastos/commit/7894a5d604ff6257826e9ece60b96a50a9bcd630))
+* **transactions:** record purchases and add up each period ([12741c3](https://github.com/ahernandez986/control-de-gastos/commit/12741c3aad079ff0e554ed013ba9feee495bd26d))
+* **transactions:** record refunds, alone or with their purchase ([1bb0092](https://github.com/ahernandez986/control-de-gastos/commit/1bb0092991b7f87c63433576958574b3050f4718))
+* **transactions:** summarize the open period of an account ([247398c](https://github.com/ahernandez986/control-de-gastos/commit/247398cb988c8d553b95d6774b3d60d2a9d577d2))
+
+
+### Bug fixes
+
+* **auth:** tell what backups keep and what a card with transactions keeps ([1cf8489](https://github.com/ahernandez986/control-de-gastos/commit/1cf8489b1dd9f3b1cbaeb3f3997e1d043281a77c))
+* **cards:** list from one view of the data and reject more expiry dates ([88402db](https://github.com/ahernandez986/control-de-gastos/commit/88402dbabd8cac2a5e679985b5b6f24f6c5f9929))
+* **demo:** charge the invented subscription once a month ([6a656d7](https://github.com/ahernandez986/control-de-gastos/commit/6a656d75276263550b1386b330f36a2204ad86b4))
+* keep the next cutoffs right after a confirmed one ([5c0a1a1](https://github.com/ahernandez986/control-de-gastos/commit/5c0a1a193e1ae69205f30c15b4599922cff91f64))
+* **mobile:** avoid recording a purchase twice after a lost answer ([ccf62ed](https://github.com/ahernandez986/control-de-gastos/commit/ccf62ed30283c4b86857476e26e85e6480426c02))
+* **mobile:** center the add button of the tab bar ([6f568db](https://github.com/ahernandez986/control-de-gastos/commit/6f568db3bd71a1a3665efd796315b8491a038fce))
+* **mobile:** confirm saved refunds and explain changed purchases ([ebb6185](https://github.com/ahernandez986/control-de-gastos/commit/ebb61854b46ca2adca16308bdeebf7c4e86ac6fd))
+* **mobile:** explain lost answers and where each purchase went ([eb3a46a](https://github.com/ahernandez986/control-de-gastos/commit/eb3a46ad2159a118b00083652e2e1d4156e9d6d4))
+* **mobile:** keep the arrows and warn about uncertain edits ([b9f594c](https://github.com/ahernandez986/control-de-gastos/commit/b9f594ca6becd4685d40efd75ed3fe8ebc804ac2))
+* **mobile:** never show a summary that does not match the account ([dad0679](https://github.com/ahernandez986/control-de-gastos/commit/dad0679b2e7de91edcfcd73dc001b8a0b0ddff1f))
+* **mobile:** never show an outdated empty list and explain each step of the form ([faf3769](https://github.com/ahernandez986/control-de-gastos/commit/faf37693d9bf51b6b0ba550711bc3904a07ae11b))
+* **mobile:** tell what was saved when an answer is lost ([aa5599f](https://github.com/ahernandez986/control-de-gastos/commit/aa5599fc369cc69315ddea20825a0ea1a321c5ce))
+* tell a moved cutoff from a transition one ([dc634c7](https://github.com/ahernandez986/control-de-gastos/commit/dc634c7184544e2ecf7061bebc533cc857007fd0))
+* **transactions:** never print the category of a transaction ([c327663](https://github.com/ahernandez986/control-de-gastos/commit/c3276632f162c1a0d9f1a95f0c968bcd70db7b0a))
+* **transactions:** reject distant dates before looking for their period ([14829b2](https://github.com/ahernandez986/control-de-gastos/commit/14829b2567931b7ef4186c6c3e27833af6ccbd87))
+* **transactions:** show every purchase moved by hand that a cutoff affects ([ad2de32](https://github.com/ahernandez986/control-de-gastos/commit/ad2de328851451dd69d928afb6f3b5844ae3b27c))
+
+
+### Documentation
+
+* correct how each bank moves its cutoff ([d092dd0](https://github.com/ahernandez986/control-de-gastos/commit/d092dd059e2409d160831c2e76f7a0008df32810))
+* describe purchases in the threat model and the design guide ([f42bb02](https://github.com/ahernandez986/control-de-gastos/commit/f42bb0239ab41456e575001e17fac06950ccbfbd))
+* describe the confirmed cutoffs and how to try them ([910ea72](https://github.com/ahernandez986/control-de-gastos/commit/910ea725726e8e4f531a4599033f002c9170aff3))
+* describe the edits of purchases in the threat model and the design guide ([77073e6](https://github.com/ahernandez986/control-de-gastos/commit/77073e620a0278bc6a4c7111b7ecb4e76013127f))
+* describe the home screen and how to try it ([d88c6d6](https://github.com/ahernandez986/control-de-gastos/commit/d88c6d64615ee9b14ba32decb5c58362cfc9da76))
+* describe the refunds in the threat model and the design guide ([6f18c86](https://github.com/ahernandez986/control-de-gastos/commit/6f18c864a9b86459e81af74d0b83c42a4b9755c3))
+* explain confirmed cutoffs and late calendars ([5278835](https://github.com/ahernandez986/control-de-gastos/commit/52788355b67ad43b6533f24aecd543effc7e7695))
+* explain how accounts and cards change ([af0299e](https://github.com/ahernandez986/control-de-gastos/commit/af0299e557e87d1bcaafb6db2339fd11a43a9af2))
+* explain how the credit accounts are protected ([b69eda8](https://github.com/ahernandez986/control-de-gastos/commit/b69eda83e1fb5e460fc10876a5ebb62137a8838b))
+* explain transition cutoffs and their review ([02e7b74](https://github.com/ahernandez986/control-de-gastos/commit/02e7b743d2307efdcf2cc4ab78940a404fcec021))
+* keep every captured text in sight until it is read ([a35f8d4](https://github.com/ahernandez986/control-de-gastos/commit/a35f8d4c5157f122f6b33a7908438d3fa91f9270))
+* propose calculated and numbered periods ([952c505](https://github.com/ahernandez986/control-de-gastos/commit/952c5054afb601c3d6077f91e7528232513de415))
+* record the limit of the bodies and what a name can still hide ([eb2e13b](https://github.com/ahernandez986/control-de-gastos/commit/eb2e13b242932d858d1534734d7b95842b3df5be))
+* record the review of the privacy notice ([2dbd296](https://github.com/ahernandez986/control-de-gastos/commit/2dbd2969a700635fb29b0e86411a4c1c722de8a2))
+* record the review of the statement periods ([1f964f3](https://github.com/ahernandez986/control-de-gastos/commit/1f964f3ef01541026e977fa8674871261a556a01))
+* record the reviews of the account changes ([6627ac3](https://github.com/ahernandez986/control-de-gastos/commit/6627ac328fc5810ae1be0bce56ef24068eedcae4))
+* record the reviews of the confirmed cutoffs ([ad28610](https://github.com/ahernandez986/control-de-gastos/commit/ad286107c7c9af2d0d02f9ab4922e1d94234a8ab))
+* record the reviews of the credit accounts ([0fc556e](https://github.com/ahernandez986/control-de-gastos/commit/0fc556e75ea0f9d0383bf41a8a919e7065a10407))
+* record the reviews of the edits of purchases ([4d3b268](https://github.com/ahernandez986/control-de-gastos/commit/4d3b2687f73c014d4a5b79c6e3bea508e5fb88d1))
+* record the reviews of the home screen ([eae09aa](https://github.com/ahernandez986/control-de-gastos/commit/eae09aab22198139a27574fa516e94c53080c5aa))
+* record the reviews of the purchases ([00bec8b](https://github.com/ahernandez986/control-de-gastos/commit/00bec8b02c33823bd7b3195ba8752d724b56b9eb))
+* record the reviews of the refunds ([f5cc354](https://github.com/ahernandez986/control-de-gastos/commit/f5cc354334a41d2c173cadcc3bb47a81c46d468c))
+* record the rules broken on purpose ([65b3616](https://github.com/ahernandez986/control-de-gastos/commit/65b36168d3763e79059f3be9a9ddd7afe4cf468e))
+* record version 3 of the privacy notice ([e7293a9](https://github.com/ahernandez986/control-de-gastos/commit/e7293a9305b0c1b62504ef9d784fd629c9ed7855))
+* simplify the scope of phases 4 to 7 ([971f492](https://github.com/ahernandez986/control-de-gastos/commit/971f49288420eccd5f70afef029536026d6978a3))
+
+
+### Refactoring
+
+* **cards:** compare amounts by value and endings without a pattern ([1560714](https://github.com/ahernandez986/control-de-gastos/commit/1560714c4cf58ada985787ad77ef3c98cff61938))
+* **transactions:** call movement what will also be a refund ([3264d22](https://github.com/ahernandez986/control-de-gastos/commit/3264d2206ab48ef60ff74c52ac45b0c2c202528d))
+* **transactions:** find the purchase of a refund without a null ([67abe23](https://github.com/ahernandez986/control-de-gastos/commit/67abe2320d018392084f5b8ba528a16fcb9632fe))
+
+
+### Tests
+
+* **auth:** check that the notice is the newest version ([27dd05a](https://github.com/ahernandez986/control-de-gastos/commit/27dd05a4e7a992730d6f1ea49b4c9cfc65b8f181))
+* **cards:** tell apart which card has transactions ([5d5b962](https://github.com/ahernandez986/control-de-gastos/commit/5d5b9625170f7e634ade7e1f71240edef3acd4ec))
+* declare the new routes and tables ([7b0ff93](https://github.com/ahernandez986/control-de-gastos/commit/7b0ff93611f363531d22676d61dc9cfbe8af9c74))
+* **mobile:** check that a complete period is not called partial ([4f5e345](https://github.com/ahernandez986/control-de-gastos/commit/4f5e34511d8108ae8cdea30959314857c3f4933a))
+* **mobile:** check that an accepted notice is not asked again ([89187c1](https://github.com/ahernandez986/control-de-gastos/commit/89187c11b784d86e67831633cc23fe0d317dfe2c))
+* **transactions:** a deleted purchase gives back its edits of the day ([16bf29d](https://github.com/ahernandez986/control-de-gastos/commit/16bf29dc085836559868815123ed5c3b01e6d5a6))
+* **transactions:** check that nothing of another person counts in a summary ([9ce05cd](https://github.com/ahernandez986/control-de-gastos/commit/9ce05cde96d77f38a9056f38f43b2a804e775bc0))
+* **transactions:** cover the first day near the cutoff ([3a95cc3](https://github.com/ahernandez986/control-de-gastos/commit/3a95cc343116a5192f5b7d60230b9e8c54d9de74))
+* **transactions:** cover the order of a day and the edits of a night ([171a865](https://github.com/ahernandez986/control-de-gastos/commit/171a865d6994feaa7b127263602d6a07fd54e679))
+* **transactions:** expect the mark of the purchases moved by hand ([6b0fb23](https://github.com/ahernandez986/control-de-gastos/commit/6b0fb23536702da4d442187407c3cb113423570d))
+
 ## [0.17.2](https://github.com/ahernandez986/control-de-gastos/compare/v0.17.1...v0.17.2) (2026-12-23)
 
 
