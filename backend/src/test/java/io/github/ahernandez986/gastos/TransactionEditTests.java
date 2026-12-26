@@ -185,7 +185,8 @@ class TransactionEditTests extends CreditAccountApi {
 				changes(1, second.get("id"), null, "99.50", " Café Luna ", TODAY)));
 
 		assertThat(edited.get("transaction")).isEqualTo(Map.of("id", id, "version", 2L, "type", "PURCHASE", "accountId",
-				second.get("id"), "amount", "99.50", "merchant", "Café Luna", "date", TODAY, "periodNumber", 1L));
+				second.get("id"), "amount", "99.50", "merchant", "Café Luna", "date", TODAY, "periodNumber", 1L,
+				"movedByHand", false));
 		assertThat(history(edited)).containsExactlyInAnyOrder(
 				change("ACCOUNT", first.get("id"), second.get("id")), change("CARD", cardId(first, 0), null),
 				change("AMOUNT", "142.00", "99.50"), change("MERCHANT", MERCHANT, "Café Luna"),
