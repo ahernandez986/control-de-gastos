@@ -29,6 +29,13 @@ public interface AccountCutoffs {
 	 * @param moved the days until today that are now in another period, in order
 	 */
 	record CutoffChange(AccountPeriod period, int openPeriod, List<MovedDays> moved) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "CutoffChange";
+		}
+
 	}
 
 	/** Both ends are included. */

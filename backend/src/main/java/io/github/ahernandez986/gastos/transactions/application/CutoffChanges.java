@@ -43,8 +43,15 @@ public class CutoffChanges {
 	public record Target(UUID userId, UUID sessionId, UUID accountId, int period, int version) {
 	}
 
-	/** @param movedByHand the ones that the person moved into that period or out of it */
+	/** @param movedByHand into that period or out of it, or whose date is now in another one */
 	public record Result(AccountPeriod period, Relocations relocated, List<Stored> movedByHand) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Result";
+		}
+
 	}
 
 	/**
@@ -66,7 +73,8 @@ public class CutoffChanges {
 		}
 		return new Result(change.period(),
 				transactions.relocated(userId, accountId, change.moved(), MAX_LISTED),
-				transactions.movedTo(userId, accountId, List.of(target.period(), target.period() + 1), MAX_LISTED));
+				transactions.movedByHand(userId, accountId, List.of(target.period(), target.period() + 1), change.moved(),
+						MAX_LISTED));
 	}
 
 }

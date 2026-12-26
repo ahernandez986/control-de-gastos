@@ -12,6 +12,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import io.github.ahernandez986.gastos.cards.AccountCutoffs.MovedDays;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
@@ -172,17 +174,24 @@ class JdbcTransactionStore implements TransactionStore {
 	}
 
 	@Override
-	public List<Stored> movedTo(UUID userId, UUID accountId, List<Integer> periods, int limit) {
+	public List<Stored> movedByHand(UUID userId, UUID accountId, List<Integer> periods, List<MovedDays> days,
+			int limit) {
 		return jdbc.sql("""
 				SELECT t.*, p.category AS purchase_category FROM transactions t
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
-				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.moved_to_period IN (:periods)
+				WHERE t.user_id = :userId AND t.account_id = :accountId
+				  AND (t.moved_to_period IN (:periods)
+				       OR (t.moved_to_period IS NOT NULL
+				           AND EXISTS (SELECT FROM unnest(CAST(:first AS DATE[]), CAST(:last AS DATE[])) AS d (first_day, last_day)
+				                       WHERE t.date BETWEEN d.first_day AND d.last_day)))
 				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
 				LIMIT :limit
 				""")
 			.param("userId", userId)
 			.param("accountId", accountId)
 			.param("periods", periods)
+			.param("first", arrayOf(days, MovedDays::first))
+			.param("last", arrayOf(days, MovedDays::last))
 			.param("limit", limit)
 			.query((row, index) -> stored(row))
 			.list();
@@ -305,6 +314,11 @@ class JdbcTransactionStore implements TransactionStore {
 						row.getObject("date", LocalDate.class), category),
 				kind.linked() ? category(row.getString("purchase_category")) : category,
 				row.getObject("moved_to_period", Integer.class), instant(row, "created_at"));
+	}
+
+	/** ARRAY[...] does not accept an empty list. */
+	private static String arrayOf(List<MovedDays> days, Function<MovedDays, LocalDate> day) {
+		return days.stream().map(day).map(LocalDate::toString).collect(Collectors.joining(",", "{", "}"));
 	}
 
 	private static Category category(String name) {

@@ -75,6 +75,12 @@ class CutoffController {
 					result.movedByHand().stream().map(stored -> Transaction.of(stored, stored.movedToPeriod())).toList());
 		}
 
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "CutoffChange";
+		}
+
 	}
 
 	@PutMapping

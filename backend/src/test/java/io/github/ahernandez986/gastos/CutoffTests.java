@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
@@ -353,6 +354,62 @@ class CutoffTests extends CreditAccountApi {
 		assertThat(ok(get(phone, purchasePath(id(purchase)))).get("period")).extracting("number").isEqualTo(2L);
 	}
 
+	/** Months later the period to come is no longer one, so nothing rejects the change: it must be shown. */
+	@Test
+	void aCorrectionShowsAPurchaseThatIsNowFarFromTheChosenPeriod() throws Exception {
+		clock.stopAt(Instant.parse("2027-04-15T18:00:00Z"));
+		phone = signIn();
+		ok(confirm(1, 1, "2026-12-28"));
+		Map<String, Object> purchase = buy(phone, account, 0, "2.00", "2027-02-10", null);
+		ok(confirm(3, 2, "2027-02-10"));
+		ok(move(purchase, 1, true));
+		ok(remove(3, 3));
+
+		Map<String, Object> removed = ok(remove(1, 4));
+
+		assertThat(movedByHand(removed)).singleElement()
+			.satisfies(found -> assertThat(found).containsEntry("id", id(purchase)).containsEntry("periodNumber", 4L));
+	}
+
+	/** The estimate of the first one is 8 January. */
+	@Test
+	void aCutoffIsNotRemovedIfItsEstimateCrossesAConfirmedOne() throws Exception {
+		ok(confirm(1, 1, "2026-12-28"));
+		ok(confirm(2, 2, "2027-01-05"));
+
+		assertProblem(remove(1, 3), 409, "/problems/cutoff-out-of-range");
+	}
+
+	@Test
+	void aPurchaseOfAnArchivedAccountMoves() throws Exception {
+		Map<String, Object> purchase = buy(phone, account, 0, "2.00", "2027-01-08", null);
+		ok(put(phone, path(account) + "/archived", "{\"version\":1,\"archived\":true}"));
+		ok(confirm(1, 2, "2027-01-08"));
+
+		ok(move(purchase, 1, true));
+
+		assertSpent(2, "2.00");
+	}
+
+	/** Its date is before the period, so it goes last, alone in the second page. */
+	@Test
+	void thePagesIncludeWhatWasMovedByHand() throws Exception {
+		buy(phone, account, 0, "1.00", "2027-01-12", null);
+		jdbc.update("""
+				INSERT INTO transactions (id, user_id, request_id, account_id, card_id, amount, merchant, date, created_at)
+				SELECT gen_random_uuid(), user_id, gen_random_uuid(), account_id, card_id, amount, merchant, date, created_at
+				FROM transactions, generate_series(1, 99)""");
+		Map<String, Object> purchase = buy(phone, account, 0, "2.00", "2027-01-08", null);
+		ok(confirm(1, 1, "2027-01-08"));
+		ok(move(purchase, 1, true));
+
+		Map<String, Object> first = listed(phone, account, "&period=2");
+		Map<String, Object> second = listed(phone, account, "&period=2&cursor=" + first.get("nextCursor"));
+
+		assertThat(first).containsEntry("count", 101L).containsEntry("spent", "102.00");
+		assertThat(transactions(second)).extracting(CreditAccountApi::id).containsExactly(id(purchase));
+	}
+
 	// With everything else.
 
 	@Test
@@ -363,6 +420,40 @@ class CutoffTests extends CreditAccountApi {
 		phone = signIn();
 
 		assertThat(app().deleteAccount(phone, permission(phone)).statusCode()).isEqualTo(204);
+
+		assertNothingLeft();
+	}
+
+	@Test
+	void theTokenOfAClosedSessionChangesNothing() throws Exception {
+		Map<String, Object> purchase = buy(phone, account, 0, "2.00", "2027-01-08", null);
+		ok(confirm(1, 1, "2027-01-08"));
+		jdbc.update("UPDATE sessions SET revoked_at = started_at, revocation_reason = 'SIGNED_OUT'");
+
+		assertThat(confirm(1, 2, "2027-01-07").statusCode()).isEqualTo(401);
+		assertThat(remove(1, 2).statusCode()).isEqualTo(401);
+		assertThat(move(purchase, 1, true).statusCode()).isEqualTo(401);
+
+		assertThat(jdbc.queryForObject("SELECT cutoff::text FROM statement_cutoffs", String.class))
+			.isEqualTo("2027-01-08");
+		assertThat(count("transactions WHERE moved_to_period IS NOT NULL")).isZero();
+	}
+
+	/** Whoever arrives second waits, and leaves nothing behind. */
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void aSimultaneousDeletionOfTheUserLeavesNothing(boolean deletionFirst) throws Exception {
+		clock.stopAt(NOW);
+		phone = signIn();
+		String permission = permission(phone);
+		// So that its first period has closed too.
+		jdbc.update("UPDATE credit_accounts SET starts_on = '2026-10-15'");
+		jdbc.update("UPDATE cutoff_rules SET first_month = '2026-11-01'");
+		Callable<HttpResponse<String>> deletion = () -> app().deleteAccount(phone, permission);
+		Callable<HttpResponse<String>> confirmation = () -> confirm(1, 1, "2026-11-09");
+
+		assertThat(deletionFirst ? inOrder(phone, deletion, confirmation) : inOrder(phone, confirmation, deletion))
+			.isEqualTo(deletionFirst ? List.of(204, 401) : List.of(200, 204));
 
 		assertNothingLeft();
 	}

@@ -497,7 +497,6 @@ class PeriodScheduleTests {
 		assertThat(new CutoffTerms(day, NEXT_BUSINESS_DAY, paymentDays).paymentDays()).isEqualTo(paymentDays);
 	}
 
-	/** Created on its first day. */
 	/** Every day, against the period that each schedule gives it. */
 	@ParameterizedTest
 	@CsvSource({ "2, 2027-07-12", "2, 2027-07-20", "2, 2027-06-20", "1, 2027-06-17", "2, 2027-07-15" })
@@ -520,6 +519,7 @@ class PeriodScheduleTests {
 		assertThat(moved).allSatisfy(days -> assertThat(days.last()).isBeforeOrEqualTo(today));
 	}
 
+	/** Created on its first day. */
 	private static PeriodSchedule open(String startsOn, int day, CutoffType type) {
 		return PeriodSchedule.open(date(startsOn), terms(day, type), date(startsOn), CALENDAR);
 	}

@@ -102,8 +102,8 @@ public interface TransactionStore {
 	/** The ones of an account in those days, without the ones moved by hand, which stay where they are. */
 	Relocations relocated(UUID userId, UUID accountId, List<MovedDays> days, int limit);
 
-	/** The ones of an account that the person moved to any of those periods, the newest first. */
-	List<Stored> movedTo(UUID userId, UUID accountId, List<Integer> periods, int limit);
+	/** The ones of an account that the person moved to any of those periods, or from any of those days, the newest first. */
+	List<Stored> movedByHand(UUID userId, UUID accountId, List<Integer> periods, List<MovedDays> days, int limit);
 
 	/** The last period of an account with something moved by hand, or 0. */
 	int lastPeriodMovedTo(UUID userId, UUID accountId);
