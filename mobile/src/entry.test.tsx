@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import * as WebBrowser from 'expo-web-browser';
 import { Alert } from 'react-native';
 
@@ -20,21 +20,22 @@ import {
   profile,
   storeSession,
 } from './testing/app';
-import { BASE_URL, REFRESH_1, REFRESH_2, delayed, fakeServer, json, problem, tokens } from './testing/fakeServer';
+import { BASE_URL, REFRESH_1, REFRESH_2, delayed, fakeServer, json, problem, summaryOf, tokens } from './testing/fakeServer';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
 
 const DEMO = 'POST /api/v1/auth/demo';
 const EXCHANGE = 'POST /api/v1/auth/exchange';
-const LOADING = /Conectando con el servidor|El servidor está iniciando/;
+const LOADING = /Conectando con el servidor|El servidor está iniciando|Actualizando tu gasto/;
 const accounts = (spent: string) => json({ today: '2026-12-23', accounts: [{ ...banamex, spent }] });
 
 /** The person touches nothing after entering: no tab, no button. */
 const seeSpending = async (amount: string) => {
   expect(await screen.findByText(amount)).toBeTruthy();
   expect(screen.getByText(HOME)).toBeTruthy();
-  expect(screen.queryByText(LOADING)).toBeNull();
+  // The amount comes with the accounts, and the rest of the screen with the summary.
+  await waitFor(() => expect(screen.queryByText(LOADING)).toBeNull());
 };
 
 describe('Inicio loads by itself right after entering', () => {
@@ -62,6 +63,7 @@ describe('Inicio loads by itself right after entering', () => {
     await press('Probar demo sin cuenta');
     await seeSpending('$1,250.00');
     expect(to(ROUTES.accounts)).toHaveLength(1);
+    expect(to(summaryOf(banamex.id))).toHaveLength(1);
   });
 
   it('with Google', async () => {
@@ -75,6 +77,7 @@ describe('Inicio loads by itself right after entering', () => {
     await press('Continuar con Google');
     await seeSpending('$1,250.00');
     expect(to(ROUTES.accounts)).toHaveLength(1);
+    expect(to(summaryOf(banamex.id))).toHaveLength(1);
   });
 
   it('with the session of the phone', async () => {
@@ -83,6 +86,7 @@ describe('Inicio loads by itself right after entering', () => {
     await open();
     await seeSpending('$1,250.00');
     expect(to(ROUTES.accounts)).toHaveLength(1);
+    expect(to(summaryOf(banamex.id))).toHaveLength(1);
   });
 
   it('when the server takes long to answer', async () => {
@@ -120,5 +124,16 @@ describe('Inicio loads by itself right after entering', () => {
     await press('Probar demo sin cuenta');
     await seeSpending('$480.00');
     expect(to(ROUTES.accounts).map(({ authorization }) => authorization)).toEqual(['Bearer access-1', 'Bearer access-2']);
+  });
+
+  it('and no longer says that a purchase was saved after leaving and coming back', async () => {
+    storeSession();
+    server({ [ROUTES.me]: [profile()] });
+    await open({ pathname: '/', params: { savedId: 'one', savedType: 'PURCHASE' } });
+    expect(await screen.findByText('Tu compra se guardó.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: /^Tarjetas/ }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Inicio/ }));
+    await seeSpending('$1,250.00');
+    expect(screen.queryByText('Tu compra se guardó.')).toBeNull();
   });
 });
