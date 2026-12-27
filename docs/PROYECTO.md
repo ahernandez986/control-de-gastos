@@ -713,7 +713,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 3: tarjetas y movimientos manuales
 
-- [ ] Tarjetas, periodos, compras, devoluciones, edición e historial.
+- [x] Tarjetas, periodos, compras, devoluciones, edición e historial.
 
 ### Fase 4: MSI
 

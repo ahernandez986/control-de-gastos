@@ -11,7 +11,7 @@ Personal app that records credit card purchases from bank notifications and show
 
 ## Status
 
-**Phase 1, the foundation, and phase 2, the login, are complete.** The app signs in with Google or a demo, keeps the session, and shows and closes the open ones. There are no expenses to record yet: they come in phase 3. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
+**Phases 1 to 3 are complete: the foundation, the login, and cards with manual transactions.** The app signs in with Google or with a demo full of invented data. It records purchases and refunds by hand, adds them up by statement period, and warns about the spending limit, the cutoff and the payment. Interest-free installments come in phase 4 and bank notifications in phase 5. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
 
 The login is also a [template repository](https://github.com/ahernandez986/expo-spring-login-template), to start other apps with Expo and Spring Boot.
 
