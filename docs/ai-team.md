@@ -857,3 +857,5 @@ Un PR solo corre los checks que puede romper: un cambio de documentos ya no prue
 | `security` | Un falso release podía cambiar `false` por `0` en la configuración de la app, porque Python los toma como iguales | Se comparan como texto |
 | `qa` | Ninguna prueba fijaba que decide el script de `main` | Agregada |
 | `qa` | Un error del script dejaba su job en verde | Ahora se ve en rojo, y todo corre igual |
+
+<!-- Trial of the CI by areas. Never merged. -->
