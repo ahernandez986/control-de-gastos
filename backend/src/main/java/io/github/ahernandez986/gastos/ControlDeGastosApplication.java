@@ -11,3 +11,5 @@ public class ControlDeGastosApplication {
 	}
 
 }
+
+// Trial of the CI by areas. Never merged.
