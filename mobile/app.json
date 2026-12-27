@@ -3,7 +3,7 @@
     "name": "Control de Gastos",
     "slug": "control-de-gastos",
     "scheme": "controldegastos",
-    "version": "0.17.2",
+    "version": "0.18.0",
     "platforms": [
       "ios"
     ],
