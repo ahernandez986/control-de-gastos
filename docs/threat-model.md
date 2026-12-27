@@ -116,7 +116,7 @@ flowchart LR
 | I | Los datos del demo muestran algo de una persona real, o los de un demo aparecen en otro | Son textos y montos fijos e inventados, escritos en el código, y nada se copia de otro usuario. Cada demo recibe sus propias filas, con su UUID. Pruebas entre dos demos y en `IsolationTests` | Implementado (3.10) |
 | T | Inicio muestra un límite o un aviso que no corresponde al total | El servidor calcula todo con varias consultas sobre la misma versión de los datos. La app solo muestra el resumen si coincide con el total, el límite, el día y las fechas de la lista de cuentas; si no, vuelve a pedir los dos una vez y después lo dice | Implementado (3.9) |
 | I | El resumen o la cuenta que se pidió llegan a los logs o a un error | Los objetos no imprimen sus campos, y una cuenta inválida responde sin repetir lo que se mandó. La dirección solo lleva el identificador | Implementado (3.9) |
-| D | Alguien pide el resumen muchas veces | Las listas son de 3 y 10, y las frena el límite de peticiones por sesión. Riesgo restante: la respuesta está acotada, pero la lectura crece con los movimientos de la cuenta. Con 3,000 en una cuenta, la consulta de un corte tardó unos 4 ms en local ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)) | Implementado (3.9) |
+| D | Alguien pide el resumen muchas veces | Las listas son de 3 y 10, y las frena el límite de peticiones por sesión. Riesgo restante: la respuesta está acotada, pero la lectura crece con los movimientos de la cuenta. Con 3,000 en una cuenta, las consultas medidas tardaron de 4 a 14 ms en local ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)) | Implementado (3.9) |
 
 ### Captura de notificaciones (Fase 5)
 
