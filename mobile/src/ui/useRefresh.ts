@@ -1,6 +1,7 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { AppState } from 'react-native';
+
+import { useWhileFocused } from './useWhileFocused';
 
 /**
  * Runs each time that the person comes to the screen, and when the app returns to it: the day may have
@@ -8,7 +9,7 @@ import { AppState } from 'react-native';
  * @param arrive only when they come to the screen, before `load`
  */
 export function useRefresh(load: () => void, arrive?: () => void) {
-  useFocusEffect(
+  useWhileFocused(
     useCallback(() => {
       arrive?.();
       load();

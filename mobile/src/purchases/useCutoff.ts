@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { callApi } from '../api/callApi';
@@ -13,6 +12,7 @@ import {
 } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
+import { useWhileFocused } from '../ui/useWhileFocused';
 
 interface Loaded {
   account: CreditAccount;
@@ -83,7 +83,7 @@ export function useCutoff({ client }: Session, accountId: string, period: number
     return loaded;
   }, [accountId, client, period]);
 
-  useFocusEffect(
+  useWhileFocused(
     useCallback(() => {
       void load();
     }, [load]),

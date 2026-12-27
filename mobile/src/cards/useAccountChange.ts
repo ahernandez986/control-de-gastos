@@ -1,10 +1,10 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { callApi, type ApiResult } from '../api/callApi';
 import { listCreditAccounts, type CreditAccount } from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
+import { useWhileFocused } from '../ui/useWhileFocused';
 import { ALIAS_NOT_ALLOWED } from './accountForm';
 
 type State =
@@ -64,7 +64,7 @@ export function useAccountChange(session: Session, accountId: string, onSaved: (
     return { account };
   }, [accountId, client]);
 
-  useFocusEffect(
+  useWhileFocused(
     useCallback(() => {
       void load();
     }, [load]),
