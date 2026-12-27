@@ -1,6 +1,6 @@
 # ADR 0014: periodos calculados y numerados
 
-- **Estado:** propuesto
+- **Estado:** aceptado el 27 de diciembre de 2026, al cerrar la Fase 3
 - **Fecha:** 23 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 
