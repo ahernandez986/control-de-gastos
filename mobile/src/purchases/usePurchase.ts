@@ -1,4 +1,3 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 
 import { callApi } from '../api/callApi';
@@ -17,6 +16,7 @@ import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
 import { dateRange } from '../ui/dates';
 import { announce } from '../ui/useAnnouncement';
+import { useWhileFocused } from '../ui/useWhileFocused';
 import {
   MERCHANT_NOT_ALLOWED,
   REFUND_PROBLEMS,
@@ -118,7 +118,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     return detail.data;
   }, [client, id]);
 
-  useFocusEffect(
+  useWhileFocused(
     useCallback(() => {
       void load();
     }, [load]),
