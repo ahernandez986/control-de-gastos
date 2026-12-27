@@ -1143,6 +1143,78 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/transactions/{transactionId}/installment-plan:
+    put:
+      operationId: setInstallmentPlan
+      summary: Spread a purchase over months without interest, or change its term
+      description: >-
+        The first installment counts in the period of the purchase, and the others in the next ones. Moving the
+        purchase moves them too. It is not an edit, so it is not in the history and does not count for the
+        maximum of the day.
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallmentPlan'
+      responses:
+        '200':
+          description: The purchase as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/TransactionNotFound'
+        '409':
+          $ref: '#/components/responses/TransactionChangeConflict'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: removeInstallmentPlan
+      summary: Take a purchase back to a single payment
+      description: The whole amount counts in the period of the purchase again. It is not an edit.
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+        - name: version
+          in: query
+          required: true
+          description: The version of the purchase that the person saw.
+          schema:
+            $ref: '#/components/schemas/TransactionVersion'
+      responses:
+        '200':
+          description: The purchase as it is now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '404':
+          $ref: '#/components/responses/TransactionNotFound'
+        '409':
+          $ref: '#/components/responses/TransactionChangeConflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/transactions/{transactionId}/period:
     put:
       operationId: moveTransaction
@@ -1294,7 +1366,8 @@ components:
       description: >-
         The transaction changed since that version, the date is in the future or before the start of the
         account, it would move to an archived account, the user reached the maximum of edits of the day, a
-        purchase and its refunds would no longer match, or it is not near a confirmed cutoff
+        purchase and its refunds would no longer match, it is not near a confirmed cutoff, or its amount is too
+        small for that many installments
       content:
         application/problem+json:
           schema:
@@ -2093,6 +2166,17 @@ components:
         movedByHand:
           type: boolean
           description: True if the person chose its period. Otherwise it is the one of its date.
+        installments:
+          description: The months of a purchase without interest. Absent in a single payment.
+          allOf:
+            - $ref: '#/components/schemas/InstallmentMonths'
+        counted:
+          description: >-
+            What it adds to the total of its own period. Only for a purchase in installments, which counts its
+            first one, and for its refunds. The refund that completes the purchase cancels the pending
+            installments, so it subtracts only what was charged. Present in the list, the summary and the detail.
+          allOf:
+            - $ref: '#/components/schemas/TransactionTotal'
     CategoryFilter:
       type: string
       description: A category, or NONE for the transactions without one.
@@ -2134,9 +2218,89 @@ components:
         open:
           type: boolean
           description: True if today is in it, so there is no later one yet.
+    InstallmentMonths:
+      type: integer
+      enum: [3, 6, 9, 12, 18, 24]
+    InstallmentPlan:
+      type: object
+      required: [version, months]
+      properties:
+        version:
+          $ref: '#/components/schemas/TransactionVersion'
+        months:
+          $ref: '#/components/schemas/InstallmentMonths'
+    InstallmentOption:
+      type: object
+      description: One of the terms that a purchase can have, with its current amount and period.
+      required: [months, amount, lastAmount, firstCutoff, lastCutoff]
+      properties:
+        months:
+          $ref: '#/components/schemas/InstallmentMonths'
+        amount:
+          description: Every installment but the last one.
+          allOf:
+            - $ref: '#/components/schemas/TransactionAmount'
+        lastAmount:
+          description: The last installment, which adjusts the cents.
+          allOf:
+            - $ref: '#/components/schemas/TransactionAmount'
+        firstCutoff:
+          type: string
+          format: date
+          description: The end of the period of the first installment.
+        lastCutoff:
+          type: string
+          format: date
+          description: The estimated end of the period of the last installment.
+    InstallmentProgress:
+      type: object
+      required: [charged, pending, cancelled]
+      properties:
+        charged:
+          type: integer
+          description: How many installments there are until the open period, included.
+          minimum: 0
+        pending:
+          description: What the installments after the open period add up to.
+          allOf:
+            - $ref: '#/components/schemas/TransactionTotal'
+        cancelled:
+          type: integer
+          description: How many installments were cancelled because the whole purchase was refunded.
+          minimum: 0
+    EarlierInstallment:
+      type: object
+      description: The installment of this period of a purchase of an earlier one.
+      required: [number, amount, purchase]
+      properties:
+        number:
+          type: integer
+          description: Which one it is, of the installments of the purchase.
+          minimum: 2
+        amount:
+          $ref: '#/components/schemas/TransactionAmount'
+        purchase:
+          $ref: '#/components/schemas/Transaction'
+    InstallmentTotals:
+      type: object
+      description: Of every purchase in installments of the account. Absent if none is active.
+      required: [spent, pending, active]
+      properties:
+        spent:
+          description: The installments of the open period, which are already in its total.
+          allOf:
+            - $ref: '#/components/schemas/TransactionTotal'
+        pending:
+          description: The installments after the open period.
+          allOf:
+            - $ref: '#/components/schemas/TransactionTotal'
+        active:
+          type: integer
+          description: How many purchases have an installment in the open period or later.
+          minimum: 1
     TransactionList:
       type: object
-      required: [today, period, spent, count, total, transactions]
+      required: [today, period, spent, count, total, transactions, earlierInstallments]
       properties:
         today:
           type: string
@@ -2148,7 +2312,7 @@ components:
           $ref: '#/components/schemas/TransactionTotal'
         count:
           type: integer
-          description: How many match the filters, in every page.
+          description: How many match the filters, in every page, without the earlier installments.
           minimum: 0
         total:
           $ref: '#/components/schemas/TransactionTotal'
@@ -2157,6 +2321,13 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/Transaction'
+        earlierInstallments:
+          type: array
+          description: >-
+            The ones that match the filters, the newest purchase first. Every page has all of them, and they are
+            already in the totals.
+          items:
+            $ref: '#/components/schemas/EarlierInstallment'
         nextCursor:
           type: string
           description: Absent in the last page.
@@ -2205,6 +2376,8 @@ components:
             know if they were paid.
           items:
             $ref: '#/components/schemas/PendingPayment'
+        installments:
+          $ref: '#/components/schemas/InstallmentTotals'
     LimitUse:
       type: object
       description: Absent if the account has no spending limit.
@@ -2364,6 +2537,18 @@ components:
           description: The newest first.
           items:
             $ref: '#/components/schemas/TransactionChange'
+        installmentOptions:
+          type: array
+          description: >-
+            The terms that the purchase can have, the shortest first, without the ones that leave an installment
+            below one cent. Absent in a refund.
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/InstallmentOption'
+        installmentProgress:
+          description: Absent if the purchase is not in installments.
+          allOf:
+            - $ref: '#/components/schemas/InstallmentProgress'
     TransactionMove:
       type: object
       required: [version, moved]
@@ -2450,6 +2635,7 @@ components:
             - /problems/refund-before-purchase
             - /problems/purchase-has-refunds
             - /problems/not-near-confirmed-cutoff
+            - /problems/installments-too-small
         title:
           type: string
         status:

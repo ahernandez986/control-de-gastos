@@ -484,6 +484,14 @@ export type Transaction = {
      * True if the person chose its period. Otherwise it is the one of its date.
      */
     movedByHand: boolean;
+    /**
+     * The months of a purchase without interest. Absent in a single payment.
+     */
+    installments?: InstallmentMonths;
+    /**
+     * What it adds to the total of its own period. Only for a purchase in installments, which counts its first one, and for its refunds. The refund that completes the purchase cancels the pending installments, so it subtracts only what was charged. Present in the list, the summary and the detail.
+     */
+    counted?: TransactionTotal;
 };
 
 /**
@@ -513,6 +521,81 @@ export type TransactionPeriod = {
     open: boolean;
 };
 
+export type InstallmentMonths = 3 | 6 | 9 | 12 | 18 | 24;
+
+export type InstallmentPlan = {
+    version: TransactionVersion;
+    months: InstallmentMonths;
+};
+
+/**
+ * One of the terms that a purchase can have, with its current amount and period.
+ */
+export type InstallmentOption = {
+    months: InstallmentMonths;
+    /**
+     * Every installment but the last one.
+     */
+    amount: TransactionAmount;
+    /**
+     * The last installment, which adjusts the cents.
+     */
+    lastAmount: TransactionAmount;
+    /**
+     * The end of the period of the first installment.
+     */
+    firstCutoff: string;
+    /**
+     * The estimated end of the period of the last installment.
+     */
+    lastCutoff: string;
+};
+
+export type InstallmentProgress = {
+    /**
+     * How many installments there are until the open period, included.
+     */
+    charged: number;
+    /**
+     * What the installments after the open period add up to.
+     */
+    pending: TransactionTotal;
+    /**
+     * How many installments were cancelled because the whole purchase was refunded.
+     */
+    cancelled: number;
+};
+
+/**
+ * The installment of this period of a purchase of an earlier one.
+ */
+export type EarlierInstallment = {
+    /**
+     * Which one it is, of the installments of the purchase.
+     */
+    number: number;
+    amount: TransactionAmount;
+    purchase: Transaction;
+};
+
+/**
+ * Of every purchase in installments of the account. Absent if none is active.
+ */
+export type InstallmentTotals = {
+    /**
+     * The installments of the open period, which are already in its total.
+     */
+    spent: TransactionTotal;
+    /**
+     * The installments after the open period.
+     */
+    pending: TransactionTotal;
+    /**
+     * How many purchases have an installment in the open period or later.
+     */
+    active: number;
+};
+
 export type TransactionList = {
     /**
      * In Mexico City.
@@ -521,11 +604,15 @@ export type TransactionList = {
     period: TransactionPeriod;
     spent: TransactionTotal;
     /**
-     * How many match the filters, in every page.
+     * How many match the filters, in every page, without the earlier installments.
      */
     count: number;
     total: TransactionTotal;
     transactions: Array<Transaction>;
+    /**
+     * The ones that match the filters, the newest purchase first. Every page has all of them, and they are already in the totals.
+     */
+    earlierInstallments: Array<EarlierInstallment>;
     /**
      * Absent in the last page.
      */
@@ -561,6 +648,7 @@ export type AccountSummary = {
      * The closed periods whose payment date has not passed, the first one to pay first. The app does not know if they were paid.
      */
     pendingPayments: Array<PendingPayment>;
+    installments?: InstallmentTotals;
 };
 
 /**
@@ -690,6 +778,14 @@ export type TransactionDetail = {
      * The newest first.
      */
     changes: Array<TransactionChange>;
+    /**
+     * The terms that the purchase can have, the shortest first, without the ones that leave an installment below one cent. Absent in a refund.
+     */
+    installmentOptions?: Array<InstallmentOption>;
+    /**
+     * Absent if the purchase is not in installments.
+     */
+    installmentProgress?: InstallmentProgress;
 };
 
 export type TransactionMove = {
@@ -738,7 +834,7 @@ export type CutoffConflictProblem = {
 };
 
 export type TransactionChangeProblem = {
-    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds' | '/problems/not-near-confirmed-cutoff';
+    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds' | '/problems/not-near-confirmed-cutoff' | '/problems/installments-too-small';
     title: string;
     status: number;
     detail?: string;
@@ -2362,7 +2458,7 @@ export type DeleteTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, or it is not near a confirmed cutoff
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, it is not near a confirmed cutoff, or its amount is too small for that many installments
      */
     409: TransactionChangeProblem;
     /**
@@ -2460,7 +2556,7 @@ export type UpdateTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, or it is not near a confirmed cutoff
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, it is not near a confirmed cutoff, or its amount is too small for that many installments
      */
     409: TransactionChangeProblem;
     /**
@@ -2487,6 +2583,117 @@ export type UpdateTransactionResponses = {
 };
 
 export type UpdateTransactionResponse = UpdateTransactionResponses[keyof UpdateTransactionResponses];
+
+export type RemoveInstallmentPlanData = {
+    body?: never;
+    path: {
+        transactionId: string;
+    };
+    query: {
+        /**
+         * The version of the purchase that the person saw.
+         */
+        version: TransactionVersion;
+    };
+    url: '/api/v1/transactions/{transactionId}/installment-plan';
+};
+
+export type RemoveInstallmentPlanErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown transaction, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, it is not near a confirmed cutoff, or its amount is too small for that many installments
+     */
+    409: TransactionChangeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RemoveInstallmentPlanError = RemoveInstallmentPlanErrors[keyof RemoveInstallmentPlanErrors];
+
+export type RemoveInstallmentPlanResponses = {
+    /**
+     * The purchase as it is now
+     */
+    200: TransactionDetail;
+};
+
+export type RemoveInstallmentPlanResponse = RemoveInstallmentPlanResponses[keyof RemoveInstallmentPlanResponses];
+
+export type SetInstallmentPlanData = {
+    body: InstallmentPlan;
+    path: {
+        transactionId: string;
+    };
+    query?: never;
+    url: '/api/v1/transactions/{transactionId}/installment-plan';
+};
+
+export type SetInstallmentPlanErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown transaction, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, it is not near a confirmed cutoff, or its amount is too small for that many installments
+     */
+    409: TransactionChangeProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type SetInstallmentPlanError = SetInstallmentPlanErrors[keyof SetInstallmentPlanErrors];
+
+export type SetInstallmentPlanResponses = {
+    /**
+     * The purchase as it is now
+     */
+    200: TransactionDetail;
+};
+
+export type SetInstallmentPlanResponse = SetInstallmentPlanResponses[keyof SetInstallmentPlanResponses];
 
 export type MoveTransactionData = {
     body: TransactionMove;
@@ -2515,7 +2722,7 @@ export type MoveTransactionErrors = {
      */
     404: Problem;
     /**
-     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, or it is not near a confirmed cutoff
+     * The transaction changed since that version, the date is in the future or before the start of the account, it would move to an archived account, the user reached the maximum of edits of the day, a purchase and its refunds would no longer match, it is not near a confirmed cutoff, or its amount is too small for that many installments
      */
     409: TransactionChangeProblem;
     /**
