@@ -857,3 +857,22 @@ Un PR solo corre los checks que puede romper: un cambio de documentos ya no prue
 | `security` | Un falso release podía cambiar `false` por `0` en la configuración de la app, porque Python los toma como iguales | Se comparan como texto |
 | `qa` | Ninguna prueba fijaba que decide el script de `main` | Agregada |
 | `qa` | Un error del script dejaba su job en verde | Ahora se ve en rojo, y todo corre igual |
+
+### Sentry en la app (tarea 3.11, cuarto PR)
+
+La app avisa de sus errores inesperados con la misma lista cerrada que el backend. No envía nada antes de que la persona acepte la versión 4 del aviso, ni en el demo.
+
+**Una dependencia nueva,** `@sentry/react-native`, en la versión que fija Expo. La app pasa de 3.2 a 5.2 MB. Se propuso hacerlo con código propio, sin ese peso, y el dueño eligió la librería oficial.
+
+**Reglas rotas a propósito.** Veintiuna. Una no se detectó al principio y se reforzó su prueba; ahora se detectan todas.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa`, `security` | Si la librería fallaba por dentro, enviaba ese fallo sin pasar por el filtro, con el mensaje y aun en el demo | Confirmado con una prueba. La corrección que sugirieron no bastaba; ahora se revisa todo justo antes de salir y solo pasa lo que el filtro aprobó |
+| `qa` | Un error que es su propia causa congelaba la app en desarrollo | Corregido |
+| `qa` | Un error del demo podía salir si alguien entraba con su cuenta un instante después | El permiso se revisa al ocurrir y al enviar |
+| `qa` | Sin red, el error se pierde y el mismo espera una hora | Aceptado y documentado |
+| `security` | Un mensaje de varias líneas podía pasar por nombre de función | Se descarta lo que no nombre un archivo del código |
+| `product` | La guía no bastaba para probarlo por primera vez | Pasos completos |
