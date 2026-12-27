@@ -114,6 +114,8 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 26 dic 2026 | Fase 3: el demo empieza con dos cuentas inventadas, una al 78 % de su límite, y guarda 200 movimientos en total. Su franja dice que los datos son inventados |
 | 26 dic 2026 | Fase 3: Sentry con sus datos en Estados Unidos, y el aviso pasa a la versión 4. Los errores de la app irán directo a Sentry, que ve la IP al recibirlos, y el aviso lo dice |
 | 26 dic 2026 | Fases 4 a 7: recortar el alcance para tener una app sencilla, agregar un demo web y conservar DPoP en la Fase 8 ([detalle](#alcance-de-las-fases-4-a-8)) |
+| 27 dic 2026 | Fase 3: se siguen aceptando las tres alertas medias de Dependabot en herramientas de la app, y se revisan al cerrar la Fase 4 |
+| 27 dic 2026 | Fase 3: se acepta el ADR 0014, periodos calculados y numerados |
 
 ## Revisiones y hallazgos
 
@@ -187,6 +189,22 @@ Del 21 al 23 de diciembre de 2026, 18 tareas.
 | Checks obligatorios en `main` | 12 |
 | Pruebas | 567 del backend y 243 de la app |
 | Arranque en frío en Render | Unos 40 s, igual que en la Fase 1 |
+| Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
+
+## Métricas de la Fase 3
+
+Del 23 al 27 de diciembre de 2026, 12 tareas.
+
+| Métrica | Valor |
+|---|---|
+| PR del equipo | 16, contando el de cierre y el que recortó el alcance de las fases 4 a 7 |
+| Versiones | Una, `v0.18.0`, que se publica al cerrar la fase |
+| Commits en los PR del equipo | 86 sin contar los del cierre, de los cuales 16 son correcciones (`fix:`) |
+| Revisiones publicadas en los PR | 42 de agentes: 16 de `qa`, 14 de `security`, 7 de `designer` y 5 de `product` |
+| Checks obligatorios en `main` | 12 |
+| Pruebas | 1,223 del backend y 572 de la app |
+| Arranque en frío en Render | Unos 40 s, igual que en las fases 1 y 2 |
+| Memoria, con los límites de Render en local | 211 MB de 512 tras 200 peticiones. En la Fase 2 eran 177 |
 | Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
 
 ## Infraestructura
@@ -876,3 +894,42 @@ La app avisa de sus errores inesperados con la misma lista cerrada que el backen
 | `qa` | Sin red, el error se pierde y el mismo espera una hora | Aceptado y documentado |
 | `security` | Un mensaje de varias líneas podía pasar por nombre de función | Se descarta lo que no nombre un archivo del código |
 | `product` | La guía no bastaba para probarlo por primera vez | Pasos completos |
+
+### Cierre de la fase (tarea 3.12)
+
+Solo cambian documentos. El contrato, la base, el código y las dependencias quedan igual.
+
+**Índices.** Los actuales bastan ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)). El más útil evita que borrar una cuenta de usuario busque las devoluciones fila por fila: 14 ms contra 107. La medición mostró también que sumar un corte no aprovecha la fecha del índice; se acepta y se revisa en la Fase 4.
+
+**Arranque en frío.** En Render, tras 18 minutos sin uso, con el mismo método que en la Fase 2:
+
+| Despertar | Arranque de Spring, según el log | Respuesta con el servidor dormido |
+|---|---|---|
+| 1 | 29.2 s | 42.2 s |
+| 2 | 29.9 s | Descartada: otra petición lo despertó antes |
+| 3 | 28.8 s | 38.3 s |
+
+En la Fase 2 fueron de 26.7 a 30.8 s de Spring y de 37.2 a 57.4 s de respuesta. La espera normal sigue cerca de 40 s.
+
+**Memoria.** En local, con 0.1 CPU, 512 MB, sin swap y el login configurado con valores inventados:
+
+| Momento | Fase 2 | Fase 3 |
+|---|---|---|
+| Al arrancar | 168 MB | 194 MB |
+| Tras tres demos con doce renovaciones | 172 MB | 199 MB |
+| Tras 200 peticiones, 20 a la vez | 177 MB | 211 MB |
+| Máximo | 180 MB | 219 MB, un 43 % del límite |
+
+Las peticiones de esta fase leen cuentas, resúmenes y movimientos de demos llenos, así que trabajan más que las de la anterior. Sentry estaba apagado; en la 3.11, encenderlo cambió menos que la variación entre arranques.
+
+**Alertas de Dependabot.** Son las mismas tres. Las últimas versiones de Expo y Jest, y la de Sentry que fija Expo, todavía piden las afectadas ([RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas)).
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa`, `security` | `SECURITY.md` prometía un máximo estricto de movimientos y ediciones al día, y borrar devuelve el lugar | Lo dice |
+| `qa` | El ADR omitía consultas que leen todos los movimientos de una persona, y un índice repetido de `credit_accounts` | Medidas y agregado |
+| `qa` | Una sola prueba no bastaba para afirmar que ninguna respuesta lleva campos sin documentar | Cita también las que revisan las listas con datos |
+
+**Un fallo sin causa confirmada.** Justo después de la suite del backend, un archivo de pruebas de la app falló con 21 casos, en una corrida de 124 s. Repetida sola pasó completa. Se sospecha de la lentitud de la computadora, pero no se guardó el detalle del error.
