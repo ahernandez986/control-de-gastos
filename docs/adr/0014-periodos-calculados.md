@@ -12,7 +12,7 @@ Cada compra pertenece a un periodo, y sus fechas cambian después: el corte es e
 
 **Los periodos se calculan, no se guardan.** Solo se guarda lo que no se puede deducir: la fecha de inicio de la cuenta, sus reglas de corte y los cortes confirmados. `PeriodSchedule`, en Java puro, obtiene de ahí cualquier periodo. Una compra guarda su fecha, no su periodo.
 
-**Cada periodo tiene un número por cuenta**, desde el 1, que no cambia aunque cambien sus fechas. Es lo que guardan los cortes confirmados, las compras movidas a mano y, después, las mensualidades.
+**Cada periodo tiene un número por cuenta**, desde el 1, que no cambia aunque cambien sus fechas. Es lo que guardan los cortes confirmados y las compras movidas a mano. Las mensualidades tampoco se guardan: se calculan desde el periodo de su compra.
 
 **Cada regla de corte dice desde qué periodo aplica.** Al cambiarla, los periodos cerrados conservan la anterior. El abierto termina en el primer corte de la regla nueva que sea hoy o después. Cambiarla otra vez en el mismo periodo reemplaza la regla.
 

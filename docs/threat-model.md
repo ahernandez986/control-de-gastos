@@ -118,6 +118,18 @@ flowchart LR
 | I | El resumen o la cuenta que se pidió llegan a los logs o a un error | Los objetos no imprimen sus campos, y una cuenta inválida responde sin repetir lo que se mandó. La dirección solo lleva el identificador | Implementado (3.9) |
 | D | Alguien pide el resumen muchas veces | Las listas son de 3 y 10, y las frena el límite de peticiones por sesión. Riesgo restante: la respuesta está acotada, pero la lectura crece con los movimientos de la cuenta. Con 3,000 en una cuenta, las consultas medidas tardaron de 4 a 14 ms en local ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)) | Implementado (3.9) |
 
+### Meses sin intereses (Fase 4)
+
+| | Amenaza | Control | Estado |
+|---|---|---|---|
+| S | Alguien pone, cambia o quita los meses de una compra ajena | La compra se busca solo entre las del usuario del token, y lo ajeno responde el mismo 404 que lo desconocido. Las dos operaciones tienen su ataque en `IsolationTests` | Implementado (4.1) |
+| T | Dos pantallas suman distinto, o las mensualidades no suman el monto de la compra | Un solo cálculo para la lista, el resumen y las cuentas. Las pruebas comparan los tres totales con las filas que ve la persona, y revisan que cada plazo sume el monto exacto | Implementado (4.1) |
+| T | Un plazo inventado o un monto muy pequeño dejan mensualidades en cero o negativas | Solo existen seis plazos, también en la base, y ninguna mensualidad puede ser menor a un centavo. Bajar el monto después cumple la misma regla | Implementado (4.1) |
+| T | Dos teléfonos cambian el plazo y uno pisa al otro | Cada cambio dice qué versión vio la persona, con el usuario bloqueado. El segundo recibe 409 | Implementado (4.1) |
+| R | No queda registro de qué plazo tenía una compra | Decidido por el dueño: poner meses no es una edición. El monto y la fecha de la compra no cambian, y el plazo se puede corregir siempre | Implementado (4.1) |
+| I | Un monto llega a los logs desde el cálculo | Los objetos nuevos no imprimen sus campos, con su prueba | Implementado (4.1) |
+| D | Alguien junta miles de compras a meses y cada lectura las recorre todas | El demo guarda 200 movimientos en total, y una cuenta permitida registra hasta 200 al día. El límite de peticiones por sesión frena las lecturas. Riesgo restante: la lista trae todas las mensualidades de un corte, sin páginas | Documentado, riesgo restante |
+
 ### Captura de notificaciones (Fase 5)
 
 | | Amenaza | Control | Estado |

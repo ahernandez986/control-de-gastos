@@ -116,6 +116,8 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 26 dic 2026 | Fases 4 a 7: recortar el alcance para tener una app sencilla, agregar un demo web y conservar DPoP en la Fase 8 ([detalle](#alcance-de-las-fases-4-a-8)) |
 | 27 dic 2026 | Fase 3: se siguen aceptando las tres alertas medias de Dependabot en herramientas de la app, y se revisan al cerrar la Fase 4 |
 | 27 dic 2026 | Fase 3: se acepta el ADR 0014, periodos calculados y numerados |
+| 27 dic 2026 | Hasta 15 ediciones al día por usuario, en lugar de 5 |
+| 27 dic 2026 | Fase 4: el plazo es una columna de la compra, no una tabla. Poner meses no cuenta como edición ni va al historial |
 
 ## Revisiones y hallazgos
 
@@ -937,3 +939,15 @@ Las peticiones de esta fase leen cuentas, resúmenes y movimientos de demos llen
 **Lo que encontró el dueño en el iPhone.** Al entrar con Google o con el demo, Inicio se quedaba cargando hasta cambiar de pestaña, y ya había pasado antes. La app nunca pedía las cuentas: el router monta Inicio antes de darlo por visible, y el aviso que espera `useFocusEffect` no llega. Se reemplazó por un hook propio en otro PR ([#141](https://github.com/ahernandez986/control-de-gastos/pull/141)), con siete pruebas y una regla de lint.
 
 **Lección.** Las pruebas de entrada solo buscaban el título de Inicio, así que pasaban con la pantalla cargando. Ahora entran, no tocan nada más y esperan el gasto.
+
+## Fase 4: meses sin intereses
+
+El dueño aprobó tres tareas: cálculo y API (4.1), detalle y Movimientos (4.2), Inicio y cierre (4.3). La devolución total pasó de la 4.3 a la 4.1, para que ningún total quede mal entre una tarea y otra.
+
+### Cálculo y API (tarea 4.1)
+
+**Solo se guarda el plazo.** La base no conoce los periodos, así que deja fuera de sus sumas las compras a meses y sus devoluciones, y `PlannedPurchase` las agrega en Java. La lista, el resumen y las cuentas usan ese mismo cálculo.
+
+**La devolución que completa el monto** cancela las mensualidades desde su periodo y resta solo la diferencia. Con una sola devolución, eso es acreditar las que ya pasaron. Con varias, puede sumar en lugar de restar, si las anteriores ya habían devuelto más de lo cobrado.
+
+**`cards` entrega un calendario** con cada cuenta que lee, para saber el periodo de una fecha sin otra consulta. El módulo `installments` es Java puro y no depende de nadie.
