@@ -158,7 +158,7 @@ class Releases(Repository):
 
     def test_a_file_that_becomes_executable_is_not_a_release(self):
         self.release()
-        os.chmod("backend/pom.xml", 0o755)
+        os.chmod("backend/pom.xml", 0o700)
         self.assertTrue(self.jobs()["backend"])
 
     def test_a_version_without_the_manifest_is_not_a_release(self):
