@@ -20,7 +20,7 @@ import io.github.ahernandez986.gastos.transactions.domain.PeriodSpending.Part;
  * A purchase in installments with its refunds. The database does not know the periods, so it leaves them out
  * of its sums, and every total adds them from here.
  *
- * @param refunds the oldest first, in the same order as in the charges
+ * @param refunds in the order of their periods, the same as in the charges
  */
 public record PlannedPurchase(Stored purchase, List<Stored> refunds, PurchaseCharges charges) {
 
@@ -31,7 +31,10 @@ public record PlannedPurchase(Stored purchase, List<Stored> refunds, PurchaseCha
 
 	/** @param refunds in any order */
 	static PlannedPurchase of(Stored purchase, List<Stored> refunds, AccountCalendar calendar) {
-		List<Stored> ordered = refunds.stream().sorted(OLDEST_FIRST).toList();
+		// By period before than by date: someone may have moved one of them to the next period.
+		List<Stored> ordered = refunds.stream()
+			.sorted(Comparator.comparing((Stored refund) -> periodOf(refund, calendar)).thenComparing(OLDEST_FIRST))
+			.toList();
 		return new PlannedPurchase(purchase, ordered,
 				new PurchaseCharges(new InstallmentPlan(purchase.movement().amount(), purchase.installments()),
 						periodOf(purchase, calendar),

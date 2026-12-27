@@ -610,7 +610,7 @@ export type TransactionList = {
     total: TransactionTotal;
     transactions: Array<Transaction>;
     /**
-     * The ones that match the filters, the newest purchase first. Every page has all of them, and they are already in the totals.
+     * The ones that match the filters, the newest purchase first. All of them are in the first page, and none in the others. They are already in the totals of every page.
      */
     earlierInstallments: Array<EarlierInstallment>;
     /**
@@ -753,6 +753,10 @@ export type LinkedTransaction = {
     amount: TransactionAmount;
     merchant: Merchant;
     date: string;
+    /**
+     * As in Transaction.
+     */
+    counted?: TransactionTotal;
 };
 
 export type TransactionDetail = {

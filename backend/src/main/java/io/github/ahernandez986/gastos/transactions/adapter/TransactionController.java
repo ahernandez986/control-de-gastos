@@ -225,13 +225,14 @@ class TransactionController {
 
 	}
 
-	/** The other side of a refund and its purchase. */
-	record LinkedTransaction(UUID id, String amount, String merchant, LocalDate date) {
+	/** The other side of a refund and its purchase. The contract leaves out what has no value. */
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	record LinkedTransaction(UUID id, String amount, String merchant, LocalDate date, String counted) {
 
-		static LinkedTransaction of(Stored stored) {
+		static LinkedTransaction of(Stored stored, Map<UUID, BigDecimal> counted) {
 			Movement movement = stored.movement();
 			return new LinkedTransaction(stored.id(), movement.amount().toPlainString(), movement.merchant().value(),
-					movement.date());
+					movement.date(), counted.containsKey(stored.id()) ? counted.get(stored.id()).toPlainString() : null);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -282,8 +283,8 @@ class TransactionController {
 
 		static TransactionDetail of(Detail detail) {
 			return new TransactionDetail(Transaction.of(detail.transaction(), detail.period().number(), detail.counted()),
-					Period.of(detail.period()), detail.move(), detail.purchase() == null ? null : LinkedTransaction.of(detail.purchase()),
-					detail.refunds().stream().map(LinkedTransaction::of).toList(),
+					Period.of(detail.period()), detail.move(), detail.purchase() == null ? null : LinkedTransaction.of(detail.purchase(), detail.counted()),
+					detail.refunds().stream().map(refund -> LinkedTransaction.of(refund, detail.counted())).toList(),
 					detail.refundable() == null ? null : detail.refundable().toPlainString(),
 					detail.changes().stream().map(Change::of).toList(),
 					detail.options() == null ? null : detail.options().stream().map(InstallmentOption::of).toList(),

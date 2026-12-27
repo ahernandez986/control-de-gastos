@@ -62,7 +62,7 @@ public class TransactionViews {
 
 	/**
 	 * @param next null in the last page
-	 * @param earlier the installments of this period of the purchases of earlier ones, whatever the page
+	 * @param earlier the purchases of earlier periods with an installment in this one, only in the first page
 	 * @param counted what each purchase in installments and its refunds add to their period, by identifier
 	 */
 	public record Page(LocalDate today, AccountPeriod period, Totals totals, List<Stored> transactions, Cursor next,
@@ -78,6 +78,13 @@ public class TransactionViews {
 
 	/** One of the terms that a purchase can have. */
 	public record Option(InstallmentPlan plan, LocalDate firstCutoff, LocalDate lastCutoff) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Option";
+		}
+
 	}
 
 	/**
@@ -140,7 +147,7 @@ public class TransactionViews {
 			.allOf(transactions.planned(userId, List.of(query.accountId())), id -> period.calendar());
 		Totals totals = withInstallments(transactions.totals(days, query.filter()), planned, period.number(),
 				query.filter());
-		List<PlannedPurchase> earlier = planned.stream()
+		List<PlannedPurchase> earlier = query.after() != null ? List.of() : planned.stream()
 			.filter(purchase -> purchase.charges().numberIn(period.number()) > 1)
 			.filter(purchase -> matches(query.filter(), purchase.purchase().movement().cardId(),
 					purchase.purchase().category()))

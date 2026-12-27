@@ -9,7 +9,7 @@ import java.util.List;
  * period on, and credits only the difference, so that everything ends up in zero.
  *
  * @param firstPeriod the one of the first installment
- * @param refunds the oldest first
+ * @param refunds in the order of their periods
  */
 public record PurchaseCharges(InstallmentPlan plan, int firstPeriod, List<Refund> refunds) {
 
