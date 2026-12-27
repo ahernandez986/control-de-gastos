@@ -6,6 +6,8 @@ import { Text } from 'react-native';
 import { cleanEvent } from './errors/cleanEvent';
 import type { Session, SessionState } from './session/session';
 
+// The other tests use a replacement.
+jest.unmock('@sentry/react-native');
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { version: '1.2.3' } } }));
 
 const DSN = 'https://0123456789abcdef0123456789abcdef@sentry.example.com/1';
