@@ -197,12 +197,12 @@ Del 23 al 27 de diciembre de 2026, 12 tareas.
 
 | Métrica | Valor |
 |---|---|
-| PR del equipo | 16, contando el de cierre y el que recortó el alcance de las fases 4 a 7 |
+| PR del equipo | 17, contando el de cierre, el arreglo que salió de él y el que recortó el alcance de las fases 4 a 7 |
 | Versiones | Una, `v0.18.0`, que se publica al cerrar la fase |
-| Commits en los PR del equipo | 86 sin contar los del cierre, de los cuales 16 son correcciones (`fix:`) |
-| Revisiones publicadas en los PR | 42 de agentes: 16 de `qa`, 14 de `security`, 7 de `designer` y 5 de `product` |
+| Commits en los PR del equipo | 88 sin contar los del cierre, de los cuales 17 son correcciones (`fix:`) |
+| Revisiones publicadas en los PR | 43 de agentes: 17 de `qa`, 14 de `security`, 7 de `designer` y 5 de `product` |
 | Checks obligatorios en `main` | 12 |
-| Pruebas | 1,223 del backend y 572 de la app |
+| Pruebas | 1,223 del backend y 579 de la app |
 | Arranque en frío en Render | Unos 40 s, igual que en las fases 1 y 2 |
 | Memoria, con los límites de Render en local | 211 MB de 512 tras 200 peticiones. En la Fase 2 eran 177 |
 | Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
@@ -897,7 +897,7 @@ La app avisa de sus errores inesperados con la misma lista cerrada que el backen
 
 ### Cierre de la fase (tarea 3.12)
 
-Solo cambian documentos. El contrato, la base, el código y las dependencias quedan igual.
+Este PR solo cambia documentos. El contrato, la base y las dependencias quedan igual.
 
 **Índices.** Los actuales bastan ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)). El más útil acelera buscar las devoluciones de cada movimiento borrado: 14 ms contra 107 al borrar 328. La medición mostró también que sumar un corte no aprovecha la fecha del índice; se acepta y se revisa en la Fase 4.
 
@@ -933,3 +933,7 @@ Las peticiones de esta fase leen cuentas, resúmenes y movimientos de demos llen
 | `qa` | Una sola prueba no bastaba para afirmar que ninguna respuesta lleva campos sin documentar | Cita también las que revisan las listas con datos |
 
 **Un fallo sin causa confirmada.** Justo después de la suite del backend, un archivo de pruebas de la app falló con 21 casos, en una corrida de 124 s. Repetida sola pasó completa. Se sospecha de la lentitud de la computadora, pero no se guardó el detalle del error.
+
+**Lo que encontró el dueño en el iPhone.** Al entrar con Google o con el demo, Inicio se quedaba cargando hasta cambiar de pestaña, y ya había pasado antes. La app nunca pedía las cuentas: el router monta Inicio antes de darlo por visible, y el aviso que espera `useFocusEffect` no llega. Se reemplazó por un hook propio en otro PR ([#141](https://github.com/ahernandez986/control-de-gastos/pull/141)), con siete pruebas y una regla de lint.
+
+**Lección.** Las pruebas de entrada solo buscaban el título de Inicio, así que pasaban con la pantalla cargando. Ahora entran, no tocan nada más y esperan el gasto.
