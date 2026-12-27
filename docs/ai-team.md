@@ -899,7 +899,7 @@ La app avisa de sus errores inesperados con la misma lista cerrada que el backen
 
 Solo cambian documentos. El contrato, la base, el código y las dependencias quedan igual.
 
-**Índices.** Los actuales bastan ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)). El más útil evita que borrar una cuenta de usuario busque las devoluciones fila por fila: 14 ms contra 107. La medición mostró también que sumar un corte no aprovecha la fecha del índice; se acepta y se revisa en la Fase 4.
+**Índices.** Los actuales bastan ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)). El más útil acelera buscar las devoluciones de cada movimiento borrado: 14 ms contra 107 al borrar 328. La medición mostró también que sumar un corte no aprovecha la fecha del índice; se acepta y se revisa en la Fase 4.
 
 **Arranque en frío.** En Render, tras 18 minutos sin uso, con el mismo método que en la Fase 2:
 
