@@ -8,8 +8,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import io.github.ahernandez986.gastos.cards.TransactionHistory;
+import io.github.ahernandez986.gastos.transactions.application.PlannedPurchase;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -19,8 +24,11 @@ class JdbcTransactionHistory implements TransactionHistory {
 
 	private final JdbcClient jdbc;
 
-	JdbcTransactionHistory(JdbcClient jdbc) {
+	private final TransactionStore transactions;
+
+	JdbcTransactionHistory(JdbcClient jdbc, TransactionStore transactions) {
 		this.jdbc = jdbc;
+		this.transactions = transactions;
 	}
 
 	@Override
@@ -32,7 +40,7 @@ class JdbcTransactionHistory implements TransactionHistory {
 				""").param("userId", userId).query(UUID.class).set();
 	}
 
-	/** One query, because the database is far from the application. */
+	/** Two queries, because the database is far from the application. */
 	@Override
 	public Activity activityOf(UUID userId, List<Days> periods) {
 		if (periods.isEmpty()) {
@@ -44,13 +52,15 @@ class JdbcTransactionHistory implements TransactionHistory {
 		List<LastUse> uses = jdbc.sql("""
 				SELECT t.account_id, t.card_id,
 				       coalesce(sum(CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END)
-				                FILTER (WHERE t.moved_to_period = p.period OR (t.moved_to_period IS NULL
-				                               AND t.date BETWEEN p.first_day AND p.last_day)), 0) AS spent
+				                FILTER (WHERE t.installments IS NULL AND bought.installments IS NULL
+				                        AND (t.moved_to_period = p.period OR (t.moved_to_period IS NULL
+				                               AND t.date BETWEEN p.first_day AND p.last_day))), 0) AS spent
 				FROM transactions t
 				LEFT JOIN unnest(CAST(ARRAY[:accounts] AS UUID[]), CAST(ARRAY[:periods] AS INTEGER[]),
 				                 CAST(ARRAY[:first] AS DATE[]), CAST(ARRAY[:last] AS DATE[]))
 				          AS p (account_id, period, first_day, last_day)
 				  ON p.account_id = t.account_id
+				LEFT JOIN transactions bought ON bought.id = t.purchase_id AND bought.user_id = t.user_id
 				WHERE t.user_id = :userId
 				GROUP BY t.account_id, t.card_id
 				ORDER BY max(t.created_at) DESC
@@ -71,7 +81,18 @@ class JdbcTransactionHistory implements TransactionHistory {
 				return use;
 			})
 			.list();
+		addInstallments(userId, periods, spent);
 		return new Activity(used, spent, uses.isEmpty() ? null : uses.getFirst());
+	}
+
+	private void addInstallments(UUID userId, List<Days> periods, Map<UUID, BigDecimal> spent) {
+		Map<UUID, Days> byAccount = periods.stream().collect(Collectors.toMap(Days::accountId, Function.identity()));
+		List<Stored> planned = transactions.planned(userId, List.copyOf(byAccount.keySet()));
+		for (PlannedPurchase purchase : PlannedPurchase.allOf(planned, account -> byAccount.get(account).calendar())) {
+			UUID account = purchase.purchase().movement().accountId();
+			purchase.partsIn(byAccount.get(account).period())
+				.forEach(part -> spent.merge(account, part.amount(), BigDecimal::add));
+		}
 	}
 
 }

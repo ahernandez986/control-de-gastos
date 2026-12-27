@@ -17,8 +17,10 @@ public interface AccountOutlook {
 	 * @param nearCutoffFrom what was bought in the open period from this day on may be charged in the next one
 	 * @param unpaid the closed periods whose payment date has not passed, the first one to pay first
 	 * @param spendingLimit null if the person set none
+	 * @param calendar every period of the account
 	 */
-	record Outlook(Period open, LocalDate nearCutoffFrom, List<Period> unpaid, BigDecimal spendingLimit) {
+	record Outlook(Period open, LocalDate nearCutoffFrom, List<Period> unpaid, BigDecimal spendingLimit,
+			AccountCalendar calendar) {
 
 		/** Records print their fields, and these are personal data. */
 		@Override

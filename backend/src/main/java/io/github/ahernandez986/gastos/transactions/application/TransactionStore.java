@@ -21,9 +21,10 @@ public interface TransactionStore {
 	 * @param version grows with every edit
 	 * @param category the one that it counts in: a refund with a purchase uses the one of that purchase
 	 * @param movedToPeriod where the person put it, or null if it counts in the period of its date
+	 * @param installments the months of a purchase, or null if it is a single payment
 	 */
 	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Integer movedToPeriod,
-			Instant createdAt) {
+			Integer installments, Instant createdAt) {
 
 		/** Records print their fields, and these are personal data. */
 		@Override
@@ -53,6 +54,7 @@ public interface TransactionStore {
 	}
 
 	/**
+	 * Without the amounts of the purchases in installments and their refunds, which {@link PlannedPurchase} adds.
 	 * @param spent in that period, whatever the filter. Negative if the refunds exceed the purchases
 	 * @param count of the ones that match it
 	 * @param matching what those add up to
@@ -113,6 +115,9 @@ public interface TransactionStore {
 
 	/** The sums of each card and category in several periods of an account, with the same rule as {@link #totals}. */
 	List<PeriodPart> parts(UUID userId, UUID accountId, List<Days> periods);
+
+	/** The purchases in installments of those accounts and their refunds, of any period and in any order. */
+	List<Stored> planned(UUID userId, List<UUID> accountIds);
 
 	/** The ones dated in the period from that day on, without the ones moved by hand. */
 	Listing datedFrom(Days days, LocalDate from, int limit);

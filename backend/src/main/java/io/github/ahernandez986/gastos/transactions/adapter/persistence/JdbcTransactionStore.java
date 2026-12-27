@@ -106,7 +106,8 @@ class JdbcTransactionStore implements TransactionStore {
 		return in(days, filter, """
 				SELECT coalesce(sum(amount), 0) AS spent, count(*) FILTER (WHERE matches) AS matching_count,
 				       coalesce(sum(amount) FILTER (WHERE matches), 0) AS matching
-				FROM (SELECT CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END AS amount,
+				FROM (SELECT CASE WHEN coalesce(t.installments, p.installments) IS NOT NULL THEN 0
+				                  WHEN t.type = 'REFUND' THEN -t.amount ELSE t.amount END AS amount,
 				             (CAST(:cardId AS UUID) IS NULL OR t.card_id IS NOT DISTINCT FROM CAST(:cardId AS UUID))
 				             AND (CAST(:category AS TEXT) IS NULL
 				                  OR coalesce(t.category, p.category, 'NONE') = :category) AS matches
@@ -166,6 +167,7 @@ class JdbcTransactionStore implements TransactionStore {
 				     OR (t.moved_to_period IS NULL AND t.date BETWEEN d.first_day AND d.last_day)
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
 				WHERE t.user_id = :userId AND t.account_id = :accountId
+				  AND t.installments IS NULL AND p.installments IS NULL
 				GROUP BY d.period, t.card_id, counted_category
 				""")
 			.param("userId", userId)
@@ -176,6 +178,20 @@ class JdbcTransactionStore implements TransactionStore {
 			.query((row, index) -> new PeriodPart(row.getInt("period"),
 					new PeriodSpending.Part(row.getObject("card_id", UUID.class),
 							category(row.getString("counted_category")), money(row, "spent"))))
+			.list();
+	}
+
+	@Override
+	public List<Stored> planned(UUID userId, List<UUID> accountIds) {
+		return jdbc.sql("""
+				SELECT t.*, p.category AS purchase_category FROM transactions t
+				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
+				WHERE t.user_id = :userId AND t.account_id IN (:accounts)
+				  AND (t.installments IS NOT NULL OR p.installments IS NOT NULL)
+				""")
+			.param("userId", userId)
+			.param("accounts", accountIds)
+			.query((row, index) -> stored(row))
 			.list();
 	}
 
@@ -335,7 +351,8 @@ class JdbcTransactionStore implements TransactionStore {
 		jdbc.sql("""
 				UPDATE transactions
 				SET version = :version, account_id = :accountId, card_id = :cardId, amount = :amount,
-				    merchant = :merchant, date = :date, category = :category, moved_to_period = :movedToPeriod
+				    merchant = :merchant, date = :date, category = :category, moved_to_period = :movedToPeriod,
+				    installments = :installments
 				WHERE id = :id AND user_id = :userId
 				""")
 			.param("id", transaction.id())
@@ -348,6 +365,7 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("date", movement.date())
 			.param("category", movement.category() == null ? null : movement.category().name())
 			.param("movedToPeriod", transaction.movedToPeriod())
+			.param("installments", transaction.installments())
 			.update();
 		for (FieldChange change : changes) {
 			jdbc.sql("""
@@ -389,7 +407,8 @@ class JdbcTransactionStore implements TransactionStore {
 						row.getBigDecimal("amount"), new Merchant(row.getString("merchant")),
 						row.getObject("date", LocalDate.class), category),
 				kind.linked() ? category(row.getString("purchase_category")) : category,
-				row.getObject("moved_to_period", Integer.class), instant(row, "created_at"));
+				row.getObject("moved_to_period", Integer.class), row.getObject("installments", Integer.class),
+				instant(row, "created_at"));
 	}
 
 	/** ARRAY[...] does not accept an empty list. */

@@ -27,7 +27,7 @@ class AccountsToday implements AccountOutlook {
 		StatementPeriod open = account.schedule().periodOf(today);
 		return new Outlook(period(open), open.nearCutoffFrom(),
 				account.schedule().unpaidOn(today).stream().map(AccountsToday::period).toList(),
-				account.spendingLimit());
+				account.spendingLimit(), new ScheduleCalendar(account.schedule()));
 	}
 
 	private static Period period(StatementPeriod period) {

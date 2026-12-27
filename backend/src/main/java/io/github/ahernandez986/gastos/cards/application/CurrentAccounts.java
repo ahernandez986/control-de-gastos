@@ -29,7 +29,8 @@ class CurrentAccounts {
 	Overview of(UUID userId, List<CreditAccount> accounts, LocalDate today) {
 		List<Days> days = accounts.stream().map(account -> {
 			StatementPeriod period = account.schedule().periodOf(today);
-			return new Days(account.id(), period.number(), period.start(), period.cutoff());
+			return new Days(account.id(), period.number(), period.start(), period.cutoff(),
+					new ScheduleCalendar(account.schedule()));
 		}).toList();
 		Activity activity = history.activityOf(userId, days);
 		return new Overview(today, activity.last(),

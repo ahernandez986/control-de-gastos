@@ -154,6 +154,10 @@ class ContractTests {
 		examples.put("PUT " + purchase, () -> ofPurchase("PUT", ""));
 		examples.put("PUT " + purchase + "/period",
 				() -> ofPurchase("PUT", "/period", "{\"version\":1,\"moved\":false}"));
+		examples.put("PUT " + purchase + "/installment-plan",
+				() -> ofPurchase("PUT", "/installment-plan", "{\"version\":1,\"months\":3}"));
+		examples.put("DELETE " + purchase + "/installment-plan",
+				() -> ofPurchase("DELETE", "/installment-plan?version=1"));
 		examples.put("DELETE " + purchase, () -> ofPurchase("DELETE", "?version=1"));
 		return examples;
 	}
