@@ -56,7 +56,15 @@ Con índice
 
 Se acepta: crece con los movimientos de una cuenta, no con los de todos.
 
-**Dos consultas no usan un índice propio.** Contar las compras del día y sumar el gasto de todas las cuentas recorren los movimientos del usuario, con `transactions (user_id, request_id)`: 7 y 9 ms. La segunda se midió simplificada, sin separar cada corte.
+**Otras consultas leen todos los movimientos de una persona o de una cuenta**, y ningún índice lo evita. Se midieron aparte, con la computadora más ocupada:
+
+| Consulta | Tiempo |
+|---|---|
+| Gasto por tarjeta y categoría de dos cortes, para Inicio | 14 ms |
+| Gasto actual y última tarjeta de todas las cuentas | 11 ms |
+| Compras del día de un usuario | 11 ms |
+| Cuentas y tarjetas con movimientos | 10 ms, y 18 ms sin el índice por cuenta y fecha |
+| Total de movimientos de un demo, que son 200 como máximo | 1 ms, medido con 6,600 |
 
 **Las llaves foráneas ya están cubiertas.** Cada una empieza con la columna de uno de los índices de arriba. `account_id` y `card_id` de `transactions` no son llaves foráneas, porque sus tablas son de otro módulo.
 
@@ -64,11 +72,11 @@ Se acepta: crece con los movimientos de una cuenta, no con los de todos.
 
 - **Partir la consulta de un corte en dos, unidas con `UNION ALL`,** con otro índice para los movidos a mano. Usaría la fecha, pero complica las consultas que comparten esa condición para ganar unos milisegundos.
 - **Un índice por `created_at`** para contar las compras del día. Sería otro índice que escribir en cada compra, para una cuenta que se hace una vez al guardar.
-- **Quitar `transactions (id, user_id)`,** que repite la llave primaria. No se puede: las llaves foráneas compuestas la necesitan, y son las que impiden mezclar datos de dos usuarios.
+- **Quitar `transactions (id, user_id)` y `credit_accounts (id, user_id)`,** que repiten la llave primaria. No se puede: las llaves foráneas compuestas la necesitan, y son las que impiden mezclar datos de dos usuarios.
 
 ## Consecuencias
 
-- Cada movimiento escribe en cuatro índices, y en cinco si es una devolución ligada. Con 200 al día por usuario como máximo, no pesa.
+- Cada movimiento escribe en cuatro índices, y en cinco si es una devolución ligada. Con los máximos diarios y el límite de peticiones por sesión, no pesa.
 - Los tiempos son de una computadora local, no de Neon. Importa la proporción, no la cifra.
 
 ## Cuándo revisarla
