@@ -2,11 +2,13 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { getBaseUrl } from '../api/baseUrl';
+import { startErrorReports } from '../errors/errorReports';
+import { RenderErrors } from '../errors/RenderErrors';
 import { PrivacyNoticeProvider } from '../privacy/PrivacyNoticeProvider';
 import { useNoticeCheck } from '../privacy/useNoticeCheck';
 import { Session } from '../session/session';
@@ -17,9 +19,26 @@ import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 
 export default function RootLayout() {
+  return (
+    <RenderErrors>
+      <App />
+    </RenderErrors>
+  );
+}
+
+function App() {
   const [loaded, error] = useFonts(fonts);
   const [baseUrl] = useState(getBaseUrl);
   const [session] = useState(() => (baseUrl ? new Session(baseUrl) : null));
+  useEffect(() => {
+    if (baseUrl && session) {
+      startErrorReports(session, {
+        dsn: process.env.EXPO_PUBLIC_SENTRY_DSN,
+        testAlert: process.env.EXPO_PUBLIC_SENTRY_TEST_ALERT === 'true',
+        production: baseUrl.startsWith('https://'),
+      });
+    }
+  }, [baseUrl, session]);
 
   return (
     <SafeAreaProvider>

@@ -9,7 +9,7 @@ export const tokens = (accessToken: string, refreshToken: string, expiresIn = 90
   expiresIn,
 });
 
-type Answer = () => Response | Promise<Response>;
+export type Answer = () => Response | Promise<Response>;
 
 const HEALTH = 'GET /actuator/health';
 /** Inicio asks for them in almost every test. */

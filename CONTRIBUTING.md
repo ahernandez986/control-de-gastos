@@ -251,6 +251,23 @@ With `SENTRY_DSN`, the backend sends unexpected errors to [Sentry](https://sentr
 
 **To check that the alert arrives**, set `SENTRY_TEST_ALERT=true` in Render and deploy: each start sends one invented `TestAlertException`. Sentry groups equal errors and may send only one email for them: if none arrives, look for the event in Sentry, and resolve the issue before trying again. Remove the variable afterwards, because the service starts again every time that it wakes up.
 
+**In the app.** Set `EXPO_PUBLIC_SENTRY_DSN` in `mobile/.env`, with the DSN of the project of the app, which is another one, and restart Expo. Nothing is sent before the server says that the person accepted version 4 of the notice or a later one, nor in the demo.
+
+- `cleanEvent` copies the allowed fields to a new event. Turn on another integration of the library only after reading what it adds: its defaults collect touches, requests and messages of the console.
+- React Native does not pass the errors of a screen to the global handler, so `RenderErrors` reports them and throws them again. For an error that the code catches, call `reportError`.
+- While the DSN is set, a rejected promise that nobody handles is sent to Sentry and no longer appears in the console of Expo.
+- Without network the error is lost, and the same one waits an hour to be sent again.
+
+To check the alert of the app:
+
+1. In Sentry, the project of the app is of type React Native, with an alert by email. **Prevent Storing of IP Addresses** must be on for it too.
+2. Add `EXPO_PUBLIC_SENTRY_TEST_ALERT=true` to `mobile/.env` and restart Expo.
+3. Open the app signed in with Google, not in the demo, with version 4 of the notice accepted. Expo shows `TestAlertError` in red: that only proves that the error happened.
+4. Look for the event in Sentry and for the email. To repeat it, resolve the issue in Sentry first.
+5. Remove the variable and restart Expo.
+
+In Expo Go it does not see a crash of the native part, an app that iOS closes, or an error before the profile arrives.
+
 ### Signing keys
 
 `AUTH_SIGNING_KEYS` is a JWK Set. The only key with its private part signs; the others verify tokens that were already issued ([ADR 0005](docs/adr/0005-llaves-es256-y-rotacion.md)). The application does not start if it is missing or invalid, and then Render keeps the previous version running. Use an environment variable, not a Secret File, which Render copies into the Docker build context, and never name it in an `ARG` of the Dockerfile.
