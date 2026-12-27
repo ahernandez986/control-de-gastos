@@ -951,3 +951,12 @@ El dueño aprobó tres tareas: cálculo y API (4.1), detalle y Movimientos (4.2)
 **La devolución que completa el monto** cancela las mensualidades desde su periodo y resta solo la diferencia. Con una sola devolución, eso es acreditar las que ya pasaron. Con varias, puede sumar en lugar de restar, si las anteriores ya habían devuelto más de lo cobrado.
 
 **`cards` entrega un calendario** con cada cuenta que lee, para saber el periodo de una fecha sin otra consulta. El módulo `installments` es Java puro y no depende de nadie.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` | La devolución que completa el monto se elegía por fecha. Si se movía otra a mano, la compra terminaba en cero, pero cada corte quedaba mal | Se eligen por su corte, con su prueba |
+| `qa` | Faltaban pruebas de paginación, cambio de cuenta, devoluciones en varios cortes y a otra tarjeta | Agregadas |
+| `security` | Las pruebas de aislamiento no protegían la consulta nueva, porque la compra de la víctima no tenía meses | Ahora los tiene, y quitar el filtro por usuario las hace fallar |
+| `security` | Cada página repetía todas las mensualidades de compras anteriores | Solo van en la primera |
+
+**Lección.** Comparar las tres pantallas entre sí no basta: usan el mismo cálculo, así que coinciden también cuando está mal. Las pruebas comparan además con montos escritos a mano.
