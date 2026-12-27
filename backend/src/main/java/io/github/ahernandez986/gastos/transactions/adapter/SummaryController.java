@@ -1,8 +1,10 @@
 package io.github.ahernandez986.gastos.transactions.adapter;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -101,9 +103,25 @@ class SummaryController {
 
 	record NearCutoff(int count, List<Transaction> transactions) {
 
-		static NearCutoff of(Listing listing, int period) {
+		static NearCutoff of(Listing listing, int period, Map<UUID, BigDecimal> counted) {
 			return new NearCutoff(listing.count(),
-					listing.newest().stream().map(stored -> Transaction.of(stored, period)).toList());
+					listing.newest().stream().map(stored -> Transaction.of(stored, period, counted)).toList());
+		}
+
+	}
+
+	record InstallmentTotals(String spent, String pending, int active) {
+
+		static InstallmentTotals of(AccountSummaries.Installments installments) {
+			return installments.active() == 0 ? null
+					: new InstallmentTotals(installments.spent().toPlainString(), installments.pending().toPlainString(),
+							installments.active());
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "InstallmentTotals";
 		}
 
 	}
@@ -127,7 +145,7 @@ class SummaryController {
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record AccountSummary(LocalDate today, long daysToCutoff, Period period, String spent, Limit limit,
 			List<CardSpending> byCard, List<CategorySpending> topCategories, List<Transaction> latest,
-			NearCutoff nearCutoff, List<PendingPayment> pendingPayments) {
+			NearCutoff nearCutoff, List<PendingPayment> pendingPayments, InstallmentTotals installments) {
 
 		static AccountSummary of(Summary summary) {
 			LocalDate today = summary.today();
@@ -136,9 +154,10 @@ class SummaryController {
 					Period.of(summary.period()), summary.spending().total().toPlainString(), Limit.of(summary.limit()),
 					summary.spending().byCard().stream().map(CardSpending::of).toList(),
 					summary.spending().topCategories().stream().map(CategorySpending::of).toList(),
-					summary.latest().stream().map(stored -> Transaction.of(stored, number)).toList(),
-					NearCutoff.of(summary.nearCutoff(), number),
-					summary.pending().stream().map(pending -> PendingPayment.of(pending, today)).toList());
+					summary.latest().stream().map(stored -> Transaction.of(stored, number, summary.counted())).toList(),
+					NearCutoff.of(summary.nearCutoff(), number, summary.counted()),
+					summary.pending().stream().map(pending -> PendingPayment.of(pending, today)).toList(),
+					InstallmentTotals.of(summary.installments()));
 		}
 
 		/** Records print their fields, and these are personal data. */

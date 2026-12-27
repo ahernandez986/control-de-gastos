@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -14,7 +15,10 @@ import java.util.stream.Stream;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountPeriod;
+import io.github.ahernandez986.gastos.installments.InstallmentPlan;
+import io.github.ahernandez986.gastos.installments.PurchaseCharges;
 import io.github.ahernandez986.gastos.transactions.application.AccountNotFoundException;
+import io.github.ahernandez986.gastos.transactions.application.PlannedPurchase;
 import io.github.ahernandez986.gastos.transactions.application.RecordTransaction;
 import io.github.ahernandez986.gastos.transactions.application.RecordTransaction.Recorded;
 import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException;
@@ -29,7 +33,9 @@ import io.github.ahernandez986.gastos.transactions.application.TransactionStore.
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Detail;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Move;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Option;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Page;
+import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Progress;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Query;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
@@ -103,6 +109,9 @@ class TransactionController {
 	record MoveRequest(Integer version, Boolean moved) {
 	}
 
+	record InstallmentPlanRequest(Integer version, Integer months) {
+	}
+
 	record ChangesRequest(Integer version, UUID accountId, UUID cardId, String amount, String merchant,
 			LocalDate date, Category category) {
 
@@ -123,14 +132,20 @@ class TransactionController {
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record Transaction(UUID id, int version, Kind.Type type, UUID purchaseId, UUID accountId, UUID cardId,
 			String amount, String merchant, LocalDate date, Category category, int periodNumber,
-			boolean movedByHand) {
+			boolean movedByHand, Integer installments, String counted) {
 
 		static Transaction of(Stored stored, int periodNumber) {
+			return of(stored, periodNumber, Map.of());
+		}
+
+		/** @param counted what each purchase in installments and its refunds add to their period, by identifier */
+		static Transaction of(Stored stored, int periodNumber, Map<UUID, BigDecimal> counted) {
 			Movement movement = stored.movement();
 			return new Transaction(stored.id(), stored.version(), stored.kind().type(), stored.kind().purchaseId(),
 					movement.accountId(), movement.cardId(),
 					movement.amount().toPlainString(), movement.merchant().value(), movement.date(), stored.category(),
-					periodNumber, stored.movedToPeriod() != null);
+					periodNumber, stored.movedToPeriod() != null, stored.installments(),
+					counted.containsKey(stored.id()) ? counted.get(stored.id()).toPlainString() : null);
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -149,15 +164,39 @@ class TransactionController {
 
 	}
 
+	/** One of a purchase of an earlier period. */
+	record EarlierInstallment(int number, String amount, Transaction purchase) {
+
+		static EarlierInstallment of(PlannedPurchase planned, int period, Map<UUID, BigDecimal> counted) {
+			PurchaseCharges charges = planned.charges();
+			return new EarlierInstallment(charges.numberIn(period), charges.chargedIn(period).toPlainString(),
+					Transaction.of(planned.purchase(), charges.firstPeriod(), counted));
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "EarlierInstallment";
+		}
+
+	}
+
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record TransactionList(LocalDate today, Period period, String spent, int count, String total,
-			List<Transaction> transactions, String nextCursor) {
+			List<Transaction> transactions, List<EarlierInstallment> earlierInstallments, String nextCursor) {
 
 		static TransactionList of(Page page) {
 			AccountPeriod period = page.period();
 			return new TransactionList(page.today(), Period.of(period), page.totals().spent().toPlainString(), page.totals().count(), page.totals().matching().toPlainString(),
-					page.transactions().stream().map(stored -> Transaction.of(stored, period.number())).toList(),
+					page.transactions()
+						.stream()
+						.map(stored -> Transaction.of(stored, period.number(), page.counted()))
+						.toList(),
+					page.earlier()
+						.stream()
+						.map(planned -> EarlierInstallment.of(planned, period.number(), page.counted()))
+						.toList(),
 					cursorOf(page.next()));
 		}
 
@@ -203,17 +242,52 @@ class TransactionController {
 
 	}
 
+	record InstallmentOption(int months, String amount, String lastAmount, LocalDate firstCutoff,
+			LocalDate lastCutoff) {
+
+		static InstallmentOption of(Option option) {
+			InstallmentPlan plan = option.plan();
+			return new InstallmentOption(plan.months(), plan.regular().toPlainString(), plan.last().toPlainString(),
+					option.firstCutoff(), option.lastCutoff());
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "InstallmentOption";
+		}
+
+	}
+
+	record InstallmentProgress(int charged, String pending, int cancelled) {
+
+		static InstallmentProgress of(Progress progress) {
+			return progress == null ? null
+					: new InstallmentProgress(progress.charged(), progress.pending().toPlainString(), progress.cancelled());
+		}
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "InstallmentProgress";
+		}
+
+	}
+
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record TransactionDetail(Transaction transaction, Period period, Move move, LinkedTransaction purchase,
-			List<LinkedTransaction> refunds, String refundable, List<Change> changes) {
+			List<LinkedTransaction> refunds, String refundable, List<Change> changes,
+			List<InstallmentOption> installmentOptions, InstallmentProgress installmentProgress) {
 
 		static TransactionDetail of(Detail detail) {
-			return new TransactionDetail(Transaction.of(detail.transaction(), detail.period().number()),
+			return new TransactionDetail(Transaction.of(detail.transaction(), detail.period().number(), detail.counted()),
 					Period.of(detail.period()), detail.move(), detail.purchase() == null ? null : LinkedTransaction.of(detail.purchase()),
 					detail.refunds().stream().map(LinkedTransaction::of).toList(),
 					detail.refundable() == null ? null : detail.refundable().toPlainString(),
-					detail.changes().stream().map(Change::of).toList());
+					detail.changes().stream().map(Change::of).toList(),
+					detail.options() == null ? null : detail.options().stream().map(InstallmentOption::of).toList(),
+					InstallmentProgress.of(detail.progress()));
 		}
 
 		/** Records print their fields, and these are personal data. */
@@ -251,6 +325,21 @@ class TransactionController {
 		require(body.version() != null && body.moved() != null);
 		return TransactionDetail
 			.of(edits.move(new Target(userId(token), sessionId(token), transactionId, body.version()), body.moved()));
+	}
+
+	@PutMapping("/{transactionId}/installment-plan")
+	TransactionDetail spread(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId,
+			@RequestBody InstallmentPlanRequest body) {
+		require(body.version() != null && body.months() != null);
+		return TransactionDetail
+			.of(edits.spread(new Target(userId(token), sessionId(token), transactionId, body.version()), body.months()));
+	}
+
+	@DeleteMapping("/{transactionId}/installment-plan")
+	TransactionDetail payAtOnce(@AuthenticationPrincipal Jwt token, @PathVariable UUID transactionId,
+			@RequestParam int version) {
+		return TransactionDetail
+			.of(edits.spread(new Target(userId(token), sessionId(token), transactionId, version), null));
 	}
 
 	@DeleteMapping("/{transactionId}")
@@ -368,6 +457,7 @@ class TransactionController {
 			case PURCHASE_HAS_REFUNDS -> "/problems/purchase-has-refunds";
 			case NOT_NEAR_CONFIRMED_CUTOFF -> "/problems/not-near-confirmed-cutoff";
 			case MOVED_TO_FUTURE_PERIOD -> "/problems/moved-to-future-period";
+			case INSTALLMENTS_TOO_SMALL -> "/problems/installments-too-small";
 		});
 	}
 

@@ -26,8 +26,9 @@ public interface TransactionHistory {
 	/**
 	 * Both ends are included.
 	 * @param period its number, for what the person moved there or away
+	 * @param calendar every period of the account, for the purchases in installments
 	 */
-	record Days(UUID accountId, int period, LocalDate first, LocalDate last) {
+	record Days(UUID accountId, int period, LocalDate first, LocalDate last, AccountCalendar calendar) {
 	}
 
 	/**

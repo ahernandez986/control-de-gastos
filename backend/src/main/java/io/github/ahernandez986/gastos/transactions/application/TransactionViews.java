@@ -4,18 +4,22 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
 import io.github.ahernandez986.gastos.cards.AccountDays;
 import io.github.ahernandez986.gastos.cards.AccountDays.AccountPeriod;
+import io.github.ahernandez986.gastos.installments.InstallmentPlan;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Cursor;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Days;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Filter;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.PastChange;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Totals;
+import io.github.ahernandez986.gastos.transactions.domain.Category;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
+import io.github.ahernandez986.gastos.transactions.domain.PeriodSpending.Part;
 import io.github.ahernandez986.gastos.transactions.domain.PurchaseRefunds;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -56,8 +60,39 @@ public class TransactionViews {
 	public record Query(UUID accountId, Integer period, Filter filter, Cursor after) {
 	}
 
-	/** @param next null in the last page */
-	public record Page(LocalDate today, AccountPeriod period, Totals totals, List<Stored> transactions, Cursor next) {
+	/**
+	 * @param next null in the last page
+	 * @param earlier the installments of this period of the purchases of earlier ones, whatever the page
+	 * @param counted what each purchase in installments and its refunds add to their period, by identifier
+	 */
+	public record Page(LocalDate today, AccountPeriod period, Totals totals, List<Stored> transactions, Cursor next,
+			List<PlannedPurchase> earlier, Map<UUID, BigDecimal> counted) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Page";
+		}
+
+	}
+
+	/** One of the terms that a purchase can have. */
+	public record Option(InstallmentPlan plan, LocalDate firstCutoff, LocalDate lastCutoff) {
+	}
+
+	/**
+	 * @param charged how many installments there are until the open period, included
+	 * @param pending what comes after it
+	 * @param cancelled how many the refunds took away
+	 */
+	public record Progress(int charged, BigDecimal pending, int cancelled) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Progress";
+		}
+
 	}
 
 	/** To the next period, or back to the one of its date. */
@@ -73,9 +108,13 @@ public class TransactionViews {
 	 * @param refunds the ones of a purchase, the newest first
 	 * @param refundable what is left to refund of a purchase, or null in a refund
 	 * @param changes the newest first
+	 * @param options the terms that a purchase can have, or null in a refund
+	 * @param progress null if it is not in installments
+	 * @param counted as in {@link Page}
 	 */
 	public record Detail(Stored transaction, AccountPeriod period, Move move, Stored purchase, List<Stored> refunds,
-			BigDecimal refundable, List<PastChange> changes) {
+			BigDecimal refundable, List<PastChange> changes, List<Option> options, Progress progress,
+			Map<UUID, BigDecimal> counted) {
 
 		/** Records print their fields, and these are personal data. */
 		@Override
@@ -97,15 +136,43 @@ public class TransactionViews {
 			throw new AccountNotFoundException();
 		}
 		Days days = new Days(userId, query.accountId(), period.number(), period.start(), period.cutoff());
-		Totals totals = transactions.totals(days, query.filter());
+		List<PlannedPurchase> planned = PlannedPurchase
+			.allOf(transactions.planned(userId, List.of(query.accountId())), id -> period.calendar());
+		Totals totals = withInstallments(transactions.totals(days, query.filter()), planned, period.number(),
+				query.filter());
+		List<PlannedPurchase> earlier = planned.stream()
+			.filter(purchase -> purchase.charges().numberIn(period.number()) > 1)
+			.filter(purchase -> matches(query.filter(), purchase.purchase().movement().cardId(),
+					purchase.purchase().category()))
+			.toList();
+		Map<UUID, BigDecimal> counted = PlannedPurchase.countedOf(planned);
 		// One more than the page, to know whether there is another.
 		List<Stored> found = transactions.list(days, query.filter(), query.after(), PAGE + 1);
 		if (found.size() <= PAGE) {
-			return new Page(today, period, totals, found, null);
+			return new Page(today, period, totals, found, null, earlier, counted);
 		}
 		Stored last = found.get(PAGE - 1);
 		return new Page(today, period, totals, found.subList(0, PAGE),
-				new Cursor(last.movement().date(), last.createdAt(), last.id()));
+				new Cursor(last.movement().date(), last.createdAt(), last.id()), earlier, counted);
+	}
+
+	private static Totals withInstallments(Totals others, List<PlannedPurchase> planned, int period, Filter filter) {
+		BigDecimal spent = others.spent();
+		BigDecimal matching = others.matching();
+		for (PlannedPurchase purchase : planned) {
+			for (Part part : purchase.partsIn(period)) {
+				spent = spent.add(part.amount());
+				if (matches(filter, part.cardId(), part.category())) {
+					matching = matching.add(part.amount());
+				}
+			}
+		}
+		return new Totals(spent, others.count(), matching);
+	}
+
+	private static boolean matches(Filter filter, UUID cardId, Category category) {
+		return (filter.cardId() == null || filter.cardId().equals(cardId))
+				&& (filter.category() == null || filter.category().category() == category);
 	}
 
 	/** @throws TransactionNotFoundException if it is not of the user */
@@ -122,8 +189,34 @@ public class TransactionViews {
 		List<Stored> found = refund ? List.of() : transactions.refundsOf(userId, stored.id());
 		BigDecimal refundable = refund ? null
 				: new PurchaseRefunds(stored.movement(), found.stream().map(Stored::movement).toList()).refundable();
-		return new Detail(stored, rules.periodOf(userId, stored, today), moveOf(userId, stored),
-				refunds.purchaseOf(userId, stored.kind()), found, refundable, transactions.changesOf(userId, stored.id()));
+		AccountPeriod period = rules.periodOf(userId, stored, today);
+		Stored purchase = refunds.purchaseOf(userId, stored.kind());
+		PlannedPurchase planned = null;
+		if (stored.installments() != null) {
+			planned = PlannedPurchase.of(stored, found, period.calendar());
+		}
+		else if (purchase != null && purchase.installments() != null) {
+			planned = PlannedPurchase.of(purchase, transactions.refundsOf(userId, purchase.id()), period.calendar());
+		}
+		return new Detail(stored, period, moveOf(userId, stored), purchase, found, refundable,
+				transactions.changesOf(userId, stored.id()), refund ? null : optionsOf(stored, period),
+				refund || planned == null ? null : progressOf(planned, period.calendar().periodOf(today)),
+				planned == null ? Map.of() : planned.counted());
+	}
+
+	private static List<Option> optionsOf(Stored purchase, AccountPeriod period) {
+		BigDecimal amount = purchase.movement().amount();
+		int first = period.number();
+		return InstallmentPlan.TERMS.stream()
+			.filter(months -> InstallmentPlan.isPossible(amount, months))
+			.map(months -> new Option(new InstallmentPlan(amount, months), period.cutoff(),
+					period.calendar().cutoffOf(first + months - 1)))
+			.toList();
+	}
+
+	private static Progress progressOf(PlannedPurchase planned, int open) {
+		return new Progress(planned.charges().chargedUntil(open), planned.charges().pendingAfter(open),
+				planned.charges().cancelled());
 	}
 
 	private Move moveOf(UUID userId, Stored stored) {

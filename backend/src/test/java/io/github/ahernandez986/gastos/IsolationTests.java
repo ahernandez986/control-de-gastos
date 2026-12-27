@@ -105,6 +105,8 @@ class IsolationTests {
 			entry("GET " + TransactionTests.TRANSACTIONS, this::listThePurchases),
 			entry("GET " + PURCHASE, this::readAPurchase), entry("PUT " + PURCHASE, this::editAPurchase),
 			entry("PUT " + PURCHASE + "/period", this::moveAPurchase),
+			entry("PUT " + PURCHASE + "/installment-plan", this::changeThePlan),
+			entry("DELETE " + PURCHASE + "/installment-plan", this::changeThePlan),
 			entry("DELETE " + PURCHASE, this::deleteAPurchase)));
 
 	/** The operations that the current attack sent with the data of the victim. */
@@ -468,6 +470,23 @@ class IsolationTests {
 		assertThat(edit(attacker, own, 1, accountOf(attacker), cardOf(victim)).statusCode()).isEqualTo(404);
 
 		assertThat(edit(attacker, own, 1, accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(200);
+	}
+
+	private void changeThePlan(Person attacker, Person victim) throws Exception {
+		String method = currentAttack.split(" ")[0];
+		String plan = "/installment-plan";
+		String body = method.equals("PUT") ? "{\"version\":2,\"months\":3}" : "";
+		HttpResponse<String> ofTheVictim = attack(method, PURCHASE + plan, body, attacker, victim);
+		HttpResponse<String> ofNobody = call(method, purchasePath(UUID.randomUUID()) + plan + "?version=2", body, attacker);
+		assertThat(List.of(ofTheVictim.statusCode(), ofNobody.statusCode())).containsExactly(404, 404);
+		assertThat(withoutInstance(ofTheVictim)).isEqualTo(withoutInstance(ofNobody));
+		assertThat(buy(attacker, UUID.randomUUID(), accountOf(attacker), cardOf(attacker)).statusCode()).isEqualTo(201);
+
+		HttpResponse<String> own = call(method, purchasePath(purchaseOf(attacker)) + plan + "?version=1",
+				body.replace("2", "1"), attacker);
+
+		assertThat(own.statusCode()).as(own.body()).isEqualTo(200);
+		assertThat(own.body()).doesNotContain(secretsOfTheVictim);
 	}
 
 	private void deleteAPurchase(Person attacker, Person victim) throws Exception {

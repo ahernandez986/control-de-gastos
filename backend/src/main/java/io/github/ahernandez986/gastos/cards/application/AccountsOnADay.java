@@ -42,7 +42,7 @@ class AccountsOnADay implements AccountDays {
 	static AccountPeriod period(CreditAccount account, int number, LocalDate today) {
 		StatementPeriod period = account.schedule().period(number);
 		return new AccountPeriod(number, period.start(), period.cutoff(), period.confirmed(), period.contains(today),
-				cardsOf(account));
+				cardsOf(account), new ScheduleCalendar(account.schedule()));
 	}
 
 	private static AccountDay on(CreditAccount account, LocalDate day) {

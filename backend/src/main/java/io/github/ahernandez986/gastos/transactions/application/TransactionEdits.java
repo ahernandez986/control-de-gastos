@@ -4,13 +4,17 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
+import io.github.ahernandez986.gastos.installments.InstallmentPlan;
 import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException.Reason;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.application.TransactionViews.Detail;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
+import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
+import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,6 +75,7 @@ public class TransactionEdits {
 		boolean sameAccount = stored.movement().accountId().equals(edited.accountId());
 		rules.check(userId, edited, today, sameAccount);
 		refunds.checkEdit(userId, stored, edited);
+		requirePossible(edited, stored.installments());
 		if (transactions.countEditsSince(userId,
 				today.atStartOfDay(MovementRules.ZONE).toInstant()) >= MAX_PER_DAY) {
 			throw new TransactionConflictException(Reason.DAILY_EDIT_LIMIT_REACHED);
@@ -79,7 +84,7 @@ public class TransactionEdits {
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), edited,
 				stored.kind().linked() ? stored.category() : edited.category(),
 				sameAccount && stored.movement().date().equals(edited.date()) ? stored.movedToPeriod() : null,
-				stored.createdAt());
+				stored.installments(), stored.createdAt());
 		transactions.update(userId, changed, changes, now);
 		return views.detail(userId, changed, today);
 	}
@@ -103,9 +108,39 @@ public class TransactionEdits {
 			throw new TransactionConflictException(Reason.NOT_NEAR_CONFIRMED_CUTOFF);
 		}
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
-				stored.category(), next, stored.createdAt());
+				stored.category(), next, stored.installments(), stored.createdAt());
 		transactions.update(userId, changed, List.of(), now);
 		return views.detail(userId, changed, today);
+	}
+
+	/**
+	 * Spreads a purchase over months, or takes it back to a single payment. Like a move, it is not an edit.
+	 * @param months null for a single payment
+	 * @throws InvalidMovementException if there is no such term, or it is a refund
+	 * @throws TransactionConflictException if it changed since that version, or its amount is too small
+	 */
+	@Transactional
+	public Detail spread(Target target, Integer months) {
+		InvalidMovementException.require(months == null || InstallmentPlan.TERMS.contains(months));
+		Stored stored = lock(target);
+		InvalidMovementException.require(stored.kind().type() == Kind.Type.PURCHASE);
+		UUID userId = target.userId();
+		Instant now = clock.instant();
+		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
+		if (Objects.equals(months, stored.installments())) {
+			return views.detail(userId, stored, today);
+		}
+		requirePossible(stored.movement(), months);
+		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
+				stored.category(), stored.movedToPeriod(), months, stored.createdAt());
+		transactions.update(userId, changed, List.of(), now);
+		return views.detail(userId, changed, today);
+	}
+
+	private static void requirePossible(Movement movement, Integer months) {
+		if (months != null && !InstallmentPlan.isPossible(movement.amount(), months)) {
+			throw new TransactionConflictException(Reason.INSTALLMENTS_TOO_SMALL);
+		}
 	}
 
 	/**

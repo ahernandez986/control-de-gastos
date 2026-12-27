@@ -20,7 +20,7 @@ public class InvalidMovementException extends RuntimeException {
 		return reason;
 	}
 
-	static void require(boolean valid) {
+	public static void require(boolean valid) {
 		if (!valid) {
 			throw new InvalidMovementException(Reason.INVALID_DATA);
 		}

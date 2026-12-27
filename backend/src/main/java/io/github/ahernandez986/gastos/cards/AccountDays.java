@@ -27,9 +27,10 @@ public interface AccountDays {
 	 * @param confirmed whether the cutoff comes from the bank statement; otherwise it is estimated
 	 * @param open whether today is in it
 	 * @param cards of the account, also the inactive ones
+	 * @param calendar every period of the account
 	 */
 	record AccountPeriod(int number, LocalDate start, LocalDate cutoff, boolean confirmed, boolean open,
-			Set<UUID> cards) {
+			Set<UUID> cards, AccountCalendar calendar) {
 	}
 
 	/**
