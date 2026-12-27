@@ -448,7 +448,11 @@ Lista fija en el MVP: Supermercado, Restaurantes, Transporte y gasolina, Salud, 
 - Se puede cambiar el plazo o volver a pago único; la app recalcula todo.
 - Devolución total: cancela mensualidades pendientes y acredita las que ya pasaron.
 - Devolución parcial: se registra como cualquier devolución, en el corte de su fecha. Las mensualidades no cambian.
-- La pantalla principal muestra lo que toca en este corte y lo que falta por pagar en MSI.
+- Si varias devoluciones completan el monto, la última cancela lo pendiente y ajusta la diferencia, para que la compra termine en cero.
+- La pantalla principal muestra lo que toca en este corte y lo que falta después de él.
+- Movimientos muestra aparte las mensualidades de compras de cortes anteriores, para que la lista cuadre con el total.
+- Poner, cambiar o quitar los meses no es una edición: no va al historial ni cuenta para el máximo del día.
+- Si el monto es tan pequeño que una mensualidad quedaría en menos de un centavo, ese plazo no se ofrece.
 
 ### Edición
 
@@ -532,9 +536,8 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
 | `ingestion_events` | Origen, texto temporal, movimiento asociado, HMAC, estado y fecha de borrado |
-| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado, compra original y periodo al que se movió a mano |
+| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
 | `transaction_changes` | Historial de ediciones |
-| `installment_plans` | Plazo. Las mensualidades se calculan, no se guardan |
 | `merchant_rules` | Categoría de cada comercio y si la eligió el usuario o la IA |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
