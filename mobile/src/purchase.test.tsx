@@ -194,7 +194,7 @@ describe('one purchase', () => {
   });
 
   it.each([
-    ['/problems/daily-edit-limit-reached', 409, /Ya hiciste 5 ediciones hoy/],
+    ['/problems/daily-edit-limit-reached', 409, /Ya hiciste 15 ediciones hoy/],
     ['/problems/transaction-date-out-of-range', 409, /Esa fecha no se puede usar/],
     ['/problems/account-archived', 409, /Esa cuenta está archivada/],
     ['/problems/merchant-not-allowed', 400, 'Escribe el comercio sin números de tarjeta.'],

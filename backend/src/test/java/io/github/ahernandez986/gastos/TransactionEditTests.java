@@ -312,32 +312,32 @@ class TransactionEditTests extends CreditAccountApi {
 		assertThat(delete(phone, purchasePath(outside), 1).statusCode()).isEqualTo(204);
 	}
 
-	/** The owner decided 5. An edit of several fields is one. */
+	/** The owner decided 15. An edit of several fields is one. */
 	@Test
-	void aPersonEditsFiveTimesADay() throws Exception {
+	void aPersonEditsFifteenTimesADay() throws Exception {
 		// The night of the 23rd in Mexico, when it is already the 24th in UTC.
 		clock.stopAt(Instant.parse("2026-12-24T03:00:00Z"));
 		Phone phone = signIn();
 		Map<String, Object> account = created(phone, banamex());
 		String first = id(buy(phone, account, 0, "142.00", TODAY, null));
 		String second = id(buy(phone, account, 0, "142.00", TODAY, null));
-		for (int version = 1; version <= 4; version++) {
+		for (int version = 1; version <= 14; version++) {
 			ok(put(phone, purchasePath(first), changes(version, account.get("id"), cardId(account, 0), version + ".00",
 					"Tienda " + version, TODAY)));
 		}
 
 		assertThat(statuses(2, () -> edit(phone, second, 1, account, "1.00"))).containsExactlyInAnyOrder(200, 409);
 
-		assertProblem(edit(phone, first, 5, account, "9.00"), 409, "/problems/daily-edit-limit-reached");
+		assertProblem(edit(phone, first, 15, account, "9.00"), 409, "/problems/daily-edit-limit-reached");
 		// Without differences there is nothing to count, and a deletion is not an edit.
-		ok(put(phone, purchasePath(first), changes(5, account.get("id"), cardId(account, 0), "4.00", "Tienda 4", TODAY)));
+		ok(put(phone, purchasePath(first), changes(15, account.get("id"), cardId(account, 0), "14.00", "Tienda 14", TODAY)));
 		Phone other = app().signIn(LoginFlow.person("100000000000000000002", FakeGoogle.OTHER_EMAIL), "Ajeno");
 		Map<String, Object> foreign = created(other, banamex());
 		ok(edit(other, id(buy(other, foreign, 0, "142.00", TODAY, null)), 1, foreign, "1.00"));
 		clock.stopAt(Instant.parse("2026-12-24T05:59:59Z"));
-		assertThat(edit(signIn(), first, 5, account, "9.00").statusCode()).isEqualTo(409);
+		assertThat(edit(signIn(), first, 15, account, "9.00").statusCode()).isEqualTo(409);
 		clock.stopAt(Instant.parse("2026-12-24T06:00:00Z"));
-		ok(edit(signIn(), first, 5, account, "9.00"));
+		ok(edit(signIn(), first, 15, account, "9.00"));
 		assertThat(delete(signIn(), purchasePath(second), 2).statusCode()).isEqualTo(204);
 	}
 
@@ -348,12 +348,12 @@ class TransactionEditTests extends CreditAccountApi {
 		Map<String, Object> account = created(phone, banamex());
 		String edited = id(buy(phone, account, 0, "142.00", TODAY, null));
 		String other = id(buy(phone, account, 0, "142.00", TODAY, null));
-		for (int version = 1; version <= 5; version++) {
+		for (int version = 1; version <= 15; version++) {
 			ok(edit(phone, edited, version, account, version + ".00"));
 		}
 		assertProblem(edit(phone, other, 1, account, "1.00"), 409, "/problems/daily-edit-limit-reached");
 
-		assertThat(delete(phone, purchasePath(edited), 6).statusCode()).isEqualTo(204);
+		assertThat(delete(phone, purchasePath(edited), 16).statusCode()).isEqualTo(204);
 
 		ok(edit(phone, other, 1, account, "1.00"));
 	}
