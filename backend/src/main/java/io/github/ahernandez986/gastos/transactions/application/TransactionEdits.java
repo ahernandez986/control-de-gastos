@@ -24,7 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionEdits {
 
 	/** The owner decided it. It also keeps anyone from filling the database with history. */
-	private static final int MAX_PER_DAY = 5;
+	private static final int MAX_PER_DAY = 15;
 
 	private final CurrentSessions sessions;
 

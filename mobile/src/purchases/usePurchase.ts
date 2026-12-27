@@ -55,7 +55,7 @@ const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
 const HAS_REFUNDS = 'Esta compra tiene devoluciones. Bórralas antes de borrarla o cambiarla de cuenta.';
 
 const PROBLEMS: Record<string, string> = {
-  '/problems/daily-edit-limit-reached': 'Ya hiciste 5 ediciones hoy, que es el máximo. Continúa mañana.',
+  '/problems/daily-edit-limit-reached': 'Ya hiciste 15 ediciones hoy, que es el máximo. Continúa mañana.',
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
   '/problems/purchase-has-refunds': HAS_REFUNDS,

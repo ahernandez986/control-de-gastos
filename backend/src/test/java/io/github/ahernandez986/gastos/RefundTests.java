@@ -346,8 +346,8 @@ class RefundTests extends CreditAccountApi {
 		Map<String, Object> account = created(phone, banamex());
 		Map<String, Object> purchase = buy(phone, account, 0, "142.00", TODAY, null);
 		Map<String, Object> recorded = refunded(phone, account, purchase, "1.00", TODAY);
-		for (int version = 1; version <= 5; version++) {
-			ok(edit(phone, recorded, version, account, "1" + version + ".00", TODAY));
+		for (int version = 1; version <= 15; version++) {
+			ok(edit(phone, recorded, version, account, (10 + version) + ".00", TODAY));
 		}
 		assertProblem(edit(phone, purchase, 1, account, "141.00", TODAY), 409, "/problems/daily-edit-limit-reached");
 		jdbc.update("""
