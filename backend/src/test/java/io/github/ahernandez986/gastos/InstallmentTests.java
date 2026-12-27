@@ -15,6 +15,7 @@ import java.util.Map;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -117,7 +118,6 @@ class InstallmentTests extends CreditAccountApi {
 		assertSpent(phone, account, 1, "12000.00");
 	}
 
-	/** A retry after losing the answer. */
 	@Test
 	void theSameTermAgainChangesNothing() throws Exception {
 		Phone phone = signIn();
@@ -315,6 +315,7 @@ class InstallmentTests extends CreditAccountApi {
 			.isEqualTo(Map.of("charged", 1L, "pending", "11000.00", "cancelled", 0L));
 		Map<String, Object> detail = ok(get(phone, purchasePath(id(refund))));
 		assertThat(transaction(detail)).containsEntry("counted", "-400.00").doesNotContainKey("installments");
+		assertThat(detail.get("purchase")).asInstanceOf(InstanceOfAssertFactories.MAP).containsEntry("counted", "1000.00");
 		assertThat(detail).doesNotContainKeys("installmentOptions", "installmentProgress");
 		clock.stopAt(SECOND_PERIOD);
 		assertSpent(signIn(), account, 2, "1000.00");
@@ -337,6 +338,10 @@ class InstallmentTests extends CreditAccountApi {
 		assertSpent(phone, account, 4, "-3000.00");
 		assertThat(ok(get(phone, purchasePath(id(purchase)))).get("installmentProgress"))
 			.isEqualTo(Map.of("charged", 3L, "pending", "0.00", "cancelled", 9L));
+		assertThat((List<?>) ok(get(phone, purchasePath(id(purchase)))).get("refunds")).singleElement()
+			.asInstanceOf(InstanceOfAssertFactories.MAP)
+			.containsEntry("amount", "12000.00")
+			.containsEntry("counted", "-3000.00");
 		assertThat(transactions(listed(phone, account, "")))
 			.singleElement()
 			.satisfies(row -> assertThat(row).containsEntry("amount", "12000.00").containsEntry("counted", "-3000.00"));
@@ -361,6 +366,92 @@ class InstallmentTests extends CreditAccountApi {
 		assertSpent(phone, account, 1, "0.00");
 		clock.stopAt(SECOND_PERIOD);
 		assertSpent(signIn(), account, 2, "0.00");
+	}
+
+	/** Two installments were charged when the second one arrives, 600 pesos, and 400 were given back before. */
+	@Test
+	void refundsInSeveralPeriodsAlsoEndUpInZero() throws Exception {
+		Phone before = signIn();
+		Map<String, Object> account = created(before, twoCards());
+		Map<String, Object> purchase = buy(before, account, 0, "900.00", TODAY, "HOME");
+		ok(spread(before, purchase, 1, 3));
+		refunded(before, account, purchase, "400.00", TODAY);
+		clock.stopAt(Instant.parse("2027-03-01T18:00:00Z"));
+		Phone phone = signIn();
+		// To the other card, which has nothing else.
+		HttpResponse<String> last = post(phone, TRANSACTIONS,
+				RefundTests.refund(purchase.get("id"), account.get("id"), cardId(account, 1), "500.00", "2027-03-01"));
+
+		assertThat(last.statusCode()).as(last.body()).isEqualTo(201);
+		assertSpent(phone, account, 1, "-100.00");
+		assertSpent(phone, account, 2, "300.00");
+		assertSpent(phone, account, 3, "-200.00");
+		assertThat(listed(phone, account, "&cardId=" + cardId(account, 1))).containsEntry("total", "-200.00");
+		assertThat(listed(phone, account, "&cardId=" + cardId(account, 0))).containsEntry("total", "0.00")
+			.containsEntry("spent", "-200.00");
+		assertThat(listed(phone, account, "&category=HOME")).containsEntry("total", "-200.00");
+		// The purchase is no longer refunded whole, so its installments come back.
+		ok(edit(phone, purchase, 2, account, "1200.00"));
+		assertSpent(phone, account, 3, "-100.00");
+	}
+
+	/** The one that completes the purchase is the last one by period, not by date. */
+	@Test
+	void aRefundMovedByHandCountsAfterTheOthers() throws Exception {
+		Map<String, Object> account = created(signIn(), banamex());
+		clock.stopAt(SECOND_PERIOD);
+		Phone phone = signIn();
+		Map<String, Object> purchase = buy(phone, account, 0, "900.00", TODAY, null);
+		ok(spread(phone, purchase, 1, 3));
+		Map<String, Object> moved = refunded(phone, account, purchase, "400.00", "2027-01-07");
+		refunded(phone, account, purchase, "500.00", "2027-01-08");
+		ok(put(phone, path(account) + "/periods/1/cutoff", "{\"version\":1,\"cutoff\":\"2027-01-08\"}"));
+		assertSpent(phone, account, 1, "0.00");
+
+		ok(put(phone, purchasePath(id(moved)) + "/period", "{\"version\":1,\"moved\":true}"));
+
+		assertSpent(phone, account, 1, "-200.00");
+		assertSpent(phone, account, 2, "200.00");
+	}
+
+	// The other screens.
+
+	@Test
+	void theFirstPageHasTheEarlierInstallments() throws Exception {
+		Map<String, Object> account = created(signIn(), banamex());
+		Phone phone = signIn();
+		ok(spread(phone, buy(phone, account, 0, "900.00", TODAY, null), 1, 3));
+		clock.stopAt(SECOND_PERIOD);
+		phone = signIn();
+		buy(phone, account, 0, "1.00", "2027-01-15", null);
+		jdbc.update("""
+				INSERT INTO transactions (id, user_id, request_id, account_id, card_id, amount, merchant, date, created_at)
+				SELECT gen_random_uuid(), user_id, gen_random_uuid(), account_id, card_id, amount, merchant, date, created_at
+				FROM transactions, generate_series(1, 100) WHERE installments IS NULL""");
+
+		Map<String, Object> first = listed(phone, account, "");
+		Map<String, Object> second = listed(phone, account, "&cursor=" + first.get("nextCursor"));
+
+		assertThat(transactions(first)).hasSize(100);
+		assertThat(earlier(first)).hasSize(1);
+		assertThat(transactions(second)).hasSize(1);
+		assertThat(earlier(second)).isEmpty();
+		assertThat(List.of(first, second)).allSatisfy(
+				page -> assertThat(page).containsEntry("spent", "401.00").containsEntry("count", 101L));
+	}
+
+	@Test
+	void aPurchaseTakesItsTermToAnotherAccount() throws Exception {
+		Phone phone = signIn();
+		Map<String, Object> account = created(phone, banamex());
+		Map<String, Object> other = created(phone, banamex());
+		Map<String, Object> purchase = buy(phone, account, 0, "900.00", TODAY, null);
+		ok(spread(phone, purchase, 1, 3));
+
+		assertThat(transaction(ok(edit(phone, purchase, 2, other, "900.00")))).containsEntry("installments", 3L);
+
+		assertSpent(phone, account, 1, "0.00");
+		assertSpent(phone, other, 1, "300.00");
 	}
 
 	// What is rejected.

@@ -2324,8 +2324,8 @@ components:
         earlierInstallments:
           type: array
           description: >-
-            The ones that match the filters, the newest purchase first. Every page has all of them, and they are
-            already in the totals.
+            The ones that match the filters, the newest purchase first. All of them are in the first page, and
+            none in the others. They are already in the totals of every page.
           items:
             $ref: '#/components/schemas/EarlierInstallment'
         nextCursor:
@@ -2507,6 +2507,10 @@ components:
         date:
           type: string
           format: date
+        counted:
+          description: As in Transaction.
+          allOf:
+            - $ref: '#/components/schemas/TransactionTotal'
     TransactionDetail:
       type: object
       required: [transaction, period, refunds, changes]

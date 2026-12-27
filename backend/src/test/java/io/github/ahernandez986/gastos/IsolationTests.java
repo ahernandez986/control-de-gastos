@@ -167,6 +167,9 @@ class IsolationTests {
 			assertThat(refund(victim, purchaseOf(victim), accountOf(victim), cardOf(victim)).statusCode()).isEqualTo(201);
 			jdbc.update("INSERT INTO statement_cutoffs SELECT user_id, id, 1, starts_on FROM credit_accounts WHERE user_id = ?",
 					victim.phone().user());
+			// So that its installments would also show in the totals of someone else.
+			jdbc.update("UPDATE transactions SET installments = 3 WHERE user_id = ? AND type = 'PURCHASE'",
+					victim.phone().user());
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
