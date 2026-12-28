@@ -14,6 +14,7 @@ import io.github.ahernandez986.gastos.auth.DemoData;
 import io.github.ahernandez986.gastos.cards.AccountOutlook;
 import io.github.ahernandez986.gastos.cards.AccountOutlook.Outlook;
 import io.github.ahernandez986.gastos.cards.AccountOutlook.Period;
+import io.github.ahernandez986.gastos.cards.TransactionHistory;
 import io.github.ahernandez986.gastos.cards.domain.BusinessCalendar;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -33,6 +34,9 @@ class InventedDataTests extends CreditAccountApi {
 
 	@Autowired
 	AccountOutlook outlooks;
+
+	@Autowired
+	TransactionHistory history;
 
 	@Autowired
 	BusinessCalendar calendar;
@@ -66,8 +70,13 @@ class InventedDataTests extends CreditAccountApi {
 		List<Row> banamex = rows.stream().filter(row -> row.bank().equals("BANAMEX")).toList();
 		Outlook nearLimit = outlook(user, banamex, today);
 		assertThat(nearLimit.spendingLimit()).isEqualByComparingTo("8000");
-		assertThat(spent(banamex, nearLimit.open())).as("%s: with the installment, 6,240", today)
+		assertThat(spent(banamex, nearLimit.open())).as("%s: without the installment", today)
 			.isEqualByComparingTo("5491");
+		TransactionHistory.Days open = new TransactionHistory.Days(banamex.getFirst().account(),
+				nearLimit.open().number(), nearLimit.open().start(), nearLimit.open().cutoff(), nearLimit.calendar());
+		assertThat(history.activityOf(user, List.of(open)).spent().get(open.accountId()))
+			.as("%s: what the app shows, 78 percent", today)
+			.isEqualByComparingTo("6240");
 		assertThat(today).as("%s: nothing else to warn about", today).isBefore(nearLimit.nearCutoffFrom());
 		assertThat(in(banamex, nearLimit.open())).as("%s: the refund", today)
 			.extracting(Row::type)
