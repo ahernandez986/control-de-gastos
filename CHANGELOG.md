@@ -1,5 +1,39 @@
 # Changelog
 
+## [0.19.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.18.0...v0.19.0) (2026-12-28)
+
+
+### Features
+
+* **api:** describe the installments of a purchase ([a22d61a](https://github.com/ahernandez986/control-de-gastos/commit/a22d61adaaf6b2e67a5a0cb9486ca6dfb41d7a02))
+* **demo:** start with a purchase in installments ([23f7b0f](https://github.com/ahernandez986/control-de-gastos/commit/23f7b0f0d410281a8133484e8eb129612d31a119))
+* **installments:** split a purchase and cancel what a total refund leaves ([989d967](https://github.com/ahernandez986/control-de-gastos/commit/989d9674978758b76549e7f2572e98881ad7e1e2))
+* **mobile:** show the installments of the account in Inicio ([8c0fe24](https://github.com/ahernandez986/control-de-gastos/commit/8c0fe24ec96187bc5d42d2de700fecf584ce28b3))
+* **mobile:** spread a purchase over months and tell its installments apart ([f9b9642](https://github.com/ahernandez986/control-de-gastos/commit/f9b9642c710bd4c11a656fa2d252a74f92eff545))
+* **transactions:** allow 15 edits a day ([1cf5480](https://github.com/ahernandez986/control-de-gastos/commit/1cf5480c4c69aa275c16a57952081c6bab5ad770))
+* **transactions:** count the installments in every total ([cef208f](https://github.com/ahernandez986/control-de-gastos/commit/cef208ffb793bf48928ec6be0ee134ce1c30c61b))
+
+
+### Bug fixes
+
+* **mobile:** keep long installment amounts in one line ([7c33430](https://github.com/ahernandez986/control-de-gastos/commit/7c334302cf94e6439eb76780c9954a5d8679afe1))
+* **mobile:** never hide or overwrite the months that the server may have ([09dfeb0](https://github.com/ahernandez986/control-de-gastos/commit/09dfeb076da6fe99ab65d3b8620ca20b2f91c7a4))
+* **transactions:** settle the refunds of a purchase in the order of their periods ([e25cc4b](https://github.com/ahernandez986/control-de-gastos/commit/e25cc4b34fc93efc4dab7d75425c31e7d603908d))
+
+
+### Documentation
+
+* close phase 4 ([51392eb](https://github.com/ahernandez986/control-de-gastos/commit/51392eb0a8631038a76730ab1bb8050b48d05bbe))
+* describe the installments in the design guide ([dd0fbee](https://github.com/ahernandez986/control-de-gastos/commit/dd0fbeea876394686ca1313aec3643cca800b8ec))
+* record the installments and their threats ([6cd2738](https://github.com/ahernandez986/control-de-gastos/commit/6cd2738ecdb07ffd1330c14586c59e4fbb2c7165))
+* record the reviews of the installments ([3af33c0](https://github.com/ahernandez986/control-de-gastos/commit/3af33c00aebf259e57f0a351f2aa39e44c6e6bb4))
+* record the reviews of the installments in the app ([d5b4a56](https://github.com/ahernandez986/control-de-gastos/commit/d5b4a56c63b064a91c81d99794ae43e567217f69))
+
+
+### Tests
+
+* **demo:** check every day what the app shows with the installment ([1042b07](https://github.com/ahernandez986/control-de-gastos/commit/1042b071f6029ebc4de691bcc7e3ba973358f6fe))
+
 ## [0.18.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.17.2...v0.18.0) (2026-12-27)
 
 
