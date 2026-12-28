@@ -34,8 +34,9 @@ class JdbcTransactionStore implements TransactionStore {
 
 	private static final String INSERT = """
 			INSERT INTO transactions (id, user_id, request_id, type, purchase_id, account_id, card_id, amount, merchant,
-			                          date, category, created_at)
-			VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category, :now)
+			                          date, category, installments, created_at)
+			VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category,
+			        :installments, :now)
 			""";
 
 	private final JdbcClient jdbc;
@@ -342,6 +343,7 @@ class JdbcTransactionStore implements TransactionStore {
 			.addValue("merchant", movement.merchant().value())
 			.addValue("date", movement.date())
 			.addValue("category", movement.category() == null ? null : movement.category().name())
+			.addValue("installments", transaction.installments())
 			.addValue("now", transaction.createdAt().atOffset(ZoneOffset.UTC));
 	}
 

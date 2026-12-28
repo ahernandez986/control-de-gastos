@@ -52,25 +52,35 @@ class InventedDataTests extends CreditAccountApi {
 		data.fill(user, today.atTime(LocalTime.NOON).atZone(MEXICO).toInstant());
 
 		List<Row> rows = jdbc.query("""
-				SELECT a.id, a.bank, t.date, t.type, CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END AS amount
+				SELECT a.id, a.bank, t.date, t.type, CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END AS amount,
+				       t.installments
 				FROM transactions t JOIN credit_accounts a ON a.id = t.account_id AND a.user_id = t.user_id
 				JOIN cards c ON c.id = t.card_id AND c.account_id = a.id
 				WHERE t.user_id = ? AND t.date BETWEEN a.starts_on AND ?""",
 				(row, index) -> new Row(row.getObject("id", UUID.class), row.getString("bank"),
-						row.getObject("date", LocalDate.class), row.getString("type"), row.getBigDecimal("amount")),
+						row.getObject("date", LocalDate.class), row.getString("type"), row.getBigDecimal("amount"),
+						row.getObject("installments", Integer.class)),
 				user, today);
 		assertThat(rows).as("%s: in its account, with its card and not in the future", today).hasSize(26);
 
 		List<Row> banamex = rows.stream().filter(row -> row.bank().equals("BANAMEX")).toList();
 		Outlook nearLimit = outlook(user, banamex, today);
 		assertThat(nearLimit.spendingLimit()).isEqualByComparingTo("8000");
-		assertThat(spent(banamex, nearLimit.open())).as("%s: 78 percent", today).isEqualByComparingTo("6240");
+		assertThat(spent(banamex, nearLimit.open())).as("%s: with the installment, 6,240", today)
+			.isEqualByComparingTo("5491");
 		assertThat(today).as("%s: nothing else to warn about", today).isBefore(nearLimit.nearCutoffFrom());
 		assertThat(in(banamex, nearLimit.open())).as("%s: the refund", today)
 			.extracting(Row::type)
 			.containsOnlyOnce("REFUND");
 		assertThat(banamex.size() - in(banamex, nearLimit.open()).size()).as("%s: the previous period", today)
-			.isEqualTo(6);
+			.isEqualTo(7);
+		// The second of its six installments is in the open period, only if the purchase is in the previous one.
+		assertThat(rows).filteredOn(row -> row.installments() != null).singleElement().satisfies(purchase -> {
+			assertThat(banamex).as("%s", today).contains(purchase);
+			assertThat(in(banamex, nearLimit.open())).as("%s: the previous period", today).doesNotContain(purchase);
+			assertThat(purchase.amount()).isEqualByComparingTo("4494");
+			assertThat(purchase.installments()).isEqualTo(6);
+		});
 
 		List<Row> banorte = rows.stream().filter(row -> row.bank().equals("BANORTE")).toList();
 		Outlook toPay = outlook(user, banorte, today);
@@ -84,7 +94,8 @@ class InventedDataTests extends CreditAccountApi {
 		}
 	}
 
-	private record Row(UUID account, String bank, LocalDate date, String type, BigDecimal amount) {
+	private record Row(UUID account, String bank, LocalDate date, String type, BigDecimal amount,
+			Integer installments) {
 	}
 
 	private Outlook outlook(UUID user, List<Row> rows, LocalDate today) {

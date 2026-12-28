@@ -18,10 +18,11 @@ public interface SampleTransactions {
 
 	/**
 	 * @param category as in the contract, or null for none
+	 * @param installments the months, as in the contract, or null if it is a single payment
 	 * @param refund null if nothing was returned
 	 */
 	record SamplePurchase(UUID accountId, UUID cardId, LocalDate date, BigDecimal amount, String merchant,
-			String category, SampleRefund refund) {
+			String category, Integer installments, SampleRefund refund) {
 	}
 
 	/** To the card of its purchase. */
