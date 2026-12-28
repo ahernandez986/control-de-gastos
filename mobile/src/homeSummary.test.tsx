@@ -144,6 +144,31 @@ describe('summary of the home', () => {
     expect(screen.queryByText(/Tu pago vence/)).toBeNull();
   });
 
+  it.each([
+    ['one purchase', { spent: '749.00', pending: '2996.00', active: 1 }, '$2,996.00', '1 compra a meses activa. Lo pendiente se cobra después de este corte.'],
+    ['several', { spent: '749.00', pending: '9800.00', active: 3 }, '$9,800.00', '3 compras a meses activas. Lo pendiente se cobra después de este corte.'],
+    ['the last installment', { spent: '749.00', pending: '0.00', active: 1 }, '$0.00', '1 compra a meses activa'],
+  ])('shows the installments: %s', async (_, installments, pending, text) => {
+    start({ installments });
+    await open();
+    expect(await screen.findByText('MSI en este corte')).toBeTruthy();
+    expect(screen.getByText('$749.00')).toBeTruthy();
+    expect(screen.getByText('MSI pendiente')).toBeTruthy();
+    expect(screen.getByText(pending)).toBeTruthy();
+    expect(screen.getByText(text)).toBeTruthy();
+    // VoiceOver would spell the abbreviation.
+    expect(
+      screen.getByLabelText(`Meses sin intereses en este corte, $749.00. Pendiente, ${pending}. ${text}`),
+    ).toBeTruthy();
+  });
+
+  it('says nothing about installments without an active purchase', async () => {
+    start({});
+    await open();
+    await shown();
+    expect(screen.queryByText(/MSI|a meses/)).toBeNull();
+  });
+
   it('tells two payments apart', async () => {
     const third = { ...second, number: 3 };
     start(
