@@ -960,3 +960,20 @@ El dueño aprobó tres tareas: cálculo y API (4.1), detalle y Movimientos (4.2)
 | `security` | Cada página repetía todas las mensualidades de compras anteriores | Solo van en la primera |
 
 **Lección.** Comparar las tres pantallas entre sí no basta: usan el mismo cálculo, así que coinciden también cuando está mal. Las pruebas comparan además con montos escritos a mano.
+
+### Detalle y Movimientos (tarea 4.2)
+
+Solo cambió la app. El dueño decidió que las mensualidades de compras anteriores van arriba de los días, y que una compra de pago único ya devuelta completa no ofrece meses.
+
+**Nada se guarda al tocar el interruptor.** La vista previa usa los plazos que ya trae el detalle, y los meses tienen su propio botón.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` | Si se perdía la respuesta y la persona deshacía su elección, desaparecía el aviso, aunque el servidor quizá ya tenía los meses | El aviso y los botones se quedan hasta saber qué guardó el servidor |
+| `qa` y `security` | Tras un rechazo que no era un conflicto, el siguiente intento podía pisar el cambio de otro teléfono | La elección recuerda la versión que vio la persona. Si cambió, se descarta y se avisa |
+| `security` | Al recargar, la tarjeta podía desaparecer con un cambio pendiente y ocultar las demás acciones | El cambio se descarta con ella |
+| `security` | Una lectura vieja podía reemplazar lo recién guardado, también al editar o mover | Se ignora lo que se leyó antes de guardar |
+| `designer` | Una compra cancelada seguía destacando el monto por corte, y una devolución que suma parecía un abono | Se destaca la cancelación, y la fila lo dice con palabras |
+| `designer` | El interruptor mide menos de 44 pt | Toda la fila lo cambia |
+
+**Lección.** Una respuesta perdida no termina cuando la persona cambia de idea: mientras no se lea de nuevo, la app no sabe qué hay guardado.
