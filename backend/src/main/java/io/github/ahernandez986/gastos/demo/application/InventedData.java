@@ -85,22 +85,24 @@ class InventedData implements DemoData {
 				bought(account, 0, cutoff.minusDays(17), "1180.00", "Supermercado Luna", "GROCERIES"),
 				bought(account, 0, cutoff.minusDays(14), "620.00", "Gasolinera Norte", "TRANSPORT"),
 				bought(account, 1, cutoff.minusDays(10), "845.00", "Tienda Azul", "ONLINE_SHOPPING"),
+				// 749 pesos in each period, also in the open one.
+				new SamplePurchase(account.id(), account.cards().get(1), cutoff.minusDays(8), new BigDecimal("4494.00"),
+						"Electrónica Ejemplo", "ONLINE_SHOPPING", 6, null),
 				bought(account, 0, cutoff.minusDays(6), "1045.50", "Supermercado Luna", "GROCERIES"),
 				bought(account, 0, cutoff.minusDays(3), "150.00", "Farmacia Sol", "HEALTH"));
 	}
 
-	/** They add up to 6,240 pesos, 78 percent of the limit. The app warns from 80. */
+	/** With the installment of 749 pesos they add up to 6,240, 78 percent of the limit. The app warns from 80. */
 	private static List<SamplePurchase> openNearLimit(Opened account, LocalDate today) {
 		SamplePurchase clothes = bought(account, 1, today.minusDays(8), "1899.00", "Tienda Azul", "CLOTHING");
 		return List.of(bought(account, 0, today.minusDays(9), "1250.00", "Supermercado Luna", "GROCERIES"),
 				new SamplePurchase(clothes.accountId(), clothes.cardId(), clothes.date(), clothes.amount(),
-						clothes.merchant(), clothes.category(),
+						clothes.merchant(), clothes.category(), null,
 						new SampleRefund(today.minusDays(3), new BigDecimal("600.00"))),
 				bought(account, 0, today.minusDays(7), "640.00", "Gasolinera Norte", "TRANSPORT"),
 				bought(account, 0, today.minusDays(5), "485.50", "Restaurante La Palma", "RESTAURANTS"),
 				bought(account, 0, today.minusDays(4), "312.50", "Farmacia Sol", "HEALTH"),
 				bought(account, 0, today.minusDays(2), "1118.00", "Supermercado Luna", "GROCERIES"),
-				bought(account, 1, today.minusDays(2), "749.00", "Librería Centro", "EDUCATION"),
 				bought(account, 1, today.minusDays(1), "199.00", "Series en Casa", "SUBSCRIPTIONS"),
 				bought(account, 0, today.minusDays(1), "102.00", "Café Ejemplo", "RESTAURANTS"),
 				bought(account, 0, today, "85.00", "Café Ejemplo", null));
@@ -109,7 +111,7 @@ class InventedData implements DemoData {
 	private static SamplePurchase bought(Opened account, int card, LocalDate date, String amount, String merchant,
 			String category) {
 		return new SamplePurchase(account.id(), account.cards().get(card), date, new BigDecimal(amount), merchant,
-				category, null);
+				category, null, null);
 	}
 
 }

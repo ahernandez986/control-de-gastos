@@ -160,8 +160,13 @@ class DemoTests {
 		assertThat(first).containsEntry("spent", "6240.00").containsEntry("spendingLimit", "8000.00");
 		Map<String, Object> summary = read(ACCOUNTS + "/" + first.get("id") + "/summary", demo);
 		assertThat(object(summary, "limit")).containsEntry("percent", 78L).containsEntry("state", "UNDER");
+		assertThat(object(summary, "installments")).containsEntry("spent", "749.00")
+			.containsEntry("pending", "2996.00")
+			.containsEntry("active", 1L);
 		assertThat(objects(summary, "latest")).hasSize(3);
 		assertThat(read(TRANSACTIONS + "?period=2&accountId=" + first.get("id"), demo).toString()).contains("REFUND");
+		assertThat(objects(read(TRANSACTIONS + "?period=2&accountId=" + first.get("id"), demo), "earlierInstallments"))
+			.as("the section of Movimientos").hasSize(1);
 		for (Map<String, Object> account : accounts) {
 			assertThat(objects(read(TRANSACTIONS + "?period=1&accountId=" + account.get("id"), demo), "transactions"))
 				.as("the previous period").isNotEmpty();
