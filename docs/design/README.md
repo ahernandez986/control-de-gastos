@@ -31,7 +31,8 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
 | `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. El dueño lo confirmó al mostrar el gasto |
 | `Tarjetas` | Muestra las fechas de corte y de pago además del gasto | Son lo que la persona compara con su estado de cuenta |
-| `Inicio` | Muestra una cuenta a la vez. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. MSI y "Por revisar" llegan en las fases 4 y 5 |
+| `Inicio` | Muestra una cuenta a la vez. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. "Por revisar" llega en la Fase 5 |
+| `Inicio` | La tarjeta de MSI dice también "Lo pendiente se cobra después de este corte", salvo que no quede nada pendiente. La tarjeta no aparece sin compras a meses activas. Una compra es activa si tiene una mensualidad en este corte o después | Sin esa frase, lo pendiente podría entenderse como una deuda de este corte. VoiceOver lee "meses sin intereses", no la abreviatura |
 | `Inicio` | Los avisos del límite y del corte van debajo del gasto. El del pago va dentro de la tarjeta "Pago del corte anterior", que se queda hasta su fecha límite | Cada aviso queda junto al dato que lo explica |
 | `Inicio` | El aviso de pago se oculta hasta cerrar la app | La app no sabe si ya se pagó, y el aviso dura 4 días como máximo: no vale la pena guardarlo |
 | `Inicio` | Lista los movimientos que podrían pasar al siguiente corte, en los últimos 3 días hábiles | El banco los carga días después |

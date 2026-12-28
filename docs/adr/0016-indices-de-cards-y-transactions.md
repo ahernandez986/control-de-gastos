@@ -68,6 +68,28 @@ Se acepta: crece con los movimientos de una cuenta, no con los de todos.
 
 **Las llaves foráneas ya están cubiertas.** Cada una empieza con la columna de uno de los índices de arriba. `account_id` y `card_id` de `transactions` no son llaves foráneas, porque sus tablas son de otro módulo.
 
+## Con meses sin intereses (Fase 4)
+
+Las compras a meses se leen todas en cada pantalla, porque una de hace dos años puede tener una mensualidad en este corte. Medido el 27 de diciembre de 2026 con 666,566 movimientos inventados de 2,000 usuarios, en una persona con 3,448 por cuenta:
+
+| Consulta | 158 compras a meses | 3,008 compras a meses |
+|---|---|---|
+| Compras a meses de una cuenta, con sus devoluciones | 2.9 ms | 3.2 ms |
+| Total de un corte | 1.1 ms | 1.0 ms |
+| Gasto por tarjeta y categoría de dos cortes | 2.5 ms | 1.4 ms |
+
+La primera es nueva y lee todos los movimientos de la cuenta con el índice actual. **Tampoco necesita otro.** Un índice parcial de las compras a meses no cambia nada por sí solo (3.3 ms), por el `OR` con las devoluciones. Partirla en dos la bajaría a 0.7 ms, pero solo con pocas compras a meses: con miles tarda lo mismo. No vale una migración ni otro índice que escribir.
+
+**Lo que más tarda no es la base.** Con los límites de Render, 0.1 CPU, la respuesta completa crece porque el servidor convierte y calcula cada compra a meses:
+
+| Compras a meses en la cuenta | Cuentas | Resumen | Movimientos | Tamaño de Movimientos |
+|---|---|---|---|---|
+| 1, como en el demo | 0.4 s | 0.5 s | 0.5 s | 3 KB |
+| 301 | 0.7 s | 0.8 s | 0.9 s | 110 KB |
+| 2,001 | 1.4 s | 1.5 s | 1.8 s | 714 KB |
+
+Al abrir la app, Inicio pide las cuentas y después el resumen, así que esos dos tiempos se suman. Se acepta: ni 300 compras a meses en una sola cuenta son un uso normal.
+
 ## Alternativas
 
 - **Partir la consulta de un corte en dos, unidas con `UNION ALL`,** con otro índice para los movidos a mano. Usaría la fecha, pero complica las consultas que comparten esa condición para ganar unos milisegundos.
@@ -81,4 +103,4 @@ Se acepta: crece con los movimientos de una cuenta, no con los de todos.
 
 ## Cuándo revisarla
 
-En la Fase 4, porque las mensualidades cambian cómo se suma un corte. También si una cuenta pasa de unos 10,000 movimientos o aparece una consulta que ningún índice cubre.
+Si una cuenta pasa de unas 300 compras a meses, porque Inicio ya tardaría 1.5 s al abrir la app, de unos 10,000 movimientos, o aparece una consulta que ningún índice cubre.

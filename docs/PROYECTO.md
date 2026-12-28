@@ -720,7 +720,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 4: MSI
 
-- [ ] Planes, vista previa, recálculo, totales en Inicio y devoluciones, con todos los casos de la sección 7.
+- [x] Planes, vista previa, recálculo, totales en Inicio y devoluciones, con todos los casos de la sección 7.
 
 ### Fase 5: captura automática
 

@@ -118,6 +118,7 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 27 dic 2026 | Fase 3: se acepta el ADR 0014, periodos calculados y numerados |
 | 27 dic 2026 | Hasta 15 ediciones al día por usuario, en lugar de 5 |
 | 27 dic 2026 | Fase 4: el plazo es una columna de la compra, no una tabla. Poner meses no cuenta como edición ni va al historial |
+| 27 dic 2026 | Fase 4: se siguen aceptando las tres alertas medias de Dependabot en herramientas de la app, y se revisan al cerrar la Fase 5 |
 
 ## Revisiones y hallazgos
 
@@ -207,6 +208,22 @@ Del 23 al 27 de diciembre de 2026, 12 tareas.
 | Pruebas | 1,223 del backend y 579 de la app |
 | Arranque en frío en Render | Unos 40 s, igual que en las fases 1 y 2 |
 | Memoria, con los límites de Render en local | 211 MB de 512 tras 200 peticiones. En la Fase 2 eran 177 |
+| Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
+
+## Métricas de la Fase 4
+
+El 27 de diciembre de 2026, 3 tareas.
+
+| Métrica | Valor |
+|---|---|
+| PR del equipo | 3, contando el de cierre |
+| Versiones | Una, `v0.19.0`, que se publica al cerrar la fase |
+| Commits en los PR del equipo | 16, de los cuales 3 son correcciones (`fix:`) |
+| Revisiones publicadas en los PR | 8 de agentes: 3 de `qa`, 3 de `security` y 2 de `designer` |
+| Checks obligatorios en `main` | 12 |
+| Pruebas | 1,291 del backend y 618 de la app |
+| Arranque en frío en Render | Unos 43 s, dentro de lo medido en las fases 1 a 3 |
+| Memoria, con los límites de Render en local | 186 MB de 512 tras 200 peticiones. En la Fase 3 eran 211 |
 | Alertas abiertas | 0 de CodeQL y de secretos; 3 medias de Dependabot, aceptadas en [RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas) |
 
 ## Infraestructura
@@ -977,3 +994,46 @@ Solo cambió la app. El dueño decidió que las mensualidades de compras anterio
 | `designer` | El interruptor mide menos de 44 pt | Toda la fila lo cambia |
 
 **Lección.** Una respuesta perdida no termina cuando la persona cambia de idea: mientras no se lea de nuevo, la app no sabe qué hay guardado.
+
+### Inicio y cierre de la fase (tarea 4.3)
+
+Inicio muestra lo que se cobra a meses en este corte, lo pendiente y cuántas compras siguen activas. La API ya enviaba esos datos desde la 4.1, así que no cambiaron el contrato, la base ni las dependencias.
+
+**El demo tiene una compra a 6 meses en el corte anterior.** Por eso muestra también las mensualidades de compras anteriores, y su gasto sigue en el 78 % del límite. La prueba que crea el demo en cada día de 2026 y 2027 revisa que la compra nunca caiga en el corte abierto.
+
+**Consultas.** No falta ningún índice ([ADR 0016](adr/0016-indices-de-cards-y-transactions.md)). Leer las compras a meses de una cuenta tarda unos 3 ms, con 158 o con 3,008.
+
+**Memoria.** En local, con el mismo método que en la Fase 3:
+
+| Momento | Fase 3 | Fase 4 |
+|---|---|---|
+| Al arrancar | 194 MB | 171 MB |
+| Tras tres demos con doce renovaciones | 199 MB | 175 MB |
+| Tras 200 peticiones, 20 a la vez | 211 MB | 186 MB |
+| Máximo | 219 MB | 190 MB, un 37 % del límite |
+
+No se observó un aumento, ni con 2,001 compras a meses en una cuenta (188 MB). La fase tampoco hizo nada para bajarla: la diferencia puede ser variación entre arranques.
+
+**Arranque en frío.** En Render, tras 18 minutos sin uso, con la versión de la 4.1:
+
+| Despertar | Arranque de Spring, según el log | Respuesta con el servidor dormido |
+|---|---|---|
+| 1 | 30.2 s | 42.3 s |
+| 2 | 30.4 s | 43.2 s |
+| 3 | 29.1 s | 42.3 s |
+
+En la Fase 3 fueron de 28.8 a 29.9 s de Spring y de 38.3 a 42.2 s de respuesta. La espera normal sigue cerca de 40 s.
+
+**Alertas de Dependabot.** Son las mismas tres, y el dueño las acepta hasta cerrar la Fase 5. En Sentry no hay errores nuevos: solo está el de prueba de la 3.11.
+
+**Reglas rotas a propósito.** Siete, cinco en la app y dos en el demo. Todas hicieron fallar una prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `designer` | Con letra algo más grande, un monto de seis cifras se partía a media cifra | Ahora baja completo debajo del otro. Falta verlo en el iPhone |
+| `qa` | La prueba diaria del demo no sumaba la mensualidad, así que el 78 % solo se comprobaba en un día | Usa el cálculo de la app en cada día de los dos años |
+| `qa` | Inicio pide las cuentas y después el resumen: el tiempo al abrir la app es la suma, no el mayor | Corregido en el modelo de amenazas y en el ADR |
+| `qa` | Ninguna prueba cubría la tarjeta con letra grande, y una conclusión sobre la memoria iba más allá de los datos | Agregada y corregida |
+| `security` | El modelo de amenazas no decía que las rutas de los meses ya tienen su ataque y sus consultas revisadas | Agregado |
