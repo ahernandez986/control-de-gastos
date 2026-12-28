@@ -44,13 +44,13 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Inicio`, `Tarjetas` | Un corte negativo dice "Saldo a favor del corte" y el monto va sin signo | Se entiende sin saber qué significa un gasto negativo |
 | Nueva compra, `Nueva cuenta` | "Otra fecha" abre el calendario de iOS, siempre en claro y con `primary` | La app no tiene tema oscuro |
 | `Movimientos` | Muestra una cuenta y un corte a la vez, con flechas para ver los anteriores. Los filtros por tarjeta y categoría son listas plegadas | Su total es el de Inicio. Las listas pasan de 10 opciones y se leen bien con letra grande |
-| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. MSI y canceladas llegan con su tarea |
+| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. Las canceladas llegan con su tarea |
 | `Movimientos` | Una devolución dice "Devolución" en lugar de su categoría y lleva el signo "−". Si el corte queda negativo, dice "Saldo a favor: $250.00". Con un filtro conserva el signo: "−$200.00 de $300.00" | VoiceOver puede saltarse el signo, y el color no basta. Con un filtro se comparan dos montos |
 | `Movimientos` | Con un filtro, el total dice "$634.00 de $8,450.20" | El total del corte sigue a la vista |
 | `Movimientos` | El icono de cada compra mide 36 pt y la tarjeta conserva su margen de 20 pt | Son las medidas del resto de la app |
 | `Movimientos` | Un corte cerrado lleva "Confirmar corte", o "Corregir corte" si ya está confirmado. Abre su propia pantalla, con el calendario a la vista, y al guardar lista qué movimientos cambiaron de corte | El corte se compara con el estado de cuenta. La lista explica por qué cambió un total |
 | `Movimientos`, `Detalle y MSI` | Una compra movida dice "Movida a mano". Se mueve y se regresa desde su detalle, con un botón secundario y sin confirmar | Se puede deshacer con el mismo botón |
-| `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente. MSI llega en la Fase 4 |
+| `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente |
 | `Detalle y MSI` | "Registrar devolución" es un botón secundario. Las devoluciones de una compra van en su propia tarjeta, con lo que queda por devolver, y cada una abre su detalle | Se ve de dónde sale el total sin salir de la compra |
 | `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. Todas las compras se capturan a mano por ahora |
 | `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
@@ -65,6 +65,11 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |
 | `Seguridad`, `Tarjetas` | Lo relacionado con Atajos no se muestra | Llega en la Fase 5 |
 | `Detalle y MSI` | No lleva el plazo "Otro" ni el botón para elegir la primera mensualidad | Los seis plazos cubren lo habitual, y la primera mensualidad sigue el periodo de la compra. Vale para la Fase 4 |
+| `Detalle y MSI` | Los meses se guardan con su propio botón, "Guardar meses" o "Volver a pago único", dentro de su tarjeta. Al encender el interruptor ningún plazo viene marcado. Mientras haya un cambio sin guardar, las demás acciones no se muestran | Un toque no debe cambiar nada por accidente, y otra acción perdería lo elegido |
+| `Detalle y MSI` | Los plazos van en dos filas de tres. La vista previa dice las fechas del primer y del último corte, no solo el mes, y cuánto es la última mensualidad si cambia | Sin "Otro" quedan seis. La persona compara cortes, y un corte puede caer en el mes siguiente |
+| `Detalle y MSI` | Una compra de pago único ya devuelta completa no ofrece meses. Si ya los tenía, dice cuántas mensualidades se cancelaron | No queda nada que repartir |
+| `Movimientos` | "Mensualidades de compras anteriores" va antes de los días, con 3 filas y "Ver más". El resumen dice "5 movimientos y 2 mensualidades anteriores" | Al final quedaría escondida, y no se entendería el total |
+| `Movimientos` | Una devolución que cancela mensualidades muestra lo que resta en su corte y, debajo, "de $12,000.00" | Es lo que cuenta en el total de la lista |
 | `Por revisar` | Un solo diseño para todos los casos: el motivo y dos botones, "Completar" y "Descartar". No existe "Posible duplicado" | Una sola forma de resolver cualquier caso. Vale para la Fase 5 |
 
 **Modo demo.** La franja es permanente. En `Ajustes`, "Modo demo" reemplaza al nombre y el correo, el aviso no muestra fecha de aceptación y no se ofrece borrar la cuenta, porque el demo no usa Google y se borra solo.
