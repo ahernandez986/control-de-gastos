@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import type { AccountSummary, CreditAccount, LimitUse, PendingPayment, Transaction } from '../api/generated';
+import type { AccountSummary, CreditAccount, InstallmentTotals, LimitUse, PendingPayment, Transaction } from '../api/generated';
 import { cardName, spokenCard } from '../cards/labels';
 import { NO_CATEGORY } from '../purchases/PurchaseFields';
 import { TransactionRow } from '../purchases/TransactionRow';
@@ -66,7 +66,7 @@ interface Props {
 
 /** What is below the spending of the period: alerts, payments, where it went and the last transactions. */
 export function AccountDetails({ account, summary, isHidden, onHide, onTransaction, onAll }: Props) {
-  const { limit, daysToCutoff, period, nearCutoff, pendingPayments, latest, today } = summary;
+  const { limit, daysToCutoff, period, nearCutoff, pendingPayments, installments, latest, today } = summary;
   const [allNear, setAllNear] = useState(false);
   const aboutLimit = limit && limitAlert(limit);
   const rows = (transactions: Transaction[]) =>
@@ -127,6 +127,7 @@ export function AccountDetails({ account, summary, isHidden, onHide, onTransacti
           )}
         </Card>
       )}
+      {installments && <Installments totals={installments} />}
       <Breakdown account={account} summary={summary} />
       {latest.length > 0 && (
         <Card>
@@ -190,6 +191,35 @@ function Payment({ payment: { period, spent, daysToPayment }, previous, hidden, 
           </Alert>
         </View>
       )}
+    </Card>
+  );
+}
+
+/** VoiceOver reads the whole card at once, without the abbreviation. */
+function Installments({ totals: { spent, pending, active } }: { totals: InstallmentTotals }) {
+  const largeText = useLargeText();
+  const purchases = active === 1 ? '1 compra a meses activa' : `${active} compras a meses activas`;
+  // Without anything pending, this period has the last installment.
+  const explanation = /[1-9]/.test(pending) ? `${purchases}. Lo pendiente se cobra después de este corte.` : purchases;
+  return (
+    <Card>
+      <View
+        accessibilityLabel={`Meses sin intereses en este corte, ${pesos(spent)}. Pendiente, ${pesos(pending)}. ${explanation}`}
+        accessible
+        style={styles.installments}
+      >
+        <View style={[styles.totals, largeText && styles.stacked]}>
+          <View style={largeText ? undefined : styles.half}>
+            <Text style={styles.detail}>MSI en este corte</Text>
+            <Text style={styles.amount}>{pesos(spent)}</Text>
+          </View>
+          <View style={largeText ? undefined : styles.half}>
+            <Text style={styles.detail}>MSI pendiente</Text>
+            <Text style={styles.amount}>{pesos(pending)}</Text>
+          </View>
+        </View>
+        <Text style={styles.detail}>{explanation}</Text>
+      </View>
     </Card>
   );
 }
@@ -266,6 +296,10 @@ const styles = StyleSheet.create({
   amount: { ...typography.subtitle, color: colors.text, fontVariant: ['tabular-nums'] },
   reminder: { paddingBottom: spacing.compact, paddingTop: spacing.tiny },
   more: { paddingBottom: spacing.compact, paddingTop: spacing.tiny },
+  installments: { gap: spacing.small, paddingVertical: spacing.compact },
+  totals: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.compact },
+  // A long amount goes below the other one instead of being cut.
+  half: { flexBasis: 130, flexGrow: 1 },
   part: { gap: spacing.small, paddingVertical: spacing.small },
   name: { ...typography.body, color: colors.text, flexShrink: 1 },
   spent: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
