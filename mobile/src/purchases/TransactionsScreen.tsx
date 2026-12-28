@@ -336,7 +336,7 @@ function Summary({ list, filtered }: { list: TransactionList; filtered: boolean 
   const largeText = useLargeText();
   return (
     <View accessibilityLabel={summaryOf(list, filtered)} accessible style={[styles.summary, largeText && styles.stacked]}>
-      <Text style={styles.count}>{countOf(list)}</Text>
+      <Text style={[styles.count, !largeText && styles.movements]}>{countOf(list)}</Text>
       <Text style={styles.total}>
         {favorOf(list, filtered)}
         {pesos(totalShown(list, filtered))}
@@ -440,9 +440,12 @@ const styles = StyleSheet.create({
   },
   pressed: { backgroundColor: colors.neutralSoft },
   disabled: { opacity: 0.5 },
-  summary: { alignItems: 'baseline', flexDirection: 'row', gap: spacing.small, justifyContent: 'space-between' },
-  stacked: { alignItems: 'flex-start', flexDirection: 'column' },
-  count: { ...typography.description, color: colors.textMuted, flexShrink: 1 },
+  // A long total goes below instead of breaking in two lines.
+  summary: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: spacing.small },
+  stacked: { alignItems: 'flex-start', flexDirection: 'column', flexWrap: 'nowrap' },
+  // Only in a row: in a column the basis would be a height.
+  movements: { flexBasis: 120, flexGrow: 1, flexShrink: 1 },
+  count: { ...typography.description, color: colors.textMuted },
   total: { ...typography.heading, color: colors.text, flexShrink: 1, fontVariant: ['tabular-nums'] },
   day: { gap: spacing.small },
   more: { paddingVertical: spacing.compact },
