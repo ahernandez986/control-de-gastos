@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import type { InstallmentMonths, InstallmentOption, InstallmentProgress, TransactionDetail } from '../api/generated';
 import { colors, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
@@ -10,7 +10,7 @@ import { pesos } from '../ui/money';
 import { useAnnouncement } from '../ui/useAnnouncement';
 
 /** What the person chose and has not saved. */
-export interface PlanDraft {
+export interface PlanChoice {
   on: boolean;
   /** Null until they choose one. */
   months: InstallmentMonths | null;
@@ -28,10 +28,7 @@ const spreadOver = ({ months, amount, lastAmount }: InstallmentOption) =>
 const between = ({ firstCutoff, lastCutoff }: InstallmentOption) =>
   `Del corte del ${calendarDate(firstCutoff)} al del ${calendarDate(lastCutoff)} (fecha estimada).`;
 
-function progressOf({ charged, pending, cancelled }: InstallmentProgress, months: number): string {
-  if (cancelled > 0) {
-    return `La compra se devolvió completa: ${cancelled === 1 ? 'se canceló 1 mensualidad' : `se cancelaron ${cancelled} mensualidades`}.`;
-  }
+function progressOf({ charged, pending }: InstallmentProgress, months: number): string {
   if (charged === 0) {
     // The person moved the purchase to the next period.
     return 'La primera cuenta en el siguiente corte.';
@@ -44,10 +41,10 @@ function progressOf({ charged, pending, cancelled }: InstallmentProgress, months
 interface Props {
   detail: TransactionDetail;
   /** Null while what is seen is what is saved. */
-  draft: PlanDraft | null;
+  draft: PlanChoice | null;
   saving: boolean;
   disabled: boolean;
-  onChange: (draft: PlanDraft) => void;
+  onChange: (draft: PlanChoice) => void;
   onCancel: () => void;
   /** Null for a single payment. */
   onSave: (months: InstallmentMonths | null) => void;
@@ -59,36 +56,57 @@ export function InstallmentsCard({ detail, draft, saving, disabled, onChange, on
   const saved = transaction.installments ?? null;
   const { on, months } = draft ?? { on: saved !== null, months: saved };
   const option = on ? installmentOptions.find((each) => each.months === months) : undefined;
-  const lines = option && [
-    spreadOver(option),
-    between(option),
-    ...(!draft && installmentProgress ? [progressOf(installmentProgress, option.months)] : []),
-    ...(draft && refundable === '0.00'
-      ? ['Como la compra se devolvió completa, solo cuentan las mensualidades anteriores a la devolución.']
-      : []),
-  ];
-  const single = `Los ${pesos(transaction.amount)} contarán completos en el corte del ${dateRange(period.start, period.cutoff)}.`;
-  const preview = option && lines && [`${pesos(option.amount)} por corte.`, ...lines].join(' ');
+  const refunded = refundable === '0.00';
+  const cancelled = draft ? 0 : (installmentProgress?.cancelled ?? 0);
+  const title =
+    cancelled > 0
+      ? cancelled === 1
+        ? 'Se canceló 1 mensualidad'
+        : `Se cancelaron ${cancelled} mensualidades`
+      : option && `${pesos(option.amount)} por corte`;
+  const lines = !option
+    ? []
+    : cancelled > 0
+      ? ['La compra se devolvió completa.']
+      : [
+          spreadOver(option),
+          between(option),
+          ...(!draft && installmentProgress ? [progressOf(installmentProgress, option.months)] : []),
+          ...(draft && refunded
+            ? ['Como la compra se devolvió completa, solo cuentan las mensualidades anteriores a la devolución.']
+            : []),
+        ];
+  const single = `Los ${pesos(transaction.amount)} contarán completos en el corte del ${dateRange(period.start, period.cutoff)}.${refunded ? ' Como ya se devolvió completa, no podrás volver a ponerla a meses.' : ''}`;
+  const preview = option && [`${title}.`, ...lines].join(' ');
   // The choice changes a text that VoiceOver is not reading.
   useAnnouncement(!draft ? null : on ? (preview ?? null) : single);
 
   return (
     <Card>
-      <View style={styles.header}>
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.texts}>
+      {/* The switch alone is lower than a finger needs, so the whole row changes it. */}
+      <Pressable
+        accessibilityHint="Reparte el monto entre tus cortes. Se guarda con el botón de abajo."
+        accessibilityLabel="Fue a meses sin intereses"
+        accessibilityRole="switch"
+        accessibilityState={{ checked: on, disabled }}
+        disabled={disabled}
+        onPress={() => onChange({ on: !on, months: on ? null : saved })}
+        style={styles.header}
+      >
+        <View style={styles.texts}>
           <Text style={styles.title}>Fue a meses sin intereses</Text>
           <Text style={styles.muted}>Reparte el monto entre tus cortes</Text>
         </View>
         <Switch
-          accessibilityHint="Reparte el monto entre tus cortes. Se guarda con el botón de abajo."
-          accessibilityLabel="Fue a meses sin intereses"
+          accessibilityElementsHidden
           disabled={disabled}
           ios_backgroundColor={colors.inputBorder}
-          onValueChange={(next) => onChange({ on: next, months: next ? saved : null })}
+          importantForAccessibility="no-hide-descendants"
+          pointerEvents="none"
           trackColor={{ true: colors.primary, false: colors.inputBorder }}
           value={on}
         />
-      </View>
+      </Pressable>
       {(on || draft) && (
         <View style={styles.body}>
           {on && (
@@ -106,10 +124,11 @@ export function InstallmentsCard({ detail, draft, saving, disabled, onChange, on
               value={months === null ? null : String(months)}
             />
           )}
-          {option && lines && (
+          {on && !option && <Text style={styles.muted}>Elige un plazo para ver cuánto contará en cada corte.</Text>}
+          {option && (
             <View accessibilityLabel={`${draft ? 'Vista previa. ' : ''}${preview}`} accessible style={styles.preview}>
               {draft && <Text style={styles.muted}>Vista previa</Text>}
-              <Text style={styles.amount}>{pesos(option.amount)} por corte</Text>
+              <Text style={styles.amount}>{title}</Text>
               {lines.map((line) => (
                 <Text key={line} style={styles.muted}>
                   {line}

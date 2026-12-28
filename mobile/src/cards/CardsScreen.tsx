@@ -193,7 +193,8 @@ function Ending({ name, ending, detail, type, inactive, onPress }: EndingProps) 
       <Icon color={inactive ? colors.textMuted : colors.primary} size={20} strokeWidth={2} />
       <View style={styles.rowText}>
         <Text style={[styles.value, inactive && styles.inactive]}>
-          {name} •• {ending}
+          {name} ••{'\u00A0'}
+          {ending}
         </Text>
         {detail && <Text style={styles.detail}>{detail}</Text>}
         {inactive && <Text style={styles.detail}>Desactivada</Text>}

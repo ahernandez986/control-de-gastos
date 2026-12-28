@@ -183,6 +183,7 @@ describe('transactions', () => {
             { ...planned, counted: '1000.00' },
             { ...refund, id: 'r', merchant: 'Resta', counted: '-3000.00' },
             { ...refund, id: 's', merchant: 'Suma', counted: '500.00' },
+            { ...refund, id: 'n', merchant: 'Nada', counted: '0.00' },
             { ...refund, id: 't', merchant: 'Entera', counted: '-12000.00' },
           ]),
         ],
@@ -196,13 +197,17 @@ describe('transactions', () => {
       ).toBeTruthy();
       expect(screen.getByText('12 MSI')).toBeTruthy();
       expect(screen.getByText('$1,000.00')).toBeTruthy();
-      expect(screen.getAllByText('de $12,000.00')).toHaveLength(3);
+      expect(screen.getAllByText('de $12,000.00')).toHaveLength(4);
       expect(screen.getByText('−$3,000.00')).toBeTruthy();
       expect(
         screen.getByRole('button', { name: /^Resta, devolución de \$12,000\.00, resta \$3,000\.00 en su corte,/ }),
       ).toBeTruthy();
       expect(
         screen.getByRole('button', { name: /^Suma, devolución de \$12,000\.00, suma \$500\.00 en su corte,/ }),
+      ).toBeTruthy();
+      expect(screen.getByText('Suma en su corte')).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: /^Nada, devolución de \$12,000\.00, no cambia el total,/ }),
       ).toBeTruthy();
       expect(screen.getByRole('button', { name: /^Entera, devolución de \$12,000\.00, Física/ })).toBeTruthy();
       expect(screen.queryByText('Mensualidades de compras anteriores')).toBeNull();
@@ -240,6 +245,24 @@ describe('transactions', () => {
       expect(await screen.findByText('Otra')).toBeTruthy();
       expect(screen.getByText('Mensualidad 3 de 12')).toBeTruthy();
       expect(screen.getByText('2 movimientos y 1 mensualidad anterior')).toBeTruthy();
+    });
+
+    it('counts them with a filter, next to the total of the period', async () => {
+      fakeServer({
+        ...person,
+        [ROUTES.accounts]: [accounts(banamex)],
+        [listOf(banamex)]: [listed([bought], { earlierInstallments: [earlier('e'), earlier('f')] })],
+        [listOf(banamex, '&category=HOME')]: [listed([], { total: '1000.00', earlierInstallments: [earlier('e')] })],
+        [listOf(banamex, '&category=TRAVEL')]: [listed([], { total: '0.00' })],
+      });
+      await open('/transactions');
+      await press('Categoría: Todas las categorías');
+      await choose('Categoría: Hogar y servicios');
+      expect(await screen.findByLabelText('1 mensualidad anterior, $1,000.00 de $8,450.20')).toBeTruthy();
+      await press('Categoría: Hogar y servicios');
+      await choose('Categoría: Viajes');
+      expect(await screen.findByText('Ningún movimiento coincide con los filtros.')).toBeTruthy();
+      expect(screen.queryByText('Mensualidades de compras anteriores')).toBeNull();
     });
 
     it('does not say that a period is empty when it only has earlier ones', async () => {

@@ -13,8 +13,8 @@ export interface CardName {
   ending: string;
 }
 
-/** "Física •• 111". */
-export const cardName = ({ type, ending }: CardName): string => `${CARD_TYPES[type]} •• ${ending}`;
+/** "Física •• 111". The dots stay in the same line as the number. */
+export const cardName = ({ type, ending }: CardName): string => `${CARD_TYPES[type]} ••\u00A0${ending}`;
 
 /** The same for VoiceOver. */
 export const spokenCard = ({ type, ending }: CardName): string => `${CARD_TYPES[type]}, ${spokenEnding(ending)}`;

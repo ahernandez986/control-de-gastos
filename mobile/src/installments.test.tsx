@@ -1,12 +1,12 @@
-import { fireEvent, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
 import { AccessibilityInfo, Alert } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
 import { accounts, banamex, bought, openPeriod, rejected } from './testing/accounts';
-import { HOME, ROUTES, chooseInAlert, notice, open, press, profile, storeSession } from './testing/app';
-import { BASE_URL, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
+import { HOME, ROUTES, notice, open, press, profile, storeSession } from './testing/app';
+import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
 
 jest.mock('expo-font');
 jest.mock('./api/baseUrl');
@@ -26,7 +26,10 @@ const option = (months: number, amount: string, lastAmount: string, lastCutoff: 
 const options = [
   option(3, '333.33', '333.34', '2027-03-10'),
   option(6, '166.67', '166.65', '2027-06-10'),
+  option(9, '111.11', '111.12', '2027-09-10'),
   option(12, '83.33', '83.37', '2027-12-10'),
+  option(18, '55.56', '55.48', '2028-06-09'),
+  option(24, '41.67', '41.59', '2028-12-08'),
 ];
 const progress = { charged: 1, pending: '833.33', cancelled: 0 };
 
@@ -45,7 +48,8 @@ const detail = (changes = {}, others = {}) =>
 const six = detail({ version: 2, installments: 6 });
 
 const NAME = 'Fue a meses sin intereses';
-const toggle = async (on: boolean) => fireEvent(await screen.findByLabelText(NAME), 'valueChange', on);
+/** Presses it, and checks how it was before. */
+const toggle = async (on: boolean) => fireEvent.press(await screen.findByRole('switch', { name: NAME, checked: !on }));
 const choose = async (months: number) =>
   fireEvent.press(await screen.findByRole('radio', { name: `Plazo: ${months} meses` }));
 const chooseSix = async () => {
@@ -83,7 +87,10 @@ describe('the months of a purchase', () => {
     await toggle(true);
     // No term comes chosen, and the other actions would lose this one.
     expect(screen.queryByRole('radio', { checked: true })).toBeNull();
-    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.getAllByRole('radio').map((term) => term.props.accessibilityLabel)).toEqual(
+      [3, 6, 9, 12, 18, 24].map((months) => `Plazo: ${months} meses`),
+    );
+    expect(screen.getByText('Elige un plazo para ver cuánto contará en cada corte.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Guardar meses' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: /Editar|Registrar|Borrar/ })).toBeNull();
     const before = sent.length;
@@ -135,19 +142,21 @@ describe('the months of a purchase', () => {
     expect(to(single(2))).toEqual([]);
     await press('Volver a pago único');
     expect(await screen.findByText(/^La compra volvió a pago único\. Cuenta completa en el corte/)).toBeTruthy();
-    expect(screen.getByLabelText(NAME).props.value).toBe(false);
+    expect(screen.getByRole('switch', { name: NAME, checked: false })).toBeTruthy();
   });
 
   it.each([
     [{ charged: 3, pending: '499.99', cancelled: 0 }, 'Van 3 de 6 mensualidades. Después del corte actual faltan $499.99.'],
     [{ charged: 0, pending: '1000.00', cancelled: 0 }, 'La primera cuenta en el siguiente corte.'],
     [{ charged: 6, pending: '0.00', cancelled: 0 }, 'Ya contaron las 6 mensualidades.'],
-    [{ charged: 5, pending: '0.00', cancelled: 1 }, 'La compra se devolvió completa: se canceló 1 mensualidad.'],
-    [{ charged: 2, pending: '0.00', cancelled: 4 }, 'La compra se devolvió completa: se cancelaron 4 mensualidades.'],
+    [{ charged: 5, pending: '0.00', cancelled: 1 }, 'Se canceló 1 mensualidad'],
+    [{ charged: 2, pending: '0.00', cancelled: 4 }, 'Se cancelaron 4 mensualidades'],
   ])('says how it goes with %j', async (installmentProgress, text) => {
     server({ [READ]: [detail({ installments: 6 }, { installmentProgress })] });
     await show();
     expect(await screen.findByText(text)).toBeTruthy();
+    // What was cancelled will not be charged.
+    expect(screen.queryAllByText(/por corte$/)).toHaveLength(installmentProgress.cancelled > 0 ? 0 : 1);
   });
 
   it.each([
@@ -166,6 +175,8 @@ describe('the months of a purchase', () => {
     await show();
     await choose(3);
     expect(screen.getByText(/solo cuentan las mensualidades anteriores a la devolución/)).toBeTruthy();
+    await toggle(false);
+    expect(screen.getByText(/no podrás volver a ponerla a meses/)).toBeTruthy();
   });
 
   it('asks before losing a term, but not before losing nothing', async () => {
@@ -222,11 +233,100 @@ describe('the months of a purchase', () => {
     await screen.findByText(/no sabemos si se guardaron/);
     await press('Regresar');
     expect(alert.mock.calls[0]![0]).toBe('No sabemos si se guardaron los meses');
-    await chooseInAlert('Cancelar').catch(() => {});
     answer(READ, six);
     await press('Cancelar');
     expect(await screen.findByText(/^Va 1 de 6 mensualidades/)).toBeTruthy();
     expect(screen.queryByText(/no sabemos si se guardaron/)).toBeNull();
+  });
+
+  it('does not hide that a lost change may be saved when the person undoes it', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const { answer } = server({
+      [SPREAD]: [noAnswer],
+      [single(1)]: [rejected(409, '/problems/transaction-changed')],
+    });
+    await show();
+    await chooseSix();
+    await press('Guardar meses');
+    await screen.findByText(/no sabemos si se guardaron/);
+    await toggle(false);
+    expect(screen.getByText(/no sabemos si se guardaron/)).toBeTruthy();
+    await press('Regresar');
+    expect(alert.mock.calls[0]![0]).toBe('No sabemos si se guardaron los meses');
+    answer(READ, six);
+    await press('Volver a pago único');
+    expect(await screen.findByText(/Tu intento anterior sí se guardó/)).toBeTruthy();
+    expect(screen.getByRole('radio', { checked: true, name: 'Plazo: 6 meses' })).toBeTruthy();
+  });
+
+  it('recognizes that it already went back to a single payment', async () => {
+    const { answer } = server({
+      [READ]: [six],
+      [single(2)]: [noAnswer, rejected(409, '/problems/transaction-changed')],
+    });
+    await show();
+    await toggle(false);
+    await press('Volver a pago único');
+    await screen.findByText(/no sabemos si se guardaron/);
+    answer(READ, detail({ version: 3 }));
+    await press('Volver a pago único');
+    expect(await screen.findByText(/^La compra volvió a pago único/)).toBeTruthy();
+  });
+
+  it('does not overwrite another phone after an error that is not a conflict', async () => {
+    const { answer, to } = server({ [SPREAD]: [problem(429)] });
+    await show();
+    await chooseSix();
+    answer(READ, detail({ version: 2, installments: 12 }));
+    await press('Guardar meses');
+    expect(await screen.findByText(/cambió en otro dispositivo.*los meses no se guardaron/)).toBeTruthy();
+    expect(screen.getByRole('radio', { checked: true, name: 'Plazo: 12 meses' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Guardar meses' })).toBeNull();
+    expect(to(SPREAD)).toHaveLength(1);
+  });
+
+  describe('while the purchase loads again', () => {
+    /** Comes back from a refund, whose screen made the detail old. */
+    async function comeBack(answer: ReturnType<typeof server>['answer']) {
+      const waiting = delayed();
+      await press('Registrar devolución');
+      await screen.findByRole('header', { name: 'Nueva devolución' });
+      answer(READ, waiting.answer);
+      await press('Regresar');
+      await screen.findByRole('button', { name: 'Editar compra' });
+      return waiting;
+    }
+
+    it('drops the choice if there is nothing left to spread', async () => {
+      const { answer } = server();
+      await show();
+      const waiting = await comeBack(answer);
+      await chooseSix();
+      await act(async () => waiting.send(detail({}, { refundable: '0.00' })));
+      expect(await screen.findByRole('button', { name: 'Editar compra' })).toBeTruthy();
+      expect(screen.queryByRole('switch')).toBeNull();
+    });
+
+    it('drops the choice if another phone changed the purchase', async () => {
+      const { answer } = server();
+      await show();
+      const waiting = await comeBack(answer);
+      await chooseSix();
+      await act(async () => waiting.send(detail({ version: 2, installments: 12 })));
+      expect(await screen.findByText(/cambió en otro dispositivo/)).toBeTruthy();
+      expect(screen.getByRole('radio', { checked: true, name: 'Plazo: 12 meses' })).toBeTruthy();
+    });
+
+    it('does not go back to what was read before saving', async () => {
+      const { answer } = server({ [SPREAD]: [six] });
+      await show();
+      const waiting = await comeBack(answer);
+      await chooseSix();
+      await press('Guardar meses');
+      await screen.findByText(/^La compra quedó a 6 meses/);
+      await act(async () => waiting.send(detail()));
+      expect(screen.getByRole('radio', { checked: true, name: 'Plazo: 6 meses' })).toBeTruthy();
+    });
   });
 
   it('shows the current data after a change from another phone', async () => {

@@ -15,8 +15,8 @@ const written = { ...EMPTY_PURCHASE, amount: '142.5', merchant: ' Café Ejemplo 
 describe('the form of a purchase', () => {
   it('offers each card, and the account alone only in Banorte', () => {
     expect(paymentOptions(both)).toEqual([
-      { value: `${banamex.id}/${physical.id}`, label: 'Clásica · Física •• 111', spoken: 'Clásica, Física, terminación 1 1 1' },
-      { value: `${banamex.id}/${virtual.id}`, label: 'Clásica · Virtual •• 222', spoken: 'Clásica, Virtual, terminación 2 2 2' },
+      { value: `${banamex.id}/${physical.id}`, label: 'Clásica · Física ••\u00A0111', spoken: 'Clásica, Física, terminación 1 1 1' },
+      { value: `${banamex.id}/${virtual.id}`, label: 'Clásica · Virtual ••\u00A0222', spoken: 'Clásica, Virtual, terminación 2 2 2' },
       { value: banorte.id, label: 'Oro' },
     ]);
   });
@@ -24,9 +24,9 @@ describe('the form of a purchase', () => {
   it('leaves the inactive cards for the end and the archived accounts out', () => {
     const replaced = account({ cards: [{ ...physical, active: false }, virtual] });
     expect(paymentOptions([replaced, banorte as CreditAccount]).map(({ label }) => label)).toEqual([
-      'Clásica · Virtual •• 222',
+      'Clásica · Virtual ••\u00A0222',
       'Oro',
-      'Clásica · Física •• 111 (desactivada)',
+      'Clásica · Física ••\u00A0111 (desactivada)',
     ]);
     expect(paymentOptions([account({ archived: true })])).toEqual([]);
   });
