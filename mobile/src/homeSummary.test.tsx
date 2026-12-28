@@ -1,7 +1,7 @@
 import { act, screen } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
-import { AccessibilityInfo, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Dimensions, StyleSheet } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
@@ -160,6 +160,19 @@ describe('summary of the home', () => {
     expect(
       screen.getByLabelText(`Meses sin intereses en este corte, $749.00. Pendiente, ${pending}. ${text}`),
     ).toBeTruthy();
+  });
+
+  it.each([
+    [1.4, 'row'],
+    [1.5, 'column'],
+  ])('with letters of %s× puts the amounts of the installments in a %s', async (fontScale, direction) => {
+    const window = Dimensions.get('window');
+    await act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+    start({ installments: { spent: '749.00', pending: '2996.00', active: 1 } });
+    await open();
+    const totals = (await screen.findByText('MSI en este corte')).parent?.parent;
+    expect(StyleSheet.flatten(totals?.props.style)).toMatchObject({ flexDirection: direction });
+    await act(async () => Dimensions.set({ window }));
   });
 
   it('says nothing about installments without an active purchase', async () => {

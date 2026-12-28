@@ -299,7 +299,7 @@ const styles = StyleSheet.create({
   installments: { gap: spacing.small, paddingVertical: spacing.compact },
   totals: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.compact },
   // A long amount goes below the other one instead of being cut.
-  half: { flexBasis: 130, flexGrow: 1 },
+  half: { flexGrow: 1, minWidth: 130 },
   part: { gap: spacing.small, paddingVertical: spacing.small },
   name: { ...typography.body, color: colors.text, flexShrink: 1 },
   spent: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
