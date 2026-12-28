@@ -67,15 +67,15 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
     // Without a term there is nothing to lose yet.
     const unsaved = planDraft !== null && (!planDraft.on || planDraft.months !== null);
     const leave = () =>
-      !unsaved
-        ? onBack()
-        : planUncertain
-          ? confirm(
-              'No sabemos si se guardaron los meses',
-              'Al volver a abrir esta compra verás los datos que tiene el servidor.',
-              'Salir',
-              onBack,
-            )
+      planUncertain
+        ? confirm(
+            'No sabemos si se guardaron los meses',
+            'Al volver a abrir esta compra verás los datos que tiene el servidor.',
+            'Salir',
+            onBack,
+          )
+        : !unsaved
+          ? onBack()
           : confirm('¿Descartar tus cambios?', 'Los meses de esta compra no cambiarán.', 'Descartar', onBack);
     return form ? (
       <Editor accounts={accounts} detail={detail} form={form} message={shown} purchase={purchase} />
@@ -281,7 +281,7 @@ function Link({ name, date, amount, spokenAmount = amount, disabled, divided = f
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.link, divided && cardDivider, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.link, divided && cardDivider, pressed && styles.pressed, disabled && styles.disabled]}
     >
       <View style={[styles.linkContent, largeText && styles.stacked]}>
         <View style={!largeText && styles.linkText}>
@@ -464,6 +464,7 @@ const styles = StyleSheet.create({
   linkText: { flexBasis: 120, flexGrow: 1, flexShrink: 1 },
   figures: { fontVariant: ['tabular-nums'] },
   pressed: { backgroundColor: colors.neutralSoft },
+  disabled: { opacity: 0.5 },
   empty: { paddingVertical: spacing.compact },
   change: { gap: spacing.tiny, paddingVertical: spacing.compact },
   moment: { ...typography.caption, color: colors.textMuted },

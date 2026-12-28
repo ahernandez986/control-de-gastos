@@ -34,8 +34,11 @@ export function TransactionRow({ transaction, account, divided, day, installment
   const partial = shown !== own;
   const plan = installment ? `Mensualidad ${installment.number} de ${installments}` : installments && `${installments} MSI`;
   const spokenPlan = installment ? `mensualidad ${installment.number} de ${installments}, ` : installments ? `a ${installments} meses, cuenta ` : '';
+  // The one that completes a purchase cancels its installments, so it may not subtract anything.
+  const effect = !refund || isNegative(shown) ? null : shown === '0.00' ? 'No cambia el total' : 'Suma en su corte';
+  const spokenEffect = shown === '0.00' ? 'no cambia el total' : `${effect ? 'suma' : 'resta'} ${pesos(shown.replace('-', ''))} en su corte`;
   const spokenAmount = refund
-    ? `devolución de ${pesos(amount)}${partial ? `, ${isNegative(shown) ? 'resta' : 'suma'} ${pesos(shown.replace('-', ''))} en su corte` : ''}`
+    ? `devolución de ${pesos(amount)}${partial ? `, ${spokenEffect}` : ''}`
     : `${spokenPlan}${pesos(shown)}${partial ? ` de ${pesos(amount)}` : ''}`;
   const name = refund ? 'Devolución' : category ? CATEGORIES[category] : NO_CATEGORY;
   const details = [...(day ? [day] : []), ...(!day || refund ? [name] : []), ...(card ? [cardName(card)] : [])];
@@ -66,10 +69,11 @@ export function TransactionRow({ transaction, account, divided, day, installment
             )}
           </View>
           <Text style={styles.detail}>{details.join(' · ')}</Text>
+          {effect && <Text style={styles.detail}>{effect}</Text>}
           {movedByHand && <Text style={styles.detail}>Movida a mano</Text>}
         </View>
         <View style={!largeText && styles.amounts}>
-          <Text style={[styles.amount, refund && styles.refund]}>{pesos(shown)}</Text>
+          <Text style={[styles.amount, refund && !effect && styles.refund]}>{pesos(shown)}</Text>
           {partial && <Text style={[styles.detail, styles.figures]}>de {pesos(amount)}</Text>}
         </View>
       </View>
