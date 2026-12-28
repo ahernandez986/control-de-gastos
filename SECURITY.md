@@ -74,7 +74,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V14.2.4 | Retention: expired codes, sessions, demos, unfinished users and security events are deleted, and the server adds no email, token or address to the events. The device name is text that the app sends | `PurgeTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 | API3, ASVS V15.3.1 | A field that the contract does not document makes the tests fail, in the successful answer of every operation with JSON | `ContractTests`, `TransactionEditTests`, `RefundTests`, `SummaryTests` |
-| ASVS V2.2.1, V2.2.2, V2.2.3 | The server validates amounts, dates, names and merchants, and that the card is of the account and the refund of its purchase, whatever the app sends. The database also rejects invalid rows | `TransactionTests`, `RefundTests`, `CutoffTests`, `CreditAccountTests`, `AccountChangeTests` |
+| ASVS V2.2.1, V2.2.2, V2.2.3 | The server validates amounts, dates, names and merchants, and that the card is of the account and the refund of its purchase, whatever the app sends. A purchase only accepts the six terms of installments, and none below one cent. The database also rejects invalid rows | `TransactionTests`, `RefundTests`, `InstallmentTests`, `CutoffTests`, `CreditAccountTests`, `AccountChangeTests` |
 | ASVS V2.3.2, V2.3.4, API4 | At most 10 accounts, 20 cards in each, 200 transactions and 15 edits a day, and 200 transactions in total in a demo. Simultaneous requests do not pass the maximum of accounts or transactions, nor refund more than a purchase. Deleting a transaction gives back its place and its edits of the day, so the maximums limit what is stored, not every write ([threat model](docs/threat-model.md)) | `CreditAccountTests`, `AccountChangeTests`, `TransactionTests`, `TransactionEditTests`, `RefundTests`, `DemoTests` |
 | ASVS V14.2.3 | Error alerts leave with a closed list of fields, without messages, amounts, merchants or users. The app sends none before the person accepts the privacy notice, nor in the demo | `ErrorReportsTests`, `errorReports.test.tsx`, `errorReportsStart.test.tsx` |
 
@@ -82,7 +82,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 
 | Requirement | Control | Phase |
 |---|---|---|
-| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 4 to 6 |
+| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 5 and 6 |
 | ASVS V8.2.1, API5 | The capture token can only register notifications | 5 |
 | ASVS V6.8.4, V10.3.4 | Recent Google login to create a capture token | 5 |
 | ASVS V6.1.1, V2.4.1, API4 | Rate limits on capture | 5 |
