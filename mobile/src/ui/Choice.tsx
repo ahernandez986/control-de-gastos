@@ -21,6 +21,8 @@ interface Props<T extends string> {
   onChange: (value: T) => void;
   /** One option per row. */
   stacked?: boolean;
+  /** Three options per row, for short ones. */
+  grid?: boolean;
   /** When something above already shows the label. */
   hiddenLabel?: boolean;
   disabled?: boolean;
@@ -34,6 +36,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   stacked = false,
+  grid = false,
   hiddenLabel = false,
   disabled = false,
 }: Props<T>) {
@@ -55,6 +58,7 @@ export function Choice<T extends string>({
               style={({ pressed }) => [
                 styles.option,
                 !(stacked || largeText) && styles.shared,
+                !(stacked || largeText) && grid && styles.third,
                 (checked || pressed) && styles.checked,
                 disabled && !checked && styles.disabled,
               ]}
@@ -91,6 +95,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.small,
   },
   shared: { flexGrow: 1 },
+  // With the gaps, a fourth one does not fit.
+  third: { flexBasis: '30%' },
   checked: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   disabled: { opacity: 0.5 },
   text: { ...typography.label, color: colors.text, flexShrink: 1, textAlign: 'center' },

@@ -6,8 +6,11 @@ import {
   getTransaction,
   listCreditAccounts,
   moveTransaction,
+  removeInstallmentPlan,
+  setInstallmentPlan,
   updateTransaction,
   type CreditAccountList,
+  type InstallmentMonths,
   type Transaction,
   type TransactionDetail,
   type TransactionType,
@@ -15,8 +18,10 @@ import {
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
 import { dateRange } from '../ui/dates';
+import { pesos } from '../ui/money';
 import { announce } from '../ui/useAnnouncement';
 import { useWhileFocused } from '../ui/useWhileFocused';
+import type { PlanDraft } from './InstallmentsCard';
 import {
   MERCHANT_NOT_ALLOWED,
   REFUND_PROBLEMS,
@@ -59,6 +64,8 @@ const PROBLEMS: Record<string, string> = {
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
   '/problems/purchase-has-refunds': HAS_REFUNDS,
+  '/problems/installments-too-small':
+    'Con ese monto, una mensualidad quedaría en menos de un centavo. Cambia primero el plazo.',
   ...REFUND_PROBLEMS,
 };
 const UNCERTAIN_MOVE = 'El servidor no respondió, así que no sabemos si cambió de corte. Inténtalo de nuevo.';
@@ -67,6 +74,20 @@ const notMoved = (noun: string) =>
 const NOT_MOVED = 'No pudimos cambiarla de corte. Inténtalo de nuevo en unos minutos.';
 const notNear = (noun: string) =>
   `Esta ${noun} ya no se puede mover: su corte no está confirmado o no es de sus últimos días.`;
+const UNCERTAIN_PLAN =
+  'El servidor no respondió, así que no sabemos si se guardaron los meses. Inténtalo de nuevo.';
+const PLAN_CHANGED =
+  'Esta compra cambió en otro dispositivo. Te mostramos los datos actuales; los meses no se guardaron.';
+const PLAN_NOT_SAVED = 'No pudimos guardar los meses. Inténtalo de nuevo en unos minutos.';
+
+function planSaved({ transaction, period, installmentOptions }: TransactionDetail): string {
+  const plan = installmentOptions?.find(({ months }) => months === transaction.installments);
+  return plan
+    ? `La compra quedó a ${plan.months} meses: ${pesos(plan.amount)} por corte.`
+    : `La compra volvió a pago único. Cuenta completa en el corte del ${dateRange(period.start, period.cutoff)}.`;
+}
+
+const monthsOf = ({ transaction }: TransactionDetail): InstallmentMonths | null => transaction.installments ?? null;
 
 const isSame = (transaction: Transaction, values: Values): boolean =>
   transaction.accountId === values.accountId &&
@@ -84,7 +105,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
   const [form, setForm] = useState<PurchaseForm | null>(null);
   const [errors, setErrors] = useState<PurchaseErrors>({});
   const [message, setMessage] = useState<Message | null>(null);
-  const [working, setWorking] = useState<'saving' | 'deleting' | 'moving' | null>(null);
+  const [working, setWorking] = useState<'saving' | 'deleting' | 'moving' | 'spreading' | null>(null);
   const busy = useRef(false);
   /** The attempts without an answer, which may have arrived. */
   const unanswered = useRef<Values[]>([]);
@@ -92,6 +113,9 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
   const [uncertain, setUncertain] = useState(false);
   /** Whether the last load failed, so what this phone shows may be old. */
   const [outdated, setOutdated] = useState(false);
+  const [chosenPlan, setChosenPlan] = useState<PlanDraft | null>(null);
+  /** The terms sent without an answer since the last load. They may have been saved. */
+  const [unansweredPlans, setUnansweredPlans] = useState<(InstallmentMonths | null)[]>([]);
 
   /** Returns the purchase, undefined if it is gone, or null if the server did not say. */
   const load = useCallback(async (): Promise<TransactionDetail | undefined | null> => {
@@ -111,6 +135,9 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     }
     setState({ name: 'ready', detail: detail.data, accounts: accounts.data });
     setOutdated(false);
+    setUnansweredPlans([]);
+    // The screen shows again what is saved.
+    setMessage((current) => (current?.text === UNCERTAIN_PLAN ? null : current));
     if (detail.data.refunds.length === 0) {
       // The person has just deleted them.
       setMessage((current) => (current?.text === HAS_REFUNDS ? null : current));
@@ -301,6 +328,75 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     [client, id, load, noun, transaction],
   );
 
+  const savedMonths = state.name === 'ready' ? monthsOf(state.detail) : null;
+  // Choosing again what is saved leaves nothing to save.
+  const planDraft =
+    chosenPlan && (chosenPlan.on !== (savedMonths !== null) || chosenPlan.months !== savedMonths) ? chosenPlan : null;
+
+  const choosePlan = useCallback((next: PlanDraft) => {
+    setMessage(null);
+    setChosenPlan(next);
+  }, []);
+
+  const cancelPlan = useCallback(() => {
+    setMessage(null);
+    setChosenPlan(null);
+    if (unansweredPlans.length > 0) {
+      // Only the server knows which term it has.
+      retry();
+    }
+  }, [retry, unansweredPlans]);
+
+  /** Over those months, or null to take it back to a single payment. */
+  const spread = useCallback(
+    async (months: InstallmentMonths | null) => {
+      if (busy.current || !transaction) {
+        return;
+      }
+      busy.current = true;
+      setWorking('spreading');
+      setMessage(null);
+      const { version } = transaction;
+      const path = { transactionId: id };
+      const result = await callApi(
+        (signal) =>
+          months === null
+            ? removeInstallmentPlan({ client, path, query: { version }, signal })
+            : setInstallmentPlan({ client, path, body: { version, months }, signal }),
+        SESSION_TIMEOUT_MS,
+      );
+      const done = (detail: TransactionDetail) => {
+        setChosenPlan(null);
+        setUnansweredPlans([]);
+        setMessage({ text: planSaved(detail) });
+      };
+      if (result.kind === 'ok') {
+        setState((current) => (current.name === 'ready' ? { ...current, detail: result.data } : current));
+        done(result.data);
+      } else if (result.kind === 'no-answer' || result.status >= 500) {
+        setUnansweredPlans((current) => [...current, months]);
+        setMessage({ text: UNCERTAIN_PLAN, failed: true });
+      } else {
+        const current = await load();
+        if (current && monthsOf(current) === months) {
+          // It was the one of this phone, whose answer was lost, or another one asked for the same.
+          done(current);
+        } else if (current === null) {
+          setMessage({ text: NOT_CHECKED, failed: true });
+        } else if (current && result.type === '/problems/transaction-changed') {
+          setChosenPlan(null);
+          const earlier = unansweredPlans.includes(monthsOf(current));
+          setMessage({ text: earlier ? EARLIER_SAVED : PLAN_CHANGED, failed: true });
+        } else if (current) {
+          setMessage({ text: PLAN_NOT_SAVED, failed: true });
+        }
+      }
+      busy.current = false;
+      setWorking(null);
+    },
+    [client, id, load, transaction, unansweredPlans],
+  );
+
   const remove = useCallback(async () => {
     if (busy.current || !transaction) {
       return;
@@ -367,6 +463,11 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     stopEditing,
     save,
     move,
+    planDraft,
+    planUncertain: unansweredPlans.length > 0,
+    choosePlan,
+    cancelPlan,
+    spread,
     remove,
     refuseDeletion,
   };

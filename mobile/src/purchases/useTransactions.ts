@@ -59,7 +59,9 @@ export function useTransactions({ client }: Session, query: TransactionQuery | n
       setLoading(false);
       if (result.kind === 'ok') {
         const transactions = [...(previous?.transactions ?? []), ...result.data.transactions];
-        setLoaded({ query: wanted, list: { ...result.data, transactions } });
+        // Only the first page brings them.
+        const { earlierInstallments } = previous ?? result.data;
+        setLoaded({ query: wanted, list: { ...result.data, transactions, earlierInstallments } });
       } else {
         setFailure(result.kind === 'no-answer' ? 'offline' : 'unavailable');
       }

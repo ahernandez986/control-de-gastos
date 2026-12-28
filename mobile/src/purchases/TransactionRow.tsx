@@ -4,7 +4,7 @@ import type { CreditAccount, Transaction } from '../api/generated';
 import { cardName, spokenCard } from '../cards/labels';
 import { colors, minTouchTarget, radius, spacing, typography } from '../theme/tokens';
 import { cardDivider } from '../ui/Card';
-import { pesos } from '../ui/money';
+import { isNegative, pesos } from '../ui/money';
 import { useLargeText } from '../ui/useLargeText';
 import { CategoryIcon } from './CategoryIcon';
 import { NO_CATEGORY } from './PurchaseFields';
@@ -17,15 +17,26 @@ interface Props {
   divided: boolean;
   /** "Hoy", where no heading says it. It takes the place of the category, which the icon shows. */
   day?: string;
+  /** Which one it is in this period, for a purchase of an earlier one. */
+  installment?: { number: number; amount: string };
   onPress: () => void;
 }
 
 /** A purchase or a refund in a list, which opens its detail. */
-export function TransactionRow({ transaction, account, divided, day, onPress }: Props) {
-  const { type, merchant, amount, category, cardId, movedByHand } = transaction;
+export function TransactionRow({ transaction, account, divided, day, installment, onPress }: Props) {
+  const { type, merchant, amount, category, cardId, movedByHand, installments, counted } = transaction;
   const largeText = useLargeText();
   const card = account.cards.find(({ id }) => id === cardId);
   const refund = type === 'REFUND';
+  const own = refund ? `-${amount}` : amount;
+  // What it adds to the total of the list, which is not always the whole amount.
+  const shown = installment?.amount ?? counted ?? own;
+  const partial = shown !== own;
+  const plan = installment ? `Mensualidad ${installment.number} de ${installments}` : installments && `${installments} MSI`;
+  const spokenPlan = installment ? `mensualidad ${installment.number} de ${installments}, ` : installments ? `a ${installments} meses, cuenta ` : '';
+  const spokenAmount = refund
+    ? `devolución de ${pesos(amount)}${partial ? `, ${isNegative(shown) ? 'resta' : 'suma'} ${pesos(shown.replace('-', ''))} en su corte` : ''}`
+    : `${spokenPlan}${pesos(shown)}${partial ? ` de ${pesos(amount)}` : ''}`;
   const name = refund ? 'Devolución' : category ? CATEGORIES[category] : NO_CATEGORY;
   const details = [...(day ? [day] : []), ...(!day || refund ? [name] : []), ...(card ? [cardName(card)] : [])];
   return (
@@ -33,7 +44,8 @@ export function TransactionRow({ transaction, account, divided, day, onPress }: 
       accessibilityHint={`Abre la ${nounOf(type)} para verla, editarla o borrarla.`}
       accessibilityLabel={[
         merchant,
-        ...(refund ? [`devolución de ${pesos(amount)}`] : [pesos(amount), name]),
+        spokenAmount,
+        ...(refund ? [] : [name]),
         ...(day ? [day] : []),
         ...(card ? [spokenCard(card)] : []),
         ...(movedByHand ? ['movida a mano'] : []),
@@ -45,11 +57,21 @@ export function TransactionRow({ transaction, account, divided, day, onPress }: 
       <CategoryIcon category={category} refund={refund} />
       <View style={[styles.content, largeText && styles.stacked]}>
         <View style={largeText ? undefined : styles.text}>
-          <Text style={styles.merchant}>{merchant}</Text>
+          <View style={styles.heading}>
+            <Text style={styles.merchant}>{merchant}</Text>
+            {plan && (
+              <View style={styles.badge}>
+                <Text style={styles.plan}>{plan}</Text>
+              </View>
+            )}
+          </View>
           <Text style={styles.detail}>{details.join(' · ')}</Text>
           {movedByHand && <Text style={styles.detail}>Movida a mano</Text>}
         </View>
-        <Text style={[styles.amount, refund && styles.refund]}>{pesos(refund ? `-${amount}` : amount)}</Text>
+        <View style={!largeText && styles.amounts}>
+          <Text style={[styles.amount, refund && styles.refund]}>{pesos(shown)}</Text>
+          {partial && <Text style={[styles.detail, styles.figures]}>de {pesos(amount)}</Text>}
+        </View>
       </View>
     </Pressable>
   );
@@ -70,7 +92,12 @@ const styles = StyleSheet.create({
   stacked: { alignItems: 'flex-start', flexDirection: 'column', flexWrap: 'nowrap' },
   // Only in a row: in a column the basis would be a height.
   text: { flexBasis: 120, flexGrow: 1, flexShrink: 1 },
-  merchant: { ...typography.bodyStrong, color: colors.text },
+  heading: { alignItems: 'center', columnGap: spacing.small, flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.tiny },
+  merchant: { ...typography.bodyStrong, color: colors.text, flexShrink: 1 },
+  badge: { backgroundColor: colors.primarySoft, borderRadius: radius.badge, paddingHorizontal: spacing.small },
+  plan: { ...typography.tab, color: colors.primaryStrong },
+  amounts: { alignItems: 'flex-end' },
+  figures: { fontVariant: ['tabular-nums'] },
   detail: { ...typography.small, color: colors.textMuted },
   amount: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
   refund: { color: colors.primary },

@@ -177,7 +177,7 @@ describe('summary of the home', () => {
 
   it('opens a transaction, and all the ones of that account', async () => {
     const list = (accountId: string) => `GET /api/v1/transactions?accountId=${accountId}`;
-    const empty = json({ today: '2026-12-23', period: openPeriod, spent: '0.00', count: 0, total: '0.00', transactions: [] });
+    const empty = json({ today: '2026-12-23', period: openPeriod, spent: '0.00', count: 0, total: '0.00', transactions: [], earlierInstallments: [] });
     const { to } = fakeServer({
       ...person,
       [ROUTES.accounts]: [accounts(banorte, spent)],

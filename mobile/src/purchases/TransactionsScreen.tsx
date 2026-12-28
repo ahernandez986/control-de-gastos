@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import type { CategoryFilter, CreditAccount, StatementPeriod, Transaction, TransactionList } from '../api/generated';
+import type { CategoryFilter, CreditAccount, EarlierInstallment, StatementPeriod, Transaction, TransactionList } from '../api/generated';
 import { NoAccounts } from '../cards/NoAccounts';
 import { BANKS, cardName, options, spokenCard } from '../cards/labels';
 import { useAccounts } from '../cards/useAccounts';
@@ -16,7 +16,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
-import { dateRange, dayHeading } from '../ui/dates';
+import { calendarDate, dateRange, dayHeading } from '../ui/dates';
 import { ExpandableChoice } from '../ui/ExpandableChoice';
 import { isNegative, pesos, spokenPesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
@@ -33,6 +33,9 @@ const NO_MORE = 'No pudimos cargar más movimientos. Inténtalo de nuevo.';
 const NOT_UPDATED = 'No pudimos actualizar tus movimientos. Quizá no veas los últimos cambios.';
 
 const ALL = 'ALL';
+
+/** The rest wait, because they would push the days down. */
+const FIRST_EARLIER = 3;
 
 /** The account that the person was looking at in Inicio. */
 export interface AskedAccount {
@@ -225,10 +228,19 @@ function Movements(props: MovementsProps) {
         <>
           <Summary filtered={filtered} list={list} />
           {/* Not while it may be out of date. */}
-          {list.count === 0 && !loading && !failure && (
+          {list.count === 0 && list.earlierInstallments.length === 0 && !loading && !failure && (
             <Text style={styles.note}>
               {filtered ? 'Ningún movimiento coincide con los filtros.' : 'No hay movimientos en este corte.'}
             </Text>
+          )}
+          {list.earlierInstallments.length > 0 && (
+            <EarlierInstallments
+              account={account}
+              found={list.earlierInstallments}
+              // Another period starts folded again.
+              key={`${accountId} ${list.period.number}`}
+              onTransaction={onTransaction}
+            />
           )}
           <Days account={account} list={list} onTransaction={onTransaction} />
           {paging && <Banner message={failure ? { text: NO_MORE, failed: true } : null} />}
@@ -303,7 +315,12 @@ function Arrow({ icon: Icon, label, disabled, onPress }: ArrowProps) {
   );
 }
 
-const countOf = ({ count }: TransactionList) => (count === 1 ? '1 movimiento' : `${count} movimientos`);
+/** Both parts of the total, so that it matches the list. */
+function countOf({ count, earlierInstallments: { length } }: TransactionList): string {
+  const movements = count === 1 ? '1 movimiento' : `${count} movimientos`;
+  const earlier = length === 1 ? '1 mensualidad anterior' : `${length} mensualidades anteriores`;
+  return length === 0 ? movements : count === 0 ? earlier : `${movements} y ${earlier}`;
+}
 
 /** For VoiceOver, after another period or filter. */
 const summaryOf = (list: TransactionList, filtered: boolean) =>
@@ -325,6 +342,49 @@ function Summary({ list, filtered }: { list: TransactionList; filtered: boolean 
         {pesos(totalShown(list, filtered))}
         {filtered && <Text style={styles.count}> de {pesos(list.spent)}</Text>}
       </Text>
+    </View>
+  );
+}
+
+interface EarlierProps {
+  account: CreditAccount;
+  /** The newest purchase first. */
+  found: EarlierInstallment[];
+  onTransaction: (id: string) => void;
+}
+
+/** What this period owes to purchases of earlier ones. */
+function EarlierInstallments({ account, found, onTransaction }: EarlierProps) {
+  const [all, setAll] = useState(false);
+  return (
+    <View style={styles.day}>
+      <Text accessibilityRole="header" style={styles.dayName}>
+        Mensualidades de compras anteriores
+      </Text>
+      <Card>
+        {(all ? found : found.slice(0, FIRST_EARLIER)).map(({ purchase, ...installment }, index) => (
+          <TransactionRow
+            account={account}
+            day={calendarDate(purchase.date)}
+            divided={index > 0}
+            installment={installment}
+            key={purchase.id}
+            onPress={() => onTransaction(purchase.id)}
+            transaction={purchase}
+          />
+        ))}
+        {!all && found.length > FIRST_EARLIER && (
+          <View style={styles.more}>
+            <Button
+              compact
+              kind="secondary"
+              label="Ver más"
+              onPress={() => setAll(true)}
+              spokenLabel="Ver más mensualidades de compras anteriores"
+            />
+          </View>
+        )}
+      </Card>
     </View>
   );
 }
@@ -382,9 +442,10 @@ const styles = StyleSheet.create({
   disabled: { opacity: 0.5 },
   summary: { alignItems: 'baseline', flexDirection: 'row', gap: spacing.small, justifyContent: 'space-between' },
   stacked: { alignItems: 'flex-start', flexDirection: 'column' },
-  count: { ...typography.description, color: colors.textMuted },
+  count: { ...typography.description, color: colors.textMuted, flexShrink: 1 },
   total: { ...typography.heading, color: colors.text, flexShrink: 1, fontVariant: ['tabular-nums'] },
   day: { gap: spacing.small },
+  more: { paddingVertical: spacing.compact },
   dayName: { ...typography.label, color: colors.textMuted },
   loading: { alignItems: 'center', flexDirection: 'row', gap: spacing.small },
   loadingText: { flex: 1 },

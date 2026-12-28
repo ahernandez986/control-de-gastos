@@ -341,7 +341,7 @@ describe('one purchase', () => {
   it('opens from the list, which loads again after a deletion', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const LIST = `GET /api/v1/transactions?accountId=${banamex.id}`;
-    const page = { today: '2026-12-23', period: openPeriod, spent: '142.50', total: '142.50', count: 1 };
+    const page = { earlierInstallments: [], today: '2026-12-23', period: openPeriod, spent: '142.50', total: '142.50', count: 1 };
     const { answer } = server({
       [ROUTES.accounts]: [accounts(banamex)],
       [LIST]: [json({ ...page, transactions: [bought] })],

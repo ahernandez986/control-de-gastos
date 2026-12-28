@@ -23,7 +23,7 @@ const closed = { number: 2, start: '2026-11-11', cutoff: '2026-12-10', confirmed
 const confirmed = { ...closed, cutoff: '2026-12-09', confirmed: true };
 
 const listed = (shown: object, transactions: object[] = []) =>
-  json({ today: '2026-12-23', period: shown, spent: '0.00', count: transactions.length, total: '0.00', transactions });
+  json({ today: '2026-12-23', period: shown, spent: '0.00', count: transactions.length, total: '0.00', transactions, earlierInstallments: [] });
 const changed = (changes = {}) =>
   json({ period: confirmed, changedCount: 0, changed: [], movedByHand: [], ...changes });
 const show = async () => open({ pathname: '/cutoff', params: { accountId: banamex.id, period: 2 } });
