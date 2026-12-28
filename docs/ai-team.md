@@ -119,6 +119,9 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 27 dic 2026 | Hasta 15 ediciones al día por usuario, en lugar de 5 |
 | 27 dic 2026 | Fase 4: el plazo es una columna de la compra, no una tabla. Poner meses no cuenta como edición ni va al historial |
 | 27 dic 2026 | Fase 4: se siguen aceptando las tres alertas medias de Dependabot en herramientas de la app, y se revisan al cerrar la Fase 5 |
+| 28 dic 2026 | Fase 5: plan aprobado en seis tareas ([milestone 5](https://github.com/ahernandez986/control-de-gastos/milestone/5)). Lo pendiente vive en `ingestion_events`, y no hay HMAC ni tabla de reglas |
+| 28 dic 2026 | Fase 5: un texto sin ningún monto se ignora y no se guarda. Evita la publicidad y los códigos de seguridad; un anuncio con monto sí queda por revisar |
+| 28 dic 2026 | Fase 5: el token de captura no vence, y la captura sigue aunque haya un aviso nuevo sin aceptar, salvo que cambie la captura |
 
 ## Revisiones y hallazgos
 

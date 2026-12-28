@@ -271,7 +271,7 @@ Deposito Cheques M.N. 333 monto $2,000.00 el 05/01/27 11:00:00 AM No. Autorizaci
 - "CANCELADA" no trae autorización y puede omitir la palabra "ADICIONAL".
 - Buscar una compra previa con la misma terminación, monto y comercio normalizado. **[Propuesto]** Ventana de 30 días.
 - Una coincidencia: marcar la compra como `CANCELADO` y excluirla del total, conservando el historial.
-- Ninguna o varias: `POR_REVISAR`.
+- Ninguna o varias, o una que ya tiene devoluciones: `POR_REVISAR`. Al completarla se registra como devolución.
 
 **Expresiones de partida**, en sintaxis de Java y probadas con los seis ejemplos. Solo cubren el producto "CLASICA BANAMEX"; generalizar al conocer otros.
 
@@ -332,6 +332,8 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - Uno activo por usuario: crear otro revoca el anterior.
 - Solo permite **registrar** notificaciones; no puede leer ni editar nada.
 - **[Propuesto]** Se muestra una sola vez y se guarda como hash.
+- No vence, para no perder compras sin que el usuario lo note. Deja de servir al revocarlo, al borrar la cuenta o al retirar el correo de la lista autorizada.
+- Si hay un aviso de privacidad nuevo sin aceptar, la captura sigue con el que ya se aceptó, salvo que el nuevo cambie la captura.
 - La guía debe advertir que no se comparta el atajo, porque contiene el token.
 
 ### Reglas [Decidido]
@@ -339,12 +341,14 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - El teléfono manda el texto tal cual; el backend lo interpreta.
 - **[Propuesto]** `source` indica el origen: `BANAMEX_APP` o `BANORTE_APP`. Cada uno tiene su parser.
 - Excepción al guardado: quitar el nombre del usuario antes de escribir en la base.
+- Un texto sin ningún monto se ignora y no se guarda: suele ser publicidad o un código de seguridad. Es la única excepción a "lo desconocido queda `POR_REVISAR`".
 - Guardar primero e interpretar después, en la misma petición. El texto se guarda ya como `POR_REVISAR`, en su propia transacción, y cambia al interpretarlo: si el parser falla o el servidor se detiene, sigue a la vista. Sin reintentos ni cola de errores.
 - Un parser independiente por banco, con sus propias pruebas.
 - Ignorar compras rechazadas y cualquier movimiento que no sea compra o devolución, solo si el parser los reconoce con certeza. Lo desconocido queda `POR_REVISAR`.
 - Tarjeta no registrada: `POR_REVISAR`, para no mezclar débito.
 - Moneda extranjera sin monto en pesos: `POR_REVISAR`.
 - El texto original se borra a los 30 días. De la tarjeta, solo la terminación (3 dígitos en Banamex, 4 en Banorte).
+- **[Propuesto]** A los 30 días se borra el registro ya resuelto. Uno pendiente pierde el texto y conserva los datos reconocidos, para poder completarlo.
 - Captura manual siempre disponible.
 
 ### Duplicados
@@ -352,7 +356,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - Reenvío de la misma notificación: se registra una vez.
 - **[Decidido]** Dos cafés iguales seguidos son dos compras: los distingue la autorización en Banamex y la hora con segundos en Banorte. No hay un estado de posible duplicado.
 - **[Propuesto]** Si la notificación trae número de autorización, es duplicado cuando coinciden banco, tarjeta, autorización, monto y fecha de operación.
-- **[Propuesto]** Sin autorización: mismo texto y misma hora de operación es duplicado. Si el texto llega sin hora, no se puede saber: queda `POR_REVISAR`, para no descartar una compra en silencio. Guardar un HMAC del texto para comparar después de borrarlo.
+- **[Propuesto]** Sin autorización: mismo texto y misma hora de operación es duplicado. Si el texto llega sin hora, no se puede saber: queda `POR_REVISAR`, para no descartar una compra en silencio. Se compara durante los 30 días que se guarda el registro; después ya no hace falta.
 
 ### Devoluciones [Decidido]
 
@@ -482,7 +486,7 @@ Principio: **primero reglas, IA solo cuando hace falta**.
 |---|---|---|
 | Categorizador | El comercio es nuevo | Una categoría de la lista permitida y confianza |
 
-Cada comercio se consulta una sola vez y su respuesta se guarda. Un fallo no cuenta como respuesta: la siguiente compra de ese comercio vuelve a preguntar. **[Propuesto]** Guardarla en `merchant_rules`, distinguiendo lo que eligió la IA de lo que eligió el usuario. Si el usuario corrige una categoría, se guarda como regla suya y ese comercio ya no pasa por la IA.
+Cada comercio se consulta una sola vez y su respuesta se guarda. Un fallo no cuenta como respuesta: la siguiente compra de ese comercio vuelve a preguntar. **[Propuesto]** Distinguir lo que eligió la IA de lo que eligió el usuario; dónde se guarda se decide en la Fase 6. Si el usuario corrige una categoría, vale para las siguientes compras de ese comercio, que ya no pasa por la IA. **[Propuesto]** Sale de sus propias compras, sin una tabla de reglas: si las borra, se olvida.
 
 **[Decidido]** No hay agente extractor: lo que el parser no reconoce queda `POR_REVISAR` y lo completa el usuario.
 
@@ -535,16 +539,13 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `cutoff_rules` | Día de corte, tipo de corte y días para pagar, y desde qué periodo aplican |
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
-| `ingestion_events` | Origen, texto temporal, movimiento asociado, HMAC, estado y fecha de borrado |
+| `ingestion_events` | Origen, texto temporal, datos reconocidos, motivo, movimiento asociado, estado y fecha de borrado |
 | `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
 | `transaction_changes` | Historial de ediciones |
-| `merchant_rules` | Categoría de cada comercio y si la eligió el usuario o la IA |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
 
-**Faltantes por diseñar en su fase [Propuesto]:** errores de proceso y registro de publicación de eventos.
-
-Estados de un movimiento: `CONFIRMADO`, `CANCELADO`, `POR_REVISAR`, `DESCARTADO`.
+Un movimiento está `CONFIRMADO` o `CANCELADO`. `POR_REVISAR` y `DESCARTADO` son estados de una notificación, en `ingestion_events`: así lo pendiente no puede entrar en ningún total.
 
 Toda consulta de datos personales debe filtrar por el usuario autenticado.
 
@@ -567,7 +568,8 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | CRUD | `/api/v1/transactions` | Movimientos y captura manual, de un periodo a la vez |
 | PUT | `/api/v1/transactions/{id}/period` | Mover una compra al siguiente periodo, o regresarla |
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
-| POST | `/api/v1/transactions/{id}/review` | Resolver pendientes |
+| GET | `/api/v1/ingestions` | Lo que está por revisar, con el token de sesión |
+| POST | `/api/v1/ingestions/{id}/review` | Completar o descartar un pendiente |
 
 Las rutas de `auth` ya construidas, con el callback de Google, JWKS, sesiones, reautenticación y aviso, están en `api/openapi.yaml`.
 
@@ -580,7 +582,7 @@ Documentar con OpenAPI y usar un formato de error uniforme.
 2. **Inicio:** gasto del corte, días restantes, MSI pendientes y últimas compras.
 3. **Movimientos:** lista con filtros por tarjeta, periodo y categoría.
 4. **Detalle y edición:** datos, "Fue a meses" con vista previa e historial.
-5. **Por revisar:** lo que no se pudo registrar solo, con su motivo y dos acciones: "Completar" y "Descartar".
+5. **Por revisar:** lo que no se pudo registrar solo, con su motivo y dos acciones: "Completar", que abre el formulario de una compra ya lleno, y "Descartar".
 6. **Tarjetas:** alta y edición.
 7. **Conectar Atajos:** guía paso a paso, token y prueba de conexión.
 8. **Ajustes:** IA, tokens, cerrar sesión y borrar cuenta.
@@ -726,7 +728,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 - [ ] Token de captura, ingesta, parser de Banamex, reenvíos, "Por revisar" y guía de Atajos.
 - [ ] Parser de Banorte cuando el primero funcione de principio a fin.
-- [ ] Reglas de categoría por comercio, con sus índices documentados.
+- [ ] Categoría por comercio, a partir de las compras del usuario, con su índice documentado.
 
 ### Fase 6: categorizador con IA
 
@@ -767,6 +769,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 |---|---|
 | Banamex o Banorte podrían no funcionar con el disparador de Atajos | Es la Fase 0; validar antes de programar la captura |
 | Render gratuito se duerme a los 15 minutos y tarda cerca de un minuto en despertar. **Atajos podría agotar su espera y perder la compra** | Medirlo en el iPhone al cerrar la Fase 1. Si falla, evaluar un ping periódico que no toque la base, otro hosting, o que el atajo guarde localmente lo no enviado |
+| iOS puede saltarse notificaciones sin avisar: hay [reportes con iOS 27.0.1](https://developer.apple.com/forums/thread/852334) | El dueño compara unos días lo recibido con los movimientos del banco. Si faltan muchas, reconsiderar la fase. Captura manual siempre disponible |
 | El banco cambia el texto de sus notificaciones | Parser por banco y "Por revisar" |
 | Expo Go necesita un servidor de desarrollo o una actualización publicada | Otras personas usan el demo web de la Fase 7; el video tampoco depende de esto |
 | Cambian los planes gratuitos | Verificar los límites de Neon, Render y Gemini al desplegar |
