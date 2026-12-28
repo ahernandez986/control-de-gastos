@@ -27,6 +27,7 @@ import { StatusView } from '../ui/StatusView';
 import { useSeen } from '../ui/useSeen';
 import { useLargeText } from '../ui/useLargeText';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
+import { InstallmentsCard, canHavePlan } from './InstallmentsCard';
 import { NO_CATEGORY, PurchaseFields } from './PurchaseFields';
 import { CATEGORIES } from './categories';
 import { formOf, nounOf, purchaseChoices, refundChoices, type PurchaseForm } from './purchaseForm';
@@ -49,6 +50,7 @@ interface Props {
 export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefund, savedRefundId }: Props) {
   const purchase = usePurchase(session, id, onDeleted);
   const { state, form, message, working, outdated, edit, move, remove, refuseDeletion } = purchase;
+  const { planDraft, planUncertain, choosePlan, cancelPlan, spread } = purchase;
   const slow = useSlow(working !== null);
   const seen = useSeen(savedRefundId);
   const savedRefund = savedRefundId !== undefined && !seen;
@@ -62,54 +64,83 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
     const noun = nounOf(type);
     const archived = accounts.accounts.some((account) => account.id === accountId && account.archived);
     const refundable = type === 'PURCHASE' && detail.refundable !== '0.00';
+    // Without a term there is nothing to lose yet.
+    const unsaved = planDraft !== null && (!planDraft.on || planDraft.months !== null);
+    const leave = () =>
+      !unsaved
+        ? onBack()
+        : planUncertain
+          ? confirm(
+              'No sabemos si se guardaron los meses',
+              'Al volver a abrir esta compra verás los datos que tiene el servidor.',
+              'Salir',
+              onBack,
+            )
+          : confirm('¿Descartar tus cambios?', 'Los meses de esta compra no cambiarán.', 'Descartar', onBack);
     return form ? (
       <Editor accounts={accounts} detail={detail} form={form} message={shown} purchase={purchase} />
     ) : (
-      <FormScreen busy={working !== null} message={shown} onBack={onBack}>
+      <FormScreen busy={working !== null} message={shown} onBack={leave}>
         <Summary accounts={accounts.accounts} detail={detail} />
-        <Links detail={detail} disabled={working !== null} onOpen={onOpen} />
-        <History accounts={accounts.accounts} changes={detail.changes} noun={noun} />
-        <Button disabled={working !== null} label={`Editar ${noun}`} onPress={edit} />
-        {refundable && !archived && (
-          <Button disabled={working !== null} kind="secondary" label="Registrar devolución" onPress={onRefund} />
-        )}
-        {refundable && archived && (
-          <Text style={styles.label}>Restaura esta cuenta en Tarjetas para registrar una devolución.</Text>
-        )}
-        {detail.move === 'NEXT' && (
-          <Text style={styles.label}>
-            Está en los últimos días del corte. Muévela si tu banco la cobró en el siguiente.
-          </Text>
-        )}
-        {detail.move && (
-          <Button
+        {canHavePlan(detail) && (
+          <InstallmentsCard
+            detail={detail}
             disabled={working !== null}
-            kind="secondary"
-            label={
-              working === 'moving'
-                ? 'Moviendo…'
-                : detail.move === 'NEXT'
-                  ? 'Pasar al siguiente corte'
-                  : 'Regresar al corte de su fecha'
-            }
-            onPress={() => void move(detail.move === 'NEXT')}
+            draft={planDraft}
+            onCancel={cancelPlan}
+            onChange={choosePlan}
+            onSave={(months) => void spread(months)}
+            saving={working === 'spreading'}
           />
         )}
-        <DangerTextButton
-          disabled={working !== null}
-          label={working === 'deleting' ? 'Borrando…' : `Borrar ${noun}`}
-          onPress={() =>
-            detail.refunds.length > 0
-              ? refuseDeletion()
-              : confirm(
-                  `¿Borrar esta ${noun}?`,
-                  'También se borra su historial. No se puede deshacer.',
-                  'Borrar',
-                  () => void remove(),
-                  true,
-                )
-          }
-        />
+        <Links detail={detail} disabled={working !== null || planDraft !== null} onOpen={onOpen} />
+        <History accounts={accounts.accounts} changes={detail.changes} noun={noun} />
+        {/* They would lose the months that are not saved. */}
+        {!planDraft && (
+          <>
+            <Button disabled={working !== null} label={`Editar ${noun}`} onPress={edit} />
+            {refundable && !archived && (
+              <Button disabled={working !== null} kind="secondary" label="Registrar devolución" onPress={onRefund} />
+            )}
+            {refundable && archived && (
+              <Text style={styles.label}>Restaura esta cuenta en Tarjetas para registrar una devolución.</Text>
+            )}
+            {detail.move === 'NEXT' && (
+              <Text style={styles.label}>
+                Está en los últimos días del corte. Muévela si tu banco la cobró en el siguiente.
+              </Text>
+            )}
+            {detail.move && (
+              <Button
+                disabled={working !== null}
+                kind="secondary"
+                label={
+                  working === 'moving'
+                    ? 'Moviendo…'
+                    : detail.move === 'NEXT'
+                      ? 'Pasar al siguiente corte'
+                      : 'Regresar al corte de su fecha'
+                }
+                onPress={() => void move(detail.move === 'NEXT')}
+              />
+            )}
+            <DangerTextButton
+              disabled={working !== null}
+              label={working === 'deleting' ? 'Borrando…' : `Borrar ${noun}`}
+              onPress={() =>
+                detail.refunds.length > 0
+                  ? refuseDeletion()
+                  : confirm(
+                      `¿Borrar esta ${noun}?`,
+                      'También se borra su historial. No se puede deshacer.',
+                      'Borrar',
+                      () => void remove(),
+                      true,
+                    )
+              }
+            />
+          </>
+        )}
       </FormScreen>
     );
   }

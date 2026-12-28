@@ -367,7 +367,7 @@ describe('refunds', () => {
 
   it('lists refunds with their sign, and a total in favor with words', async () => {
     const LIST = `GET /api/v1/transactions?accountId=${banamex.id}`;
-    const page = { today: TODAY, period: openPeriod, spent: '-57.50', total: '-57.50', count: 2 };
+    const page = { earlierInstallments: [], today: TODAY, period: openPeriod, spent: '-57.50', total: '-57.50', count: 2 };
     server({
       [ROUTES.accounts]: [accounts({ ...banamex, spent: '-57.50' })],
       [LIST]: [json({ ...page, transactions: [refund, bought] })],
