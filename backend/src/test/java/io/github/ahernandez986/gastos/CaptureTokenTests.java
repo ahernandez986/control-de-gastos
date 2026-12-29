@@ -268,6 +268,16 @@ class CaptureTokenTests {
 		assertThat(use(token)).contains(phone.user());
 	}
 
+	/** A new notice stops the app, and not the purchases that are still arriving. */
+	@Test
+	void theTokenWorksWithoutTheCurrentNotice() throws Exception {
+		Phone phone = signIn();
+		String token = app().captureToken(phone, PERSON);
+		assertThat(jdbc.update("UPDATE users SET privacy_notice_version = '1'")).isEqualTo(1);
+
+		assertThat(use(token)).contains(phone.user());
+	}
+
 	@Test
 	void nothingElseWorksInItsPlace() throws Exception {
 		Phone phone = signIn();
