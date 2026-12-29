@@ -307,7 +307,7 @@ class AuthSchemaTests {
 		assertThat(tables).containsAll(ofOtherModules);
 		tables.removeAll(ofOtherModules);
 		assertThat(tables).containsExactlyInAnyOrder("user_identities", "sessions", "login_codes",
-				"reauthentication_requests", "reauthentication_permissions", "security_events");
+				"reauthentication_requests", "reauthentication_permissions", "ingestion_tokens", "security_events");
 
 		jdbc.update("DELETE FROM users WHERE id = ?", deleted);
 
@@ -318,6 +318,20 @@ class AuthSchemaTests {
 		assertThat(count("refresh_tokens")).isEqualTo(1);
 		assertThat(count("users")).isEqualTo(1);
 		assertThat(count("security_events WHERE type = 'ACCOUNT_DELETED'")).isEqualTo(1);
+	}
+
+	@Test
+	void aUserHasOneCaptureTokenAndNobodyElseHasTheSame() {
+		UUID user = user();
+		byte[] hash = hash();
+		insertCaptureToken(user, hash, "iPhone 15");
+
+		assertViolates("ingestion_tokens_pkey", () -> insertCaptureToken(user, hash(), "iPhone 15"));
+		assertViolates("ingestion_tokens_hash_key", () -> insertCaptureToken(user(), hash, "iPhone 15"));
+		assertViolates("ingestion_tokens_hash_length", () -> insertCaptureToken(user(), new byte[31], "iPhone 15"));
+		assertViolates("ingestion_tokens_device_name_length", () -> insertCaptureToken(user(), hash(), ""));
+		assertViolates("ingestion_tokens_user_id_fkey",
+				() -> insertCaptureToken(UUID.randomUUID(), hash(), "iPhone 15"));
 	}
 
 	@Test
@@ -380,6 +394,7 @@ class AuthSchemaTests {
 			"login_codes, 'id user_id session_id? purpose code_hash code_challenge redirect_uri privacy_notice_version? expires_at used_at?'",
 			"reauthentication_requests, 'id user_id session_id request_hash code_challenge redirect_uri state nonce_hash? expires_at used_at?'",
 			"reauthentication_permissions, 'id user_id session_id permission_hash expires_at used_at?'",
+			"ingestion_tokens, 'user_id token_hash device_name created_at last_used_at?'",
 			"security_events, 'id user_id? session_id? type device_name? occurred_at'" })
 	void tablesHaveOnlyTheseColumns(String table, String columns) {
 		assertThat(jdbc.queryForList(
@@ -429,8 +444,14 @@ class AuthSchemaTests {
 		insertCode(user, session, "REAUTH", hash(), null);
 		insertRequest(user, session, hash(), null, null);
 		insertPermission(user, session, hash());
+		insertCaptureToken(user, hash(), "iPhone 15");
 		insertEvent(user, session, "SIGNED_IN", "iPhone 15");
 		return user;
+	}
+
+	private static void insertCaptureToken(UUID user, byte[] hash, String device) {
+		jdbc.update("INSERT INTO ingestion_tokens (user_id, token_hash, device_name, created_at) VALUES (?, ?, ?, ?)",
+				user, hash, device, NOW);
 	}
 
 	private static UUID user() {

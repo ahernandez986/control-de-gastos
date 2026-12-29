@@ -43,6 +43,8 @@ class LoginFlow {
 
 	static final String ME = "/api/v1/me";
 
+	static final String CAPTURE_TOKEN = "/api/v1/ingestion-tokens";
+
 	static final String PERMISSION = "Reauthentication-Permission";
 
 	/** The current version of the privacy notice. */
@@ -164,8 +166,25 @@ class LoginFlow {
 
 	/** Without the header if the permission is null. */
 	HttpResponse<String> deleteAccount(Phone phone, String permission) throws Exception {
-		HttpRequest.Builder builder = HttpRequest.newBuilder(address(ME))
-			.DELETE()
+		return withPermission("DELETE", ME, phone, permission);
+	}
+
+	/** Without the header if the permission is null. */
+	HttpResponse<String> createCaptureToken(Phone phone, String permission) throws Exception {
+		return withPermission("POST", CAPTURE_TOKEN, phone, permission);
+	}
+
+	/** Reauthenticates, creates the token and returns it. */
+	String captureToken(Phone phone, Consumer<JWTClaimsSet.Builder> person) throws Exception {
+		HttpResponse<String> response = createCaptureToken(phone, permission(phone, person));
+		assertThat(response.statusCode()).isEqualTo(201);
+		return (String) JSONObjectUtils.parse(response.body()).get("token");
+	}
+
+	private HttpResponse<String> withPermission(String method, String path, Phone phone, String permission)
+			throws Exception {
+		HttpRequest.Builder builder = HttpRequest.newBuilder(address(path))
+			.method(method, BodyPublishers.noBody())
 			.header("Authorization", "Bearer " + phone.accessToken());
 		if (permission != null) {
 			builder.header(PERMISSION, permission);

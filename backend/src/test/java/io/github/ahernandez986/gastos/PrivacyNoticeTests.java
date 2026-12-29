@@ -11,6 +11,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -215,8 +216,9 @@ class PrivacyNoticeTests {
 					continue;
 				}
 				String name = entry.getKey() + " " + path.getKey();
-				boolean needsNotice = operation.getResponses().containsKey("403") && "#/components/responses/PrivacyNoticeOutdated"
-					.equals(operation.getResponses().get("403").get$ref());
+				boolean needsNotice = operation.getResponses().containsKey("403")
+						&& Set.of("#/components/responses/PrivacyNoticeOutdated", "#/components/responses/CaptureTokenForbidden")
+							.contains(String.valueOf(operation.getResponses().get("403").get$ref()));
 				(needsNotice ? refused : allowed).add(name);
 				HttpResponse<String> response = app().call(entry.getKey().name(),
 						path.getKey().replaceAll("\\{\\w+}", UUID.randomUUID().toString()), "", token(version));
@@ -231,7 +233,7 @@ class PrivacyNoticeTests {
 				}
 			}
 		}
-		assertThat(refused).hasSize(25);
+		assertThat(refused).hasSize(28);
 		assertThat(allowed).containsExactlyInAnyOrder("GET " + ME, "DELETE " + ME, "POST " + ACCEPTANCE,
 				"POST /api/v1/auth/logout", "POST /api/v1/auth/reauth", "POST /api/v1/auth/reauth/exchange");
 		// A route that a later task adds is refused until someone decides otherwise.

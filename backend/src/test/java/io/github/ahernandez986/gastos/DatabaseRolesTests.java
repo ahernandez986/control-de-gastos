@@ -84,7 +84,7 @@ class DatabaseRolesTests {
 				"SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'flyway_schema_history'",
 				String.class);
 		assertThat(tables).contains("event_publication", "users", "user_identities", "sessions", "refresh_tokens",
-				"login_codes", "reauthentication_requests", "reauthentication_permissions", "security_events",
+				"login_codes", "reauthentication_requests", "reauthentication_permissions", "ingestion_tokens", "security_events",
 				"credit_accounts", "cutoff_rules", "cards", "transactions", "transaction_changes",
 				"statement_cutoffs");
 		// has_table_privilege is true if any listed privilege is held, so each one is checked alone.

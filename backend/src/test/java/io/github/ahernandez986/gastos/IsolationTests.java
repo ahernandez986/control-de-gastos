@@ -89,6 +89,9 @@ class IsolationTests {
 			entry("POST " + LOGOUT, this::signOut),
 			entry("POST " + LoginFlow.REAUTH, this::askForAReauthentication),
 			entry("POST " + LoginFlow.REAUTH_EXCHANGE, this::exchangeTheCode),
+			entry("GET " + LoginFlow.CAPTURE_TOKEN, this::readTheCaptureToken),
+			entry("POST " + LoginFlow.CAPTURE_TOKEN, this::createACaptureToken),
+			entry("DELETE " + LoginFlow.CAPTURE_TOKEN, this::revokeTheCaptureToken),
 			entry("GET " + CreditAccountTests.PATH, this::listTheAccounts),
 			entry("POST " + CreditAccountTests.PATH, this::createAnAccount),
 			entry("POST " + CreditAccountTests.PREVIEW, this::previewAnAccount),
@@ -272,6 +275,26 @@ class IsolationTests {
 		assertThat(call("GET", LoginFlow.ME, attacker).statusCode()).isEqualTo(200);
 		assertThat(app().deleteAccount(attacker.phone(), attacker.permission()).statusCode())
 			.isEqualTo(attacker.demo() ? 403 : 204);
+	}
+
+	private void readTheCaptureToken(Person attacker, Person victim) throws Exception {
+		String body = read(LoginFlow.CAPTURE_TOKEN, attacker, victim);
+
+		assertThat(body.contains(attacker.device())).as(body).isEqualTo(!attacker.demo());
+	}
+
+	/** With the permission of the victim, and then with their own. */
+	private void createACaptureToken(Person attacker, Person victim) throws Exception {
+		assertThat(attack("POST", LoginFlow.CAPTURE_TOKEN, "", attacker, victim).statusCode()).isEqualTo(403);
+
+		assertThat(app().createCaptureToken(attacker.phone(), attacker.permission()).statusCode())
+			.isEqualTo(attacker.demo() ? 403 : 201);
+	}
+
+	private void revokeTheCaptureToken(Person attacker, Person victim) throws Exception {
+		assertThat(attack("DELETE", LoginFlow.CAPTURE_TOKEN, "", attacker, victim).statusCode()).isEqualTo(204);
+
+		assertThat(rows("ingestion_tokens", "user_id = ?", attacker.phone().user())).isEmpty();
 	}
 
 	private void listTheAccounts(Person attacker, Person victim) throws Exception {
@@ -639,6 +662,7 @@ class IsolationTests {
 		Consumer<JWTClaimsSet.Builder> person = LoginFlow.person(sub, email).andThen(claims -> claims.claim("name", name));
 		app().signIn(person, device + " 2");
 		Phone phone = app().signIn(person, device);
+		app().captureToken(phone, person);
 		String permission = app().permission(phone, person);
 		app().requestReauthentication(phone);
 		LoginFlow pending = app();
@@ -663,7 +687,7 @@ class IsolationTests {
 		for (String table : tablesWithUserId()) {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
-		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions", "credit_accounts",
+		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions", "ingestion_tokens", "credit_accounts",
 				"cutoff_rules", "cards", "transactions", "transaction_changes", "statement_cutoffs");
 		assertThat(List.of(rows.get("cards"), rows.get("transactions"), rows.get("transaction_changes"),
 				rows.get("statement_cutoffs"))).as("also the ones of a demo")

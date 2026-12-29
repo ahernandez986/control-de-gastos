@@ -115,6 +115,14 @@ class ContractTests {
 			return new Example("DELETE", LoginFlow.ME, "", "", phone.accessToken(),
 					Map.of(LoginFlow.PERMISSION, new LoginFlow(port, google).permission(phone, PERSON)));
 		});
+		examples.put("GET " + LoginFlow.CAPTURE_TOKEN, () -> new Example("GET", LoginFlow.CAPTURE_TOKEN, phone()));
+		examples.put("POST " + LoginFlow.CAPTURE_TOKEN, () -> {
+			LoginFlow.Phone phone = phone();
+			return new Example("POST", LoginFlow.CAPTURE_TOKEN, "", "", phone.accessToken(),
+					Map.of(LoginFlow.PERMISSION, new LoginFlow(port, google).permission(phone, PERSON)));
+		});
+		examples.put("DELETE " + LoginFlow.CAPTURE_TOKEN,
+				() -> new Example("DELETE", LoginFlow.CAPTURE_TOKEN, phone()));
 		examples.put("GET " + CreditAccountTests.PATH, () -> new Example("GET", CreditAccountTests.PATH, phone()));
 		examples.put("POST " + CreditAccountTests.PATH, () -> new Example("POST", CreditAccountTests.PATH,
 				CreditAccountTests.banamex(UUID.randomUUID(), LoginFlow.today()), "", phone().accessToken()));
