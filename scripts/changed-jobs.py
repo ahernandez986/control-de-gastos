@@ -13,7 +13,7 @@ import sys
 AREAS = {
     "backend": [
         "backend/", "api/", "docker-compose.yml", ".env.example", ".gitleaks.toml",
-        "docs/aviso-de-privacidad.md", "mobile/src/session/session.ts", "scripts/smoke-test.sh", ".github/workflows/backend.yml",
+        "docs/aviso-de-privacidad.md", "mobile/src/session/session.ts", "mobile/src/capture/useCaptureToken.ts", "scripts/smoke-test.sh", ".github/workflows/backend.yml",
     ],
     "app": ["mobile/", "api/", "docs/aviso-de-privacidad.md", ".github/workflows/mobile.yml"],
     "client": [
