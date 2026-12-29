@@ -6,23 +6,23 @@ import Smartphone from 'lucide-react-native/icons/smartphone';
 import Trash2 from 'lucide-react-native/icons/trash-2';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { describeFailure } from '../session/reauthenticationFailures';
+import { ReauthenticationProgress } from '../session/ReauthenticationProgress';
 import type { Session } from '../session/session';
 import { colors, iconBox, radius, spacing, typography } from '../theme/tokens';
 import { BackButton } from '../ui/BackButton';
 import { Banner, type Message } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Card, cardDivider } from '../ui/Card';
-import { ConnectingView } from '../ui/ConnectingView';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { useAnnouncement } from '../ui/useAnnouncement';
-import { describeFailure } from './failures';
 import { useDeleteAccount } from './useDeleteAccount';
 
 const DELETED: { icon: LucideIcon; text: string }[] = [
   { icon: CreditCard, text: 'Tus cuentas de crédito, tarjetas, compras y devoluciones' },
   { icon: Smartphone, text: 'Todas tus sesiones, en todos tus dispositivos' },
-  { icon: Shield, text: 'Tu perfil y tu actividad de seguridad' },
+  { icon: Shield, text: 'Tu perfil, tu token de Atajos y tu actividad de seguridad' },
 ];
 
 const MESSAGES = {
@@ -60,26 +60,11 @@ export function DeleteAccountScreen({ baseUrl, session, onBack }: Props) {
         />
       );
     case 'connecting':
-      return (
-        <Screen>
-          <BackButton onPress={onBack} />
-          <ConnectingView />
-        </Screen>
-      );
     case 'browser':
-      return (
-        <Screen>
-          <StatusView detail="Termina de entrar en la ventana del navegador." title="Esperando a Google…" />
-        </Screen>
-      );
     case 'finishing':
-      return (
-        <Screen>
-          <StatusView detail="Esto suele tardar unos segundos." title="Confirmando tu identidad…" />
-        </Screen>
-      );
+      return <ReauthenticationProgress onBack={onBack} step={state.step} />;
     case 'failed': {
-      const { retry, ...message } = describeFailure(state.failure);
+      const { retry, ...message } = describeFailure(state.failure, 'Tu cuenta sigue igual.');
       return (
         <Screen>
           <StatusView tone="danger" {...message}>

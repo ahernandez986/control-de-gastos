@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { reauthenticate, type ReauthenticationFailure } from '../session/reauthenticate';
+import type { ReauthenticationFailure } from '../session/reauthenticate';
 import type { Session } from '../session/session';
-
-type Permission = { permission: string; expiresAt: number };
+import { useReauthentication, type Permission, type ReauthenticationStep } from '../session/useReauthentication';
 
 export type DeletionState =
   | { step: 'explain'; message: 'cancelled' | 'expired' | null }
-  | { step: 'connecting' | 'browser' | 'finishing' | 'deleting' }
+  | { step: ReauthenticationStep | 'deleting' }
   | { step: 'failed'; failure: ReauthenticationFailure }
   | ({ step: 'confirm' } & Permission)
   /** The same permission tells whether the account was deleted. */
@@ -15,15 +14,8 @@ export type DeletionState =
 
 export function useDeleteAccount(baseUrl: string, session: Session) {
   const [state, setState] = useState<DeletionState>({ step: 'explain', message: null });
+  const { step, confirmIdentity: askGoogle } = useReauthentication(baseUrl, session);
   const busy = useRef(false);
-  const open = useRef(true);
-
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
 
   const expiresAt = state.step === 'confirm' ? state.expiresAt : null;
   useEffect(() => {
@@ -38,19 +30,10 @@ export function useDeleteAccount(baseUrl: string, session: Session) {
   }, [expiresAt]);
 
   const confirmIdentity = useCallback(async () => {
-    if (busy.current) {
+    const result = await askGoogle();
+    if (!result) {
       return;
     }
-    busy.current = true;
-    setState({ step: 'connecting' });
-    const result = await reauthenticate(baseUrl, session, {
-      onBrowser: () => {
-        setState({ step: 'browser' });
-        return open.current;
-      },
-      onReturn: () => setState({ step: 'finishing' }),
-    }).catch((): ReauthenticationFailure => ({ reason: 'failed' }));
-    busy.current = false;
     if (!('reason' in result)) {
       setState({ step: 'confirm', ...result });
     } else if (result.reason === 'cancelled') {
@@ -58,7 +41,7 @@ export function useDeleteAccount(baseUrl: string, session: Session) {
     } else {
       setState({ step: 'failed', failure: result });
     }
-  }, [baseUrl, session]);
+  }, [askGoogle]);
 
   const remove = useCallback(
     async ({ permission, expiresAt }: Permission) => {
@@ -80,5 +63,6 @@ export function useDeleteAccount(baseUrl: string, session: Session) {
 
   const reset = useCallback(() => setState({ step: 'explain', message: null }), []);
 
-  return { state, confirmIdentity, remove, reset };
+  const current: DeletionState = step ? { step } : state;
+  return { state: current, confirmIdentity, remove, reset };
 }
