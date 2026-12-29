@@ -66,7 +66,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |
 | `Tarjetas` | Lo relacionado con Atajos no se muestra | Llega en la Fase 5 |
 | `Seguridad` | "Conexión con Atajos" no va aquí: tiene su propia pantalla, "Conectar Atajos", que se abre desde `Ajustes`. Aquí quedan sus eventos | Un solo lugar para el token, que después tendrá también la guía |
-| `Seguridad` | En "Conectar Atajos", "Revocar" es un botón del ancho de la tarjeta y pide confirmar | Con letra grande no cabe junto al dispositivo, y las compras dejan de llegar |
+| `Seguridad` | En "Conectar Atajos", "Revocar" es un botón del ancho de la tarjeta y pide confirmar. "Crear token nuevo" va fuera de ella, y el dispositivo no lleva recuadro gris | Con letra grande no cabe junto al dispositivo, y las compras dejan de llegar |
 | `Detalle y MSI` | No lleva el plazo "Otro" ni el botón para elegir la primera mensualidad | Los seis plazos cubren lo habitual, y la primera mensualidad sigue el periodo de la compra. Vale para la Fase 4 |
 | `Detalle y MSI` | Los meses se guardan con su propio botón, "Guardar meses" o "Volver a pago único", dentro de su tarjeta. Al encender el interruptor ningún plazo viene marcado. Mientras haya un cambio sin guardar, las demás acciones no se muestran | Un toque no debe cambiar nada por accidente, y otra acción perdería lo elegido |
 | `Detalle y MSI` | Los plazos van en dos filas de tres. La vista previa dice las fechas del primer y del último corte, no solo el mes, y cuánto es la última mensualidad si cambia | Sin "Otro" quedan seis. La persona compara cortes, y un corte puede caer en el mes siguiente |
