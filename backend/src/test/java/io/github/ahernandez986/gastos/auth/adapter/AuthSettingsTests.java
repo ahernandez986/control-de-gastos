@@ -144,7 +144,7 @@ class AuthSettingsTests {
 		assertThat(decoder.decode(token(keys, own, clock))).isNotNull();
 	}
 
-	/** The contract, the app and gitleaks cannot read application.yml. */
+	/** The contract, the app and gitleaks cannot read application.yml. CI runs this when they change: scripts/changed-jobs.py lists them. */
 	@Test
 	void everyoneKnowsTheSamePrefix() throws Exception {
 		String prefix = binder().bind("auth.tokens.refresh-prefix", String.class).get();
