@@ -183,7 +183,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 **Tokens con prefijo**
 - **[Decidido]** Formato `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
-- **[Propuesto]** Formato `cdg_ing_…` para Atajos, con la misma entropía. Llega en la Fase 5.
+- **[Propuesto]** Formato `cdg_ing_…` para Atajos, con la misma entropía.
 - Registrar el patrón en gitleaks. Los patrones propios del escaneo de GitHub requieren una organización con plan de pago; aquí se usan sus patrones estándar.
 
 **Tokens atados al dispositivo (DPoP, RFC 9449)**
@@ -331,7 +331,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - Distinto al de sesión y revocable desde Ajustes.
 - Uno activo por usuario: crear otro revoca el anterior.
 - Solo permite **registrar** notificaciones; no puede leer ni editar nada.
-- **[Propuesto]** Se muestra una sola vez y se guarda como hash.
+- **[Propuesto]** Se muestra una sola vez y se guarda como hash. Ver el [ADR 0017](adr/0017-token-de-captura.md).
 - No vence, para no perder compras sin que el usuario lo note. Deja de servir al revocarlo, al borrar la cuenta o al retirar el correo de la lista autorizada.
 - Si hay un aviso de privacidad nuevo sin aceptar, la captura sigue con el que ya se aceptó, salvo que el nuevo cambie la captura.
 - La guía debe advertir que no se comparta el atajo, porque contiene el token.
@@ -534,7 +534,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `reauthentication_requests` | Usuario, sesión, reto PKCE, nonce como hash, vencimiento y uso |
 | `reauthentication_permissions` | Hash, usuario, sesión, vencimiento y uso |
 | `security_events` | Usuario, sesión, tipo, dispositivo y fecha; sin IP, correo ni tokens |
-| `ingestion_tokens` | Hash, nombre, último uso y revocación |
+| `ingestion_tokens` | Hash, dispositivo, creación y último uso. Una fila por usuario; revocar la borra |
 | `credit_accounts` | Banco, alias, terminación de notificación (Banorte), fecha de inicio, límite, versión y si está archivada |
 | `cutoff_rules` | Día de corte, tipo de corte y días para pagar, y desde qué periodo aplican |
 | `statement_cutoffs` | Corte real confirmado por periodo |

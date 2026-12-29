@@ -72,6 +72,8 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V6.8.4, V10.3.4 | Deleting the account needs a permission from a recent login with the same Google account, bound to the session, single use and valid for 5 minutes. The [threat model](docs/threat-model.md) explains what it cannot prove | `AccountDeletionTests` |
 | ASVS V14.2.4 | Deleting the account deletes everything about the user, and nothing of another | `AccountDeletionTests` |
 | ASVS V14.2.4 | Retention: expired codes, sessions, demos, unfinished users and security events are deleted, and the server adds no email, token or address to the events. The device name is text that the app sends | `PurgeTests` |
+| ASVS V8.2.1, API5 | The capture token opens no operation of the contract, and no other token works in its place. It stops working when it is revoked or replaced, the account is deleted or the email leaves the authorized list | `CaptureTokenTests` |
+| ASVS V6.8.4, V10.3.4 | Creating a capture token needs the same permission from a recent login as deleting the account | `CaptureTokenTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 | API3, ASVS V15.3.1 | A field that the contract does not document makes the tests fail, in the successful answer of every operation with JSON | `ContractTests`, `TransactionEditTests`, `RefundTests`, `SummaryTests` |
 | ASVS V2.2.1, V2.2.2, V2.2.3 | The server validates amounts, dates, names and merchants, and that the card is of the account and the refund of its purchase, whatever the app sends. A purchase only accepts the six terms of installments, and none below one cent. The database also rejects invalid rows | `TransactionTests`, `RefundTests`, `InstallmentTests`, `CutoffTests`, `CreditAccountTests`, `AccountChangeTests` |
@@ -83,8 +85,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | Requirement | Control | Phase |
 |---|---|---|
 | ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 5 and 6 |
-| ASVS V8.2.1, API5 | The capture token can only register notifications | 5 |
-| ASVS V6.8.4, V10.3.4 | Recent Google login to create a capture token | 5 |
 | ASVS V6.1.1, V2.4.1, API4 | Rate limits on capture | 5 |
 | API10 | Output from Gemini is validated before it is used | 6 |
 | ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Today Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM | Partly in place |

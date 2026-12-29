@@ -122,6 +122,8 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 28 dic 2026 | Fase 5: plan aprobado en seis tareas ([milestone 5](https://github.com/ahernandez986/control-de-gastos/milestone/5)). Lo pendiente vive en `ingestion_events`, y no hay HMAC ni tabla de reglas |
 | 28 dic 2026 | Fase 5: un texto sin ningún monto se ignora y no se guarda. Evita la publicidad y los códigos de seguridad; un anuncio con monto sí queda por revisar |
 | 28 dic 2026 | Fase 5: el token de captura no vence, y la captura sigue aunque haya un aviso nuevo sin aceptar, salvo que cambie la captura |
+| 29 dic 2026 | Fase 5: el dueño comparó las notificaciones con sus movimientos. Falta cerca de 1 de cada 10, por mala señal, y se sigue con la fase: la captura manual cubre lo que no llegue |
+| 29 dic 2026 | Fase 5: el token de captura vive en `auth`, con una fila por usuario ([ADR 0017](adr/0017-token-de-captura.md), propuesto). Se agrega `expo-clipboard` para copiarlo |
 
 ## Revisiones y hallazgos
 
