@@ -20,6 +20,7 @@ Cada ADR explica una decisión que cuesta revertir: el contexto, lo que se decid
 | [0014](0014-periodos-calculados.md) | Periodos calculados y numerados | Aceptado |
 | [0015](0015-monitoreo-de-errores.md) | Monitoreo de errores con Sentry | Aceptado |
 | [0016](0016-indices-de-cards-y-transactions.md) | Índices de las tablas de `cards` y `transactions` | Aceptado |
+| [0017](0017-token-de-captura.md) | Token de captura | Propuesto |
 
 ## Cómo escribir uno
 

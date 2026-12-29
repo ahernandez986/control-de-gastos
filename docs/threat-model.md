@@ -134,12 +134,14 @@ flowchart LR
 
 | | Amenaza | Control | Estado |
 |---|---|---|---|
-| S | Alguien con el token de captura envía compras falsas | Token `cdg_ing_` de 256 bits, guardado como hash, revocable y mostrado una sola vez. La guía advierte que no se comparta el atajo. gitleaks detecta el prefijo | Patrón en gitleaks: implementado (1.2). Token: Fase 5 |
+| S | Alguien con el token de captura envía compras falsas | Token `cdg_ing_` de 256 bits, guardado como hash, revocable y mostrado una sola vez, sin guardarlo en el teléfono. Crearlo pide un login reciente con Google, y solo hay uno por usuario ([ADR 0017](adr/0017-token-de-captura.md)). La pantalla advierte que no se comparta el token ni el atajo. gitleaks detecta el prefijo. Riesgo restante: no vence, así que sirve hasta que la persona lo revoque | Patrón en gitleaks: implementado (1.2). Token: implementado (5.1) |
+| I | El token queda en el portapapeles y lo lee otra app u otro dispositivo | Al copiarlo, la app pide a iOS que no salga del teléfono y que lo borre a los 10 minutos. Riesgo restante: quien lo copie seleccionando el texto no tiene esa protección, y una captura de pantalla lo conserva | Implementado (5.1) |
+| D | Alguien con un token de acceso robado revoca el token de captura, y las compras dejan de llegar sin aviso | Sin control propio: revocar debe ser inmediato, así que no pide Google. El token de acceso dura 15 minutos, y queda un evento en Seguridad | Documentado, riesgo restante |
 | T | Un texto manipulado altera el monto o la tarjeta | Parser por banco; lo que no reconoce queda «Por revisar». Tarjeta no registrada o moneda extranjera sin pesos: «Por revisar» | Fase 5 |
 | R | El usuario no reconoce una compra capturada | Se guarda la notificación antes de procesarla y su texto se conserva 30 días | Fase 5 |
 | I | El texto trae el nombre del usuario o datos de la tarjeta | Se quita el nombre antes de guardar; de la tarjeta solo la terminación. Un texto sin monto, como un código de seguridad, no se guarda. El texto se borra a los 30 días. Nunca va a logs ni a eventos | Eventos y logs: implementado (1.6, 1.7). Resto: Fase 5 |
 | D | Una avalancha de peticiones o el arranque en frío de Render pierden compras | Guardar el texto antes de interpretarlo, en la misma petición; si falla el parser, queda «Por revisar». Límite por token. El arranque en frío bajó de 109 a 130 s a unos 40 s, y Atajos espera ese tiempo (1.13). En la Fase 5 se repite con el envío real y el teléfono bloqueado | Arranque y Atajos: medidos (1.13). Resto: Fase 5 |
-| E | El token de captura se usa para leer datos | Solo permite registrar notificaciones; una prueba comprueba que no puede leer | Fase 5 |
+| E | El token de captura se usa para leer datos, o uno de acceso para capturar | No es un JWT: `CaptureTokenTests` lo manda a cada operación con token del contrato y todas responden 401. La validación rechaza un token de acceso o de renovación por su formato | Implementado (5.1). La ruta de la captura llega en la 5.2 y repite la prueba por HTTP |
 
 ### Categorizador con IA (Fase 6)
 
