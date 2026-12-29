@@ -220,7 +220,7 @@ The numbers and their reasons are in [ADR 0007](docs/adr/0007-limites-en-memoria
 
 The access does not end at once. The list is checked at each login and at each refresh, which closes the session. An access token already issued works for up to 15 minutes and 30 seconds, and a login code issued just before the change can still be exchanged for 60 seconds. The capture token of Shortcuts stops at once, because each use checks the list, and works again if the address returns to it.
 
-Turning the login off, by removing the Google variables, also stops the refresh of everyone who signed in with Google, with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on. The demo keeps working, because it does not use Google.
+Turning the login off, by removing the Google variables, also stops the refresh of everyone who signed in with Google, with a 401. It does not close the sessions: a refresh token that has not expired works again when the login is back on. The demo keeps working, because it does not use Google. The capture tokens keep working too, so that no purchase is lost: to stop them as well, remove the addresses from the list.
 
 A rejected attempt leaves no data of the person. Like every other rejected login, refresh, reauthentication or request, it adds one to the `auth.rejections` counter, by kind, which is not public. Each kind writes at most one log line per minute with how many there were, never who sent them. `UNAUTHORIZED_ACCOUNT` is an email that is not in the list, and `GOOGLE_FAILURE` in every login usually means a wrong client secret.
 

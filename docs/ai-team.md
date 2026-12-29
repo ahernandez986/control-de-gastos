@@ -1042,3 +1042,27 @@ En la Fase 3 fueron de 28.8 a 29.9 s de Spring y de 38.3 a 42.2 s de respuesta. 
 | `qa` | Inicio pide las cuentas y después el resumen: el tiempo al abrir la app es la suma, no el mayor | Corregido en el modelo de amenazas y en el ADR |
 | `qa` | Ninguna prueba cubría la tarjeta con letra grande, y una conclusión sobre la memoria iba más allá de los datos | Agregada y corregida |
 | `security` | El modelo de amenazas no decía que las rutas de los meses ya tienen su ataque y sus consultas revisadas | Agregado |
+
+## Fase 5: captura automática
+
+### Token de captura (tarea 5.1)
+
+La app crea, muestra una vez y revoca el token que usará Atajos, en la pantalla "Conectar Atajos". Agrega la tabla `ingestion_tokens`, tres rutas y la dependencia `expo-clipboard`, que permite copiar el token solo en ese teléfono y por 10 minutos. La ruta que recibe notificaciones llega en la 5.2.
+
+**La confirmación con Google se comparte.** Borrar la cuenta y crear el token usan el mismo código y las mismas pantallas.
+
+**Reglas rotas a propósito.** Dieciséis: diez en el servidor y seis en la app. Todas hicieron fallar una prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama. Ninguna halló algo que bloqueara.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `security` | RA-01 también permite obtener un token de captura, que no vence y sobrevive a las sesiones | Agregado a RA-01. El dueño lo confirma al revisar el PR |
+| `security` | El token quedaba en la imagen que iOS guarda al cambiar de app | La app lo oculta al salir. Falta verlo en el iPhone |
+| `security` y `qa` | Apagar el login no detiene los tokens de captura | Documentado: para detenerlos, quitar los correos de la lista |
+| `qa` | El último uso no cambiaba al volver de Atajos | Se actualiza al regresar, y una respuesta vieja ya no puede mostrar un token revocado |
+| `qa` | Faltaban pruebas del anuncio de VoiceOver y de la captura con un aviso nuevo sin aceptar | Agregadas |
+| `designer` | "Listo" descartaba el token aunque no se hubiera copiado | Ahora pregunta antes de salir |
+| `designer` | Al reintentar se borraba el aviso de que el token pudo crearse | El aviso se conserva |
+| `designer` | "Aún no tienes un token" suena raro después de revocar | Sin cambio: el dueño aprobó ese texto y él decide |
+| `qa` | El aviso de privacidad no nombra el token | Sin cambio: ya habla de los dispositivos y la actividad de seguridad. El dueño decide si se agrega en la próxima versión |
