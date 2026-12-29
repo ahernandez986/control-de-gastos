@@ -6,7 +6,7 @@ import { describeFailure } from '../session/reauthenticationFailures';
 import { ReauthenticationProgress } from '../session/ReauthenticationProgress';
 import type { Session } from '../session/session';
 import { useDemo } from '../session/SessionProvider';
-import { colors, radius, spacing, typography } from '../theme/tokens';
+import { colors, spacing, typography } from '../theme/tokens';
 import { BackButton } from '../ui/BackButton';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -18,6 +18,7 @@ import { FormScreen } from '../ui/FormScreen';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
 import { useAnnouncement } from '../ui/useAnnouncement';
+import { useInFront } from '../ui/useInFront';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
 import { useCaptureToken } from './useCaptureToken';
 
@@ -75,9 +76,19 @@ function CaptureToken({ baseUrl, session, onBack }: Props) {
     );
   }
   if (token) {
+    const leave = () =>
+      capture.copied
+        ? capture.forget()
+        : confirm(
+            '¿Salir sin copiar el token?',
+            'No volveremos a mostrarlo. Si no lo copiaste, tendrás que crear otro.',
+            'Salir',
+            capture.forget,
+            true,
+          );
     return (
-      <FormScreen message={message} onBack={capture.forget}>
-        <Created onCopy={() => void capture.copy()} onDone={capture.forget} token={token} />
+      <FormScreen message={message} onBack={leave}>
+        <Created onCopy={() => void capture.copy()} onDone={leave} token={token} />
       </FormScreen>
     );
   }
@@ -171,6 +182,7 @@ function Active({ token }: { token: ActiveCaptureToken }) {
 }
 
 function Created({ token, onCopy, onDone }: { token: string; onCopy: () => void; onDone: () => void }) {
+  const inFront = useInFront();
   useAnnouncement('Token creado. Cópialo ahora: no volveremos a mostrarlo.');
   return (
     <>
@@ -185,7 +197,7 @@ function Created({ token, onCopy, onDone }: { token: string; onCopy: () => void;
           <KeyRound color={colors.primary} size={20} strokeWidth={2} />
           {/* VoiceOver would read 51 characters one by one. */}
           <Text accessibilityLabel="Token oculto para VoiceOver. Usa el botón Copiar token." selectable style={styles.token}>
-            {token}
+            {inFront ? token : 'Oculto mientras usas otra app'}
           </Text>
         </View>
       </Card>
@@ -209,7 +221,6 @@ const styles = StyleSheet.create({
   note: { ...typography.small, color: colors.textMuted, textAlign: 'center' },
   tokenRow: {
     alignItems: 'center',
-    borderRadius: radius.control,
     flexDirection: 'row',
     gap: spacing.compact,
     paddingVertical: spacing.compact,
