@@ -158,6 +158,12 @@ class AuthSettingsTests {
 		assertThat(rule.find()).isTrue();
 		assertThat(prefix + "_rt_" + RANDOM).containsPattern(rule.group(1));
 		assertThat(rule.group(2)).contains("\"" + prefix + "_rt_\"");
+
+		String capture = "^" + prefix + "_ing_[A-Za-z0-9_-]{43}$";
+		assertThat(Files.readString(Path.of("../api/openapi.yaml"))).contains("pattern: '" + capture + "'");
+		assertThat(Files.readString(Path.of("../mobile/src/capture/useCaptureToken.ts"))).contains("/" + capture + "/");
+		assertThat(prefix + "_ing_" + RANDOM).containsPattern(rule.group(1));
+		assertThat(rule.group(2)).contains("\"" + prefix + "_ing_\"");
 	}
 
 	/** The approved limits, as the application reads them. */
