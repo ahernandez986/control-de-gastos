@@ -39,6 +39,17 @@ export type ReauthenticationProblem = {
     instance?: string;
 };
 
+export type CaptureTokenProblem = {
+    /**
+     * Absent for a demo user, who cannot reauthenticate.
+     */
+    type?: '/problems/privacy-notice-outdated' | '/problems/reauthentication-required';
+    title: string;
+    status: 403;
+    detail?: string;
+    instance?: string;
+};
+
 /**
  * Value of error when the browser returns to the app. In a reauthentication, unauthorized_account means another Google account. Only the start of the login answers too_many_attempts.
  */
@@ -57,6 +68,8 @@ export type LoginCode = string;
 export type CodeVerifier = string;
 
 export type RefreshToken = string;
+
+export type CaptureToken = string;
 
 export type PrivacyNoticeVersion = string;
 
@@ -171,9 +184,28 @@ export type SecurityEvent = {
     /**
      * A deleted account also leaves an event, but nobody can list it.
      */
-    type: 'SIGNED_IN' | 'SIGNED_OUT' | 'SESSION_REVOKED' | 'REFRESH_REUSE_DETECTED' | 'EMAIL_REMOVED' | 'REAUTHENTICATED';
+    type: 'SIGNED_IN' | 'SIGNED_OUT' | 'SESSION_REVOKED' | 'REFRESH_REUSE_DETECTED' | 'EMAIL_REMOVED' | 'REAUTHENTICATED' | 'CAPTURE_TOKEN_CREATED' | 'CAPTURE_TOKEN_REVOKED';
     deviceName?: DeviceName;
     occurredAt: string;
+};
+
+export type CaptureTokenStatus = {
+    active?: ActiveCaptureToken;
+};
+
+export type ActiveCaptureToken = {
+    deviceName: DeviceName;
+    createdAt: string;
+    /**
+     * Absent if it was never used.
+     */
+    lastUsedAt?: string;
+};
+
+export type NewCaptureToken = {
+    token: CaptureToken;
+    deviceName: DeviceName;
+    createdAt: string;
 };
 
 export type SecurityEventList = {
@@ -1630,6 +1662,123 @@ export type ListSecurityEventsResponses = {
 };
 
 export type ListSecurityEventsResponse = ListSecurityEventsResponses[keyof ListSecurityEventsResponses];
+
+export type RevokeCaptureTokenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion-tokens';
+};
+
+export type RevokeCaptureTokenErrors = {
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type RevokeCaptureTokenError = RevokeCaptureTokenErrors[keyof RevokeCaptureTokenErrors];
+
+export type RevokeCaptureTokenResponses = {
+    /**
+     * The user has no token
+     */
+    204: void;
+};
+
+export type RevokeCaptureTokenResponse = RevokeCaptureTokenResponses[keyof RevokeCaptureTokenResponses];
+
+export type GetCaptureTokenData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion-tokens';
+};
+
+export type GetCaptureTokenErrors = {
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type GetCaptureTokenError = GetCaptureTokenErrors[keyof GetCaptureTokenErrors];
+
+export type GetCaptureTokenResponses = {
+    /**
+     * State, without active if the user has no token
+     */
+    200: CaptureTokenStatus;
+};
+
+export type GetCaptureTokenResponse = GetCaptureTokenResponses[keyof GetCaptureTokenResponses];
+
+export type CreateCaptureTokenData = {
+    body?: never;
+    headers?: {
+        /**
+         * Single-use permission from the reauthentication. Without a valid one the API answers 403.
+         */
+        'Reauthentication-Permission'?: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestion-tokens';
+};
+
+export type CreateCaptureTokenErrors = {
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first, or the permission is missing, expired or used, each with its type. A demo user, without a type.
+     */
+    403: CaptureTokenProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type CreateCaptureTokenError = CreateCaptureTokenErrors[keyof CreateCaptureTokenErrors];
+
+export type CreateCaptureTokenResponses = {
+    /**
+     * Created. The token is not shown again
+     */
+    201: NewCaptureToken;
+};
+
+export type CreateCaptureTokenResponse = CreateCaptureTokenResponses[keyof CreateCaptureTokenResponses];
 
 export type ListCreditAccountsData = {
     body?: never;

@@ -515,6 +515,71 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/ingestion-tokens:
+    get:
+      operationId: getCaptureToken
+      summary: Get the state of the token that Shortcuts uses to send notifications
+      description: Never the token itself, which is only in the answer that creates it.
+      responses:
+        '200':
+          description: State, without active if the user has no token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptureTokenStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    post:
+      operationId: createCaptureToken
+      summary: Create the capture token, which replaces the previous one
+      description: >-
+        The token can only record notifications and does not expire. If the answer is lost, create another one.
+      parameters:
+        - name: Reauthentication-Permission
+          in: header
+          description: >-
+            Single-use permission from the reauthentication. Without a valid one the API answers 403.
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9_-]{43}$'
+      responses:
+        '201':
+          description: Created. The token is not shown again
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewCaptureToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CaptureTokenForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
+    delete:
+      operationId: revokeCaptureToken
+      summary: Revoke the capture token, if there is one
+      responses:
+        '204':
+          description: The user has no token
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/PrivacyNoticeOutdated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/credit-accounts:
     get:
       operationId: listCreditAccounts
@@ -1411,6 +1476,14 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    CaptureTokenForbidden:
+      description: >-
+        The user must accept the current privacy notice first, or the permission is missing, expired or
+        used, each with its type. A demo user, without a type.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/CaptureTokenProblem'
     PrivacyNoticeOutdated:
       description: The user must accept the current privacy notice first
       content:
@@ -1515,6 +1588,24 @@ components:
         instance:
           type: string
           format: uri-reference
+    CaptureTokenProblem:
+      type: object
+      required: [title, status]
+      properties:
+        type:
+          type: string
+          enum: [/problems/privacy-notice-outdated, /problems/reauthentication-required]
+          description: Absent for a demo user, who cannot reauthenticate.
+        title:
+          type: string
+        status:
+          type: integer
+          enum: [403]
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
     LoginError:
       type: string
       description: >-
@@ -1539,6 +1630,9 @@ components:
     RefreshToken:
       type: string
       pattern: '^cdg_rt_[A-Za-z0-9_-]{43}$'
+    CaptureToken:
+      type: string
+      pattern: '^cdg_ing_[A-Za-z0-9_-]{43}$'
     PrivacyNoticeVersion:
       type: string
       pattern: '^[A-Za-z0-9._-]{1,20}$'
@@ -1710,9 +1804,40 @@ components:
             - REFRESH_REUSE_DETECTED
             - EMAIL_REMOVED
             - REAUTHENTICATED
+            - CAPTURE_TOKEN_CREATED
+            - CAPTURE_TOKEN_REVOKED
         deviceName:
           $ref: '#/components/schemas/DeviceName'
         occurredAt:
+          type: string
+          format: date-time
+    CaptureTokenStatus:
+      type: object
+      properties:
+        active:
+          $ref: '#/components/schemas/ActiveCaptureToken'
+    ActiveCaptureToken:
+      type: object
+      required: [deviceName, createdAt]
+      properties:
+        deviceName:
+          $ref: '#/components/schemas/DeviceName'
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Absent if it was never used.
+    NewCaptureToken:
+      type: object
+      required: [token, deviceName, createdAt]
+      properties:
+        token:
+          $ref: '#/components/schemas/CaptureToken'
+        deviceName:
+          $ref: '#/components/schemas/DeviceName'
+        createdAt:
           type: string
           format: date-time
     SecurityEventList:

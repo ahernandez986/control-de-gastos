@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetAccountSummaryData, GetAccountSummaryErrors, GetAccountSummaryResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RemoveInstallmentPlanData, RemoveInstallmentPlanErrors, RemoveInstallmentPlanResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, SetInstallmentPlanData, SetInstallmentPlanErrors, SetInstallmentPlanResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCaptureTokenData, CreateCaptureTokenErrors, CreateCaptureTokenResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetAccountSummaryData, GetAccountSummaryErrors, GetAccountSummaryResponses, GetCaptureTokenData, GetCaptureTokenErrors, GetCaptureTokenResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RemoveInstallmentPlanData, RemoveInstallmentPlanErrors, RemoveInstallmentPlanResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeCaptureTokenData, RevokeCaptureTokenErrors, RevokeCaptureTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, SetInstallmentPlanData, SetInstallmentPlanErrors, SetInstallmentPlanResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -195,6 +195,37 @@ export const revokeOtherSessions = <ThrowOnError extends boolean = false>(option
 export const listSecurityEvents = <ThrowOnError extends boolean = false>(options?: Options<ListSecurityEventsData, ThrowOnError>): RequestResult<ListSecurityEventsResponses, ListSecurityEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListSecurityEventsResponses, ListSecurityEventsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/security-events',
+    ...options
+});
+
+/**
+ * Revoke the capture token, if there is one
+ */
+export const revokeCaptureToken = <ThrowOnError extends boolean = false>(options?: Options<RevokeCaptureTokenData, ThrowOnError>): RequestResult<RevokeCaptureTokenResponses, RevokeCaptureTokenErrors, ThrowOnError> => (options?.client ?? client).delete<RevokeCaptureTokenResponses, RevokeCaptureTokenErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/ingestion-tokens',
+    ...options
+});
+
+/**
+ * Get the state of the token that Shortcuts uses to send notifications
+ *
+ * Never the token itself, which is only in the answer that creates it.
+ */
+export const getCaptureToken = <ThrowOnError extends boolean = false>(options?: Options<GetCaptureTokenData, ThrowOnError>): RequestResult<GetCaptureTokenResponses, GetCaptureTokenErrors, ThrowOnError> => (options?.client ?? client).get<GetCaptureTokenResponses, GetCaptureTokenErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/ingestion-tokens',
+    ...options
+});
+
+/**
+ * Create the capture token, which replaces the previous one
+ *
+ * The token can only record notifications and does not expire. If the answer is lost, create another one.
+ */
+export const createCaptureToken = <ThrowOnError extends boolean = false>(options?: Options<CreateCaptureTokenData, ThrowOnError>): RequestResult<CreateCaptureTokenResponses, CreateCaptureTokenErrors, ThrowOnError> => (options?.client ?? client).post<CreateCaptureTokenResponses, CreateCaptureTokenErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/ingestion-tokens',
     ...options
 });
 

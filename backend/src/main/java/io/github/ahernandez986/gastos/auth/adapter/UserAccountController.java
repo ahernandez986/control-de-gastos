@@ -1,6 +1,5 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
-import java.net.URI;
 import java.time.Instant;
 import java.util.regex.Pattern;
 
@@ -9,10 +8,8 @@ import io.github.ahernandez986.gastos.auth.application.DeleteAccount;
 import io.github.ahernandez986.gastos.auth.application.UserAccount;
 import io.github.ahernandez986.gastos.auth.application.UserStore.UserProfile;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,8 +28,6 @@ class UserAccountController {
 	static final String ACCEPTANCE_PATH = PATH + "/privacy-acceptance";
 
 	static final Pattern PRIVACY_NOTICE_VERSION = Pattern.compile("[A-Za-z0-9._-]{1,20}");
-
-	private static final URI REAUTHENTICATION_REQUIRED = URI.create("/problems/reauthentication-required");
 
 	private final UserAccount account;
 
@@ -76,13 +71,11 @@ class UserAccountController {
 	@DeleteMapping(PATH)
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@AuthenticationPrincipal Jwt token,
-			@RequestHeader(name = "Reauthentication-Permission", required = false) String permission) {
+			@RequestHeader(name = ReauthenticationController.PERMISSION_HEADER, required = false) String permission) {
 		ReauthenticationController.rejectDemo(token);
 		if (!LoginExchangeController.isSecret(permission) || !deleteAccount.delete(SessionController.userId(token),
 				SessionController.sessionId(token), permission)) {
-			ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
-			problem.setType(REAUTHENTICATION_REQUIRED);
-			throw new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
+			throw ReauthenticationController.required();
 		}
 	}
 

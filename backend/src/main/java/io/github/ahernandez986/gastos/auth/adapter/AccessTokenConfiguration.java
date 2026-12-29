@@ -4,6 +4,7 @@ import java.time.Clock;
 
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import io.github.ahernandez986.gastos.auth.application.AccessTokenSigner;
+import io.github.ahernandez986.gastos.auth.application.CaptureTokenFormat;
 import io.github.ahernandez986.gastos.auth.application.RecentRevocations;
 import io.github.ahernandez986.gastos.auth.application.RefreshTokenFormat;
 import org.slf4j.LoggerFactory;
@@ -47,6 +48,12 @@ class AccessTokenConfiguration {
 	@Bean
 	RefreshTokenFormat refreshTokenFormat(@Value("${auth.tokens.refresh-prefix}") String prefix) {
 		return new RefreshTokenFormat(prefix);
+	}
+
+	/** With the same prefix as the refresh tokens, because both are of this application. */
+	@Bean
+	CaptureTokenFormat captureTokenFormat(@Value("${auth.tokens.refresh-prefix}") String prefix) {
+		return new CaptureTokenFormat(prefix);
 	}
 
 	@Bean
