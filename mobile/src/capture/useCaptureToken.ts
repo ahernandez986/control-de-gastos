@@ -1,5 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { callApi, type ApiResult } from '../api/callApi';
 import {
@@ -12,6 +12,7 @@ import type { ReauthenticationFailure } from '../session/reauthenticate';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import { useReauthentication } from '../session/useReauthentication';
 import type { Message } from '../ui/Banner';
+import { useRefresh } from '../ui/useRefresh';
 
 const TOKEN = /^cdg_ing_[A-Za-z0-9_-]{43}$/;
 
@@ -35,7 +36,7 @@ const NOT_REVOKED = {
 };
 const COPIED: Message = { text: 'Token copiado. Pégalo en Atajos en los próximos 10 minutos.' };
 const NOT_COPIED: Message = {
-  text: 'No pudimos copiar el token. Mantén presionado el texto para copiarlo.',
+  text: 'No pudimos copiar el token. Inténtalo de nuevo, o mantén presionado el texto para copiarlo.',
   failed: true,
 };
 
@@ -50,11 +51,19 @@ export function useCaptureToken(baseUrl: string, session: Session) {
   const [working, setWorking] = useState<'creating' | 'revoking' | null>(null);
   /** Only in memory, and only until the person leaves the screen. */
   const [token, setToken] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const busy = useRef(false);
 
-  const load = useCallback(
-    () =>
-      callApi((signal) => getCaptureToken({ client: session.client, signal }), SESSION_TIMEOUT_MS).then((result) => {
+  /** Only the answer to the last question counts: an older one could bring back a revoked token. */
+  const question = useRef(0);
+
+  const load = useCallback(() => {
+    const current = ++question.current;
+    return callApi((signal) => getCaptureToken({ client: session.client, signal }), SESSION_TIMEOUT_MS).then(
+      (result) => {
+        if (current !== question.current) {
+          return;
+        }
         if (result.kind === 'ok') {
           setStatus({ active: result.data.active ?? null });
           setUnavailable(null);
@@ -63,15 +72,22 @@ export function useCaptureToken(baseUrl: string, session: Session) {
           setStatus(null);
           setUnavailable(result.kind === 'no-answer' ? 'offline' : 'unavailable');
         }
-      }),
-    [session],
+      },
+    );
+  }, [session]);
+
+  // The person comes back from Shortcuts to see whether it worked.
+  useRefresh(
+    useCallback(() => {
+      if (!busy.current) {
+        void load();
+      }
+    }, [load]),
   );
 
-  useEffect(() => void load(), [load]);
-
+  /** Keeps the message: it may say what to do once the state loads. */
   const retry = useCallback(() => {
     setUnavailable(null);
-    setMessage(null);
     void load();
   }, [load]);
 
@@ -80,6 +96,7 @@ export function useCaptureToken(baseUrl: string, session: Session) {
       return;
     }
     busy.current = true;
+    question.current++;
     setMessage(null);
     setFailure(null);
     const confirmed = await confirmIdentity();
@@ -109,6 +126,7 @@ export function useCaptureToken(baseUrl: string, session: Session) {
       return;
     }
     busy.current = true;
+    question.current++;
     setMessage(null);
     setWorking('revoking');
     const { client } = session;
@@ -126,22 +144,24 @@ export function useCaptureToken(baseUrl: string, session: Session) {
   const copy = useCallback(async () => {
     if (token) {
       setMessage(null);
-      const copied = await Clipboard.setStringAsync(token, {
+      const done = await Clipboard.setStringAsync(token, {
         // Neither the other devices of the person nor whatever they open later should find it.
         ios: { localOnly: true, expiresAt: new Date(Date.now() + COPY_LIFETIME_MS) },
       }).catch(() => false);
-      setMessage(copied ? COPIED : NOT_COPIED);
+      setCopied((before) => before || done);
+      setMessage(done ? COPIED : NOT_COPIED);
     }
   }, [token]);
 
   const forget = useCallback(() => {
     setToken(null);
+    setCopied(false);
     setMessage(null);
   }, []);
 
   const reset = useCallback(() => setFailure(null), []);
 
-  return { step, status, unavailable, message, failure, working, token, retry, create, revoke, copy, forget, reset };
+  return { step, status, unavailable, message, failure, working, token, copied, retry, create, revoke, copy, forget, reset };
 }
 
 /** After a 5xx or a cut answer the token may exist, but nobody will see it. */

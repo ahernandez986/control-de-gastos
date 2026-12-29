@@ -2,7 +2,7 @@ import { act, screen } from 'expo-router/testing-library';
 import * as Clipboard from 'expo-clipboard';
 import { useFonts } from 'expo-font';
 import * as WebBrowser from 'expo-web-browser';
-import { Alert } from 'react-native';
+import { AccessibilityInfo, Alert, AppState } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
@@ -100,17 +100,22 @@ describe('connect Shortcuts', () => {
     expect(to(ROUTES.createCaptureToken).map(({ permission }) => permission)).toEqual([PERMISSION]);
     expect([...keychain.items.values()].join()).not.toContain('cdg_ing_');
 
+    await press('Copiar token');
+    await screen.findByText(/Token copiado/);
     await press('Listo');
     expect(await screen.findByText('Sin usar todavía')).toBeTruthy();
     expect(screen.queryByText(TOKEN)).toBeNull();
   });
 
-  it('forgets the token when the person goes back', async () => {
+  it('asks before leaving without copying the token, and then forgets it', async () => {
     start({ [ROUTES.captureToken]: [none, active()] });
     await openScreen();
     await press('Crear token');
     await screen.findByText(TOKEN);
     await press('Regresar');
+    expect(jest.mocked(Alert.alert).mock.calls[0]![0]).toBe('¿Salir sin copiar el token?');
+    expect(screen.getByText(TOKEN)).toBeTruthy();
+    await chooseInAlert('Salir');
     expect(screen.queryByText(TOKEN)).toBeNull();
 
     await press('Regresar');
@@ -143,7 +148,7 @@ describe('connect Shortcuts', () => {
     await press('Crear token');
     await press('Copiar token');
 
-    expect(await screen.findByText(/Mantén presionado el texto/)).toBeTruthy();
+    expect(await screen.findByText(/mantén presionado el texto/)).toBeTruthy();
     expect(screen.getByText(TOKEN).props.selectable).toBe(true);
   });
 
@@ -153,6 +158,65 @@ describe('connect Shortcuts', () => {
     await press('Crear token');
 
     expect((await screen.findByText(TOKEN)).props.accessibilityLabel).not.toContain('cdg_ing_');
+  });
+
+  it('tells VoiceOver that the token is shown only once', async () => {
+    const announced = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+    start();
+    await openScreen();
+    await press('Crear token');
+    await screen.findByText(TOKEN);
+
+    expect(announced).toHaveBeenCalledWith('Token creado. Cópialo ahora: no volveremos a mostrarlo.', { queue: true });
+  });
+
+  /** Runs what the app does when iOS changes its state. */
+  function appState() {
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    return (...states: ('active' | 'inactive' | 'background')[]) =>
+      act(async () => {
+        for (const state of states) {
+          new Set(listen.mock.calls.map(([, listener]) => listener)).forEach((listener) => listener(state));
+        }
+      });
+  }
+
+  it('hides the token from the app switcher, and shows it again', async () => {
+    const goTo = appState();
+    start();
+    await openScreen();
+    await press('Crear token');
+    await screen.findByText(TOKEN);
+
+    await goTo('inactive');
+    expect(screen.queryByText(TOKEN)).toBeNull();
+    await goTo('background', 'active');
+    expect(await screen.findByText(TOKEN)).toBeTruthy();
+  });
+
+  it('updates the last use when the person returns from Shortcuts', async () => {
+    const goTo = appState();
+    start({ [ROUTES.captureToken]: [active(), active(new Date(Date.now() - 60_000).toISOString())] });
+    await openScreen();
+    await screen.findByText('Sin usar todavía');
+    await goTo('background', 'active');
+
+    expect(await screen.findByText(/^Último uso/)).toBeTruthy();
+  });
+
+  it('ignores an old state that arrives after revoking', async () => {
+    const goTo = appState();
+    const old = delayed();
+    start({ [ROUTES.captureToken]: [active(), old.answer], [ROUTES.revokeCaptureToken]: [noContent] });
+    await openScreen();
+    await screen.findByText('Atajos · iPhone 17');
+    await goTo('background', 'active');
+    await press('Revocar el token');
+    await chooseInAlert('Revocar');
+    await screen.findByText('Aún no tienes un token.');
+    await act(async () => old.send(active()));
+
+    expect(screen.getByText('Aún no tienes un token.')).toBeTruthy();
   });
 
   it('warns before replacing a token', async () => {
@@ -230,6 +294,7 @@ describe('connect Shortcuts', () => {
 
     await press('Reintentar');
     expect(await screen.findByText('Atajos · iPhone 17')).toBeTruthy();
+    expect(screen.getByText(/No sabemos si el token se creó/)).toBeTruthy();
   });
 
   it('creates nothing with another Google account, and can go back', async () => {
