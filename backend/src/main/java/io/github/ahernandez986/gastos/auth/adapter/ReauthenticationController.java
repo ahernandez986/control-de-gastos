@@ -1,16 +1,20 @@
 package io.github.ahernandez986.gastos.auth.adapter;
 
+import java.net.URI;
+
 import io.github.ahernandez986.gastos.auth.application.Reauthentication;
 import io.github.ahernandez986.gastos.auth.application.Reauthentication.Permission;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,6 +31,10 @@ class ReauthenticationController {
 	static final String START_PATH = PATH + "/start";
 
 	static final String EXCHANGE_PATH = PATH + "/exchange";
+
+	static final String PERMISSION_HEADER = "Reauthentication-Permission";
+
+	private static final URI REQUIRED = URI.create("/problems/reauthentication-required");
 
 	private final GoogleLogin google;
 
@@ -132,6 +140,13 @@ class ReauthenticationController {
 				.cacheControl(CacheControl.noStore())
 				.body(ReauthenticationPermission.of(permission)))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST));
+	}
+
+	/** For an action whose permission is missing or does not work. */
+	static ErrorResponseException required() {
+		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
+		problem.setType(REQUIRED);
+		return new ErrorResponseException(HttpStatus.FORBIDDEN, problem, null);
 	}
 
 	static void rejectDemo(Jwt token) {
