@@ -3,6 +3,7 @@ import ChevronRight from 'lucide-react-native/icons/chevron-right';
 import FileText from 'lucide-react-native/icons/file-text';
 import LogOut from 'lucide-react-native/icons/log-out';
 import Shield from 'lucide-react-native/icons/shield';
+import Zap from 'lucide-react-native/icons/zap';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { Me } from '../api/generated';
@@ -17,11 +18,12 @@ import { Screen } from '../ui/Screen';
 import { appVersion } from './appVersion';
 
 interface Props {
+  onOpenCapture: () => void;
   onOpenSecurity: () => void;
   onOpenNotice: () => void;
 }
 
-export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
+export function SettingsScreen({ onOpenCapture, onOpenSecurity, onOpenNotice }: Props) {
   const session = useSession();
   const state = useSessionState();
   const demo = useDemo();
@@ -60,6 +62,9 @@ export function SettingsScreen({ onOpenSecurity, onOpenNotice }: Props) {
             onPress={onOpenSecurity}
             title="Seguridad"
           />
+          <View style={cardDivider}>
+            <Row detail="Token para registrar tus compras" icon={Zap} onPress={onOpenCapture} title="Conectar Atajos" />
+          </View>
           <View style={cardDivider}>
             <Row detail={noticeDetail(profile)} icon={FileText} onPress={onOpenNotice} title="Aviso de privacidad" />
           </View>

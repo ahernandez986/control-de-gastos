@@ -6,6 +6,7 @@ export default function Settings() {
   const router = useRouter();
   return (
     <SettingsScreen
+      onOpenCapture={() => router.push('/connect-shortcuts')}
       onOpenNotice={() => router.push('/privacy-notice')}
       onOpenSecurity={() => router.push('/security')}
     />
