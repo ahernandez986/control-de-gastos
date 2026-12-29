@@ -7,6 +7,8 @@ const NAMES: Record<SecurityEvent['type'], string> = {
   REFRESH_REUSE_DETECTED: 'Sesión revocada por reúso',
   EMAIL_REMOVED: 'Acceso retirado',
   REAUTHENTICATED: 'Identidad confirmada',
+  CAPTURE_TOKEN_CREATED: 'Token de Atajos creado',
+  CAPTURE_TOKEN_REVOKED: 'Token de Atajos revocado',
 };
 
 /** A newer server may send types that this version does not know. */

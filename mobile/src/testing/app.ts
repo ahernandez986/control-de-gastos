@@ -21,6 +21,9 @@ export const ROUTES = {
   createPurchase: 'POST /api/v1/transactions',
   createAccount: 'POST /api/v1/credit-accounts',
   previewAccount: 'POST /api/v1/credit-accounts/preview',
+  captureToken: 'GET /api/v1/ingestion-tokens',
+  createCaptureToken: 'POST /api/v1/ingestion-tokens',
+  revokeCaptureToken: 'DELETE /api/v1/ingestion-tokens',
   reauth: 'POST /api/v1/auth/reauth',
   reauthExchange: 'POST /api/v1/auth/reauth/exchange',
 } as const;

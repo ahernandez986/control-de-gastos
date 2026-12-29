@@ -82,6 +82,8 @@ function Navigation() {
         <Stack.Protected guard={!noticeOutdated} redirectTo="notice-update">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="security" />
+          {/* Without the gesture: it would lose a token that is shown only once. */}
+          <Stack.Screen name="connect-shortcuts" options={{ gestureEnabled: false }} />
           {/* Without the gesture: it would lose what the person wrote. */}
           <Stack.Screen name="new-account" options={{ gestureEnabled: false }} />
           <Stack.Screen name="new-purchase" options={{ gestureEnabled: false }} />

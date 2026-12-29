@@ -57,6 +57,18 @@ describe('security', () => {
     expect(screen.queryByText(/Atajos/)).toBeNull();
   });
 
+  it('names what happened with the token of Shortcuts', async () => {
+    fakeServer({
+      ...account,
+      [ROUTES.sessions]: [sessions(phone)],
+      [ROUTES.events]: [events(event('CAPTURE_TOKEN_CREATED', 1), event('CAPTURE_TOKEN_REVOKED', 2))],
+    });
+    await open('/security');
+
+    expect(await screen.findByText('Token de Atajos creado · iPhone 17')).toBeTruthy();
+    expect(screen.getByText('Token de Atajos revocado · iPhone 17')).toBeTruthy();
+  });
+
   it('closes one session after asking, and updates the list', async () => {
     const { to } = fakeServer({
       ...account,
