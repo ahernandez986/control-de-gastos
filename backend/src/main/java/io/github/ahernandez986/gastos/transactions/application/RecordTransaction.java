@@ -61,6 +61,11 @@ public class RecordTransaction {
 	public Recorded add(UUID userId, UUID sessionId, UUID requestId, Kind kind, Movement movement) {
 		kind.check(movement);
 		sessions.requireOpenAndLockUser(userId, sessionId);
+		return addWithLockedUser(userId, requestId, kind, movement);
+	}
+
+	/** Without a session, for what arrives without the person. The caller has checked who it is of. */
+	Recorded addWithLockedUser(UUID userId, UUID requestId, Kind kind, Movement movement) {
 		Optional<Stored> existing = transactions.findByRequest(userId, requestId);
 		// Before the other checks: the account may have changed since the first attempt.
 		if (existing.isPresent()) {
