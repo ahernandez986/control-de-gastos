@@ -48,7 +48,7 @@ class BackgroundPurge implements PurgeTrigger {
 		purgeAllOncePerHour();
 	}
 
-	/** Only for requests with a valid access token, so that a stranger cannot start the purge. */
+	/** Only for requests whose access or capture token worked, so that a stranger cannot start the purge. */
 	void authenticatedRequest() {
 		purgeAllOncePerHour();
 	}

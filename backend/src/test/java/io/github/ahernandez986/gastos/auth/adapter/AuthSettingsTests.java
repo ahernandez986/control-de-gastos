@@ -99,7 +99,7 @@ class AuthSettingsTests {
 
 	/** Spring would otherwise ignore a name with a typing error, and the limit with it. */
 	@ParameterizedTest
-	@ValueSource(strings = { "routes.other.per-address", "routes.demo.per-adress", "sessions.other.attempts", "other" })
+	@ValueSource(strings = { "routes.other.per-address", "routes.demo.per-adress", "sessions.other.attempts", "capture-token.other", "other" })
 	void anUnknownLimitStopsTheStart(String setting) {
 		with(Map.of("auth.limits." + setting, "1")).run(context -> assertThat(context).hasFailed());
 	}
@@ -110,6 +110,7 @@ class AuthSettingsTests {
 			"login-exchange: { per, routes needs LOGIN_EXCHANGE",
 			"reauthentication-start: { per, routes needs REAUTHENTICATION_START",
 			"refresh: { per, routes needs REFRESH", "demo: { per, routes needs DEMO",
+			"capture: { per, routes needs CAPTURE", "capture-token: { attempts, capture-token is missing",
 			"refresh: { attempts, sessions needs refresh", "reauthentication: { attempts, sessions needs refresh",
 			"requests: { attempts, sessions needs refresh" })
 	void aMissingValueStopsTheStart(String line, String reason) throws Exception {

@@ -74,10 +74,12 @@ auth:
       reauthentication-start: { per-address: 10, global: 60, period: 10m }
       refresh: { per-address: 30, global: 120, period: 10m }
       demo: { per-address: 3, global: 20, period: 1h }
+      capture: { per-address: 30, global: 120, period: 10m }
     sessions:
       refresh: { attempts: 10, period: 10m }
       reauthentication: { attempts: 5, period: 10m }
       requests: { attempts: 60, period: 1m }
+    capture-token: { attempts: 30, period: 10m }
   # Login with Google. All four together, or none to turn it off.
   google:
     client-id: ${AUTH_GOOGLE_CLIENT_ID:}
