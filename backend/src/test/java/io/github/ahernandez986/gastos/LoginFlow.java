@@ -45,6 +45,8 @@ class LoginFlow {
 
 	static final String CAPTURE_TOKEN = "/api/v1/ingestion-tokens";
 
+	static final String INGESTIONS = "/api/v1/ingestions";
+
 	static final String PERMISSION = "Reauthentication-Permission";
 
 	/** The current version of the privacy notice. */

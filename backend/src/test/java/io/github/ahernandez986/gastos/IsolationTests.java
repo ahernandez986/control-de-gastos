@@ -58,8 +58,12 @@ class IsolationTests {
 
 	/** One user with everything that the attacks try to reach. The secrets of a demo are invented. */
 	private record Person(boolean demo, String name, String device, Phone phone, String reauthenticationCode,
-			String verifier, String permission, UUID request) {
+			String verifier, String permission, UUID request, String captureToken) {
 	}
+
+	/** Of today, with the ending that both users have. */
+	private static final String CAPTURED = IngestionTests.purchase("TIENDA ROBLE", "111", "35.00",
+			IngestionTests.day(LoginFlow.today()), "777001");
 
 	private static final String ACCOUNT = CreditAccountTests.PATH + "/{accountId}";
 
@@ -92,6 +96,7 @@ class IsolationTests {
 			entry("GET " + LoginFlow.CAPTURE_TOKEN, this::readTheCaptureToken),
 			entry("POST " + LoginFlow.CAPTURE_TOKEN, this::createACaptureToken),
 			entry("DELETE " + LoginFlow.CAPTURE_TOKEN, this::revokeTheCaptureToken),
+			entry("POST " + LoginFlow.INGESTIONS, this::captureAPurchase),
 			entry("GET " + CreditAccountTests.PATH, this::listTheAccounts),
 			entry("POST " + CreditAccountTests.PATH, this::createAnAccount),
 			entry("POST " + CreditAccountTests.PREVIEW, this::previewAnAccount),
@@ -161,7 +166,7 @@ class IsolationTests {
 	@CsvSource({ "false, false", "true, false", "false, true", "true, true" })
 	void nobodyReachesTheDataOfAnother(boolean attackerIsDemo, boolean victimIsDemo) throws Exception {
 		for (var attack : attacks.entrySet()) {
-			jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
+			jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions, ingestion_events CASCADE");
 			Person attacker = person(attackerIsDemo, SUB, FakeGoogle.EMAIL, "Persona Propia", "Atacante");
 			Person victim = person(victimIsDemo, OTHER_SUB, FakeGoogle.OTHER_EMAIL, "Persona Ajena", "Victima");
 			// Only the victim: some changes need an account without transactions.
@@ -173,6 +178,12 @@ class IsolationTests {
 			// So that its installments would also show in the totals of someone else.
 			jdbc.update("UPDATE transactions SET installments = 3 WHERE user_id = ? AND type = 'PURCHASE'",
 					victim.phone().user());
+			if (!victimIsDemo) {
+				assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body(CAPTURED), victim.captureToken()).body())
+					.contains("RECORDED");
+				// Only one purchase in the account, as the attacks expect.
+				jdbc.update("DELETE FROM transactions WHERE user_id = ? AND amount = 35", victim.phone().user());
+			}
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
@@ -295,6 +306,28 @@ class IsolationTests {
 		assertThat(attack("DELETE", LoginFlow.CAPTURE_TOKEN, "", attacker, victim).statusCode()).isEqualTo(204);
 
 		assertThat(rows("ingestion_tokens", "user_id = ?", attacker.phone().user())).isEmpty();
+	}
+
+	/** The capture token of the attacker, with the card of the victim and even with the same purchase. */
+	private void captureAPurchase(Person attacker, Person victim) throws Exception {
+		assertThat(attack("POST", LoginFlow.INGESTIONS, IngestionTests.body(CAPTURED), attacker, victim).statusCode())
+			.as("an access token").isEqualTo(401);
+		if (attacker.demo()) {
+			return;
+		}
+		jdbc.update("UPDATE cards SET ending = '222' WHERE user_id = ?", attacker.phone().user());
+
+		HttpResponse<String> ofTheirCard = app().post(LoginFlow.INGESTIONS, IngestionTests.body(CAPTURED),
+				attacker.captureToken());
+
+		assertThat(ofTheirCard.body()).isEqualTo("{\"result\":\"PENDING\"}");
+		assertThat(jdbc.queryForList("SELECT reason FROM ingestion_events WHERE user_id = ?", String.class,
+				attacker.phone().user())).containsExactly("UNKNOWN_CARD");
+		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).isEmpty();
+		HttpResponse<String> own = app().post(LoginFlow.INGESTIONS,
+				IngestionTests.body(CAPTURED.replace("BANAMEX 111", "BANAMEX 222")), attacker.captureToken());
+		assertThat(own.body()).isEqualTo("{\"result\":\"RECORDED\"}");
+		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).hasSize(1);
 	}
 
 	private void listTheAccounts(Person attacker, Person victim) throws Exception {
@@ -657,17 +690,17 @@ class IsolationTests {
 		if (demo) {
 			Phone phone = Phone.of(app().startDemo(device));
 			return new Person(true, null, device, phone, FakeGoogle.random(), FakeGoogle.random(), FakeGoogle.random(),
-					account(phone, device));
+					account(phone, device), null);
 		}
 		Consumer<JWTClaimsSet.Builder> person = LoginFlow.person(sub, email).andThen(claims -> claims.claim("name", name));
 		app().signIn(person, device + " 2");
 		Phone phone = app().signIn(person, device);
-		app().captureToken(phone, person);
+		String captureToken = app().captureToken(phone, person);
 		String permission = app().permission(phone, person);
 		app().requestReauthentication(phone);
 		LoginFlow pending = app();
 		return new Person(false, name, device, phone, pending.reauthenticationCode(phone, person), pending.verifier,
-				permission, account(phone, device));
+				permission, account(phone, device), captureToken);
 	}
 
 	/** Its name and the one of its card are the ones of the device, which is a secret of the victim. */
@@ -688,7 +721,7 @@ class IsolationTests {
 			rows.put(table, rows(table, "user_id = ?", user));
 		}
 		assertThat(rows).containsKeys("sessions", "security_events", "reauthentication_permissions", "ingestion_tokens", "credit_accounts",
-				"cutoff_rules", "cards", "transactions", "transaction_changes", "statement_cutoffs");
+				"cutoff_rules", "cards", "transactions", "transaction_changes", "statement_cutoffs", "ingestion_events");
 		assertThat(List.of(rows.get("cards"), rows.get("transactions"), rows.get("transaction_changes"),
 				rows.get("statement_cutoffs"))).as("also the ones of a demo")
 			.doesNotContain(List.of());

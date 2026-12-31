@@ -85,7 +85,7 @@ abstract class CreditAccountApi {
 
 	@BeforeEach
 	void emptyTables() {
-		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions, ingestion_events CASCADE");
 		clock.stopAt(NOW);
 	}
 
@@ -141,7 +141,7 @@ abstract class CreditAccountApi {
 	void assertNothingLeft() {
 		awaitNoPendingEvents();
 		for (String table : List.of("users", "credit_accounts", "cutoff_rules", "cards", "transactions",
-				"transaction_changes", "statement_cutoffs")) {
+				"transaction_changes", "statement_cutoffs", "ingestion_events")) {
 			assertThat(count(table)).as(table).isZero();
 		}
 	}
