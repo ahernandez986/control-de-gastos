@@ -189,6 +189,24 @@ export type SecurityEvent = {
     occurredAt: string;
 };
 
+export type Notification = {
+    /**
+     * Application that showed the notification.
+     */
+    source: 'BANAMEX_APP';
+    /**
+     * Message of the notification, as the phone received it.
+     */
+    body: string;
+};
+
+export type NotificationResult = {
+    /**
+     * RECORDED, there is a purchase. PENDING, it was stored and waits for the person. IGNORED, nothing was kept.
+     */
+    result: 'RECORDED' | 'PENDING' | 'IGNORED';
+};
+
 export type CaptureTokenStatus = {
     active?: ActiveCaptureToken;
 };
@@ -1779,6 +1797,47 @@ export type CreateCaptureTokenResponses = {
 };
 
 export type CreateCaptureTokenResponse = CreateCaptureTokenResponses[keyof CreateCaptureTokenResponses];
+
+export type ReceiveNotificationData = {
+    body: Notification;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestions';
+};
+
+export type ReceiveNotificationErrors = {
+    /**
+     * Invalid request
+     */
+    400: Problem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ReceiveNotificationError = ReceiveNotificationErrors[keyof ReceiveNotificationErrors];
+
+export type ReceiveNotificationResponses = {
+    /**
+     * Received
+     */
+    200: NotificationResult;
+};
+
+export type ReceiveNotificationResponse = ReceiveNotificationResponses[keyof ReceiveNotificationResponses];
 
 export type ListCreditAccountsData = {
     body?: never;
