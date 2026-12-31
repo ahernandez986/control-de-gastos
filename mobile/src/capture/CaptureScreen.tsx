@@ -131,7 +131,7 @@ function CaptureToken({ baseUrl, session, onBack }: Props) {
       <Title />
       <Text style={styles.explanation}>{SCOPE}</Text>
       <Card title="Tu token">
-        {active ? <Active token={active} /> : <Text style={styles.cardText}>Aún no tienes un token.</Text>}
+        {active ? <Active token={active} /> : <Text style={styles.cardText}>No tienes un token activo.</Text>}
         {active && (
           <View style={styles.cardAction}>
             <Button

@@ -67,7 +67,7 @@ describe('connect Shortcuts', () => {
     await open('/settings');
     await press(/^Conectar Atajos/);
 
-    expect(await screen.findByText('Aún no tienes un token.')).toBeTruthy();
+    expect(await screen.findByText('No tienes un token activo.')).toBeTruthy();
     expect(screen.getByText('Este token solo puede registrar compras. No puede leer tus datos.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Crear token' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Revocar el token' })).toBeNull();
@@ -213,10 +213,10 @@ describe('connect Shortcuts', () => {
     await goTo('background', 'active');
     await press('Revocar el token');
     await chooseInAlert('Revocar');
-    await screen.findByText('Aún no tienes un token.');
+    await screen.findByText('No tienes un token activo.');
     await act(async () => old.send(active()));
 
-    expect(screen.getByText('Aún no tienes un token.')).toBeTruthy();
+    expect(screen.getByText('No tienes un token activo.')).toBeTruthy();
   });
 
   it('warns before replacing a token', async () => {
@@ -240,7 +240,7 @@ describe('connect Shortcuts', () => {
 
     await chooseInAlert('Revocar');
     expect(await screen.findByText('El token se revocó. Atajos ya no puede registrar compras.')).toBeTruthy();
-    expect(screen.getByText('Aún no tienes un token.')).toBeTruthy();
+    expect(screen.getByText('No tienes un token activo.')).toBeTruthy();
     expect(to(ROUTES.reauth)).toHaveLength(0);
   });
 
@@ -306,7 +306,7 @@ describe('connect Shortcuts', () => {
     expect(screen.getByText(/No cambiamos nada\./)).toBeTruthy();
     expect(to(ROUTES.createCaptureToken)).toHaveLength(0);
     await press('Regresar');
-    expect(await screen.findByText('Aún no tienes un token.')).toBeTruthy();
+    expect(await screen.findByText('No tienes un token activo.')).toBeTruthy();
   });
 
   it('explains that the person closed the browser', async () => {
@@ -330,7 +330,7 @@ describe('connect Shortcuts', () => {
     expect(await screen.findByText(title)).toBeTruthy();
 
     await press('Reintentar');
-    expect(await screen.findByText('Aún no tienes un token.')).toBeTruthy();
+    expect(await screen.findByText('No tienes un token activo.')).toBeTruthy();
   });
 
   it('explains why the demo cannot, without asking the server', async () => {
