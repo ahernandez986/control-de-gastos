@@ -123,7 +123,8 @@ Los agentes y sus permisos están en [`.claude/agents/`](../.claude/agents/). El
 | 28 dic 2026 | Fase 5: un texto sin ningún monto se ignora y no se guarda. Evita la publicidad y los códigos de seguridad; un anuncio con monto sí queda por revisar |
 | 28 dic 2026 | Fase 5: el token de captura no vence, y la captura sigue aunque haya un aviso nuevo sin aceptar, salvo que cambie la captura |
 | 29 dic 2026 | Fase 5: el dueño comparó las notificaciones con sus movimientos. Falta cerca de 1 de cada 10, por mala señal, y se sigue con la fase: la captura manual cubre lo que no llegue |
-| 29 dic 2026 | Fase 5: el token de captura vive en `auth`, con una fila por usuario ([ADR 0017](adr/0017-token-de-captura.md), propuesto). Se agrega `expo-clipboard` para copiarlo |
+| 29 dic 2026 | Fase 5: el token de captura vive en `auth`, con una fila por usuario ([ADR 0017](adr/0017-token-de-captura.md), aceptado ese mismo día). Se agrega `expo-clipboard` para copiarlo |
+| 30 dic 2026 | Fase 5: Atajos manda solo el origen y el mensaje. Los depósitos y cargos a cuenta de cheques se borran al reconocerlos. Límites de la captura en el [ADR 0018](adr/0018-recepcion-de-notificaciones.md), propuesto |
 
 ## Revisiones y hallazgos
 
@@ -1066,3 +1067,20 @@ La app crea, muestra una vez y revoca el token que usará Atajos, en la pantalla
 | `designer` | Al reintentar se borraba el aviso de que el token pudo crearse | El aviso se conserva |
 | `designer` | "Aún no tienes un token" suena raro después de revocar | Sin cambio: el dueño aprobó ese texto y él decide |
 | `qa` | El aviso de privacidad no nombra el token | Sin cambio: ya habla de los dispositivos y la actividad de seguridad. El dueño decide si se agrega en la próxima versión |
+
+### Recibir notificaciones y leer compras de Banamex (tarea 5.2)
+
+La ruta `POST /api/v1/ingestions` recibe el mensaje con el token de captura, lo guarda, lo interpreta y registra la compra. Agrega la tabla `ingestion_events` y ninguna dependencia. Las decisiones están en el [ADR 0018](adr/0018-recepcion-de-notificaciones.md).
+
+**Decisiones del dueño**, al aprobar la propuesta: mandar solo el origen y el mensaje, borrar en el momento los depósitos y cargos a cuenta de cheques, y los límites de la captura.
+
+**Reglas rotas a propósito.** Veinticinco en el servidor. Veinticuatro hicieron fallar una prueba. La otra juntaba espacios antes de leer el texto; ninguna prueba la necesitaba porque no hacía falta, y se quitó.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama. Ninguna halló algo que bloqueara.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` y `security` | Un comercio que parece un número de tarjeta duraba más de 30 días si la compra quedaba pendiente por otro motivo | Nunca se guarda fuera del texto, sea cual sea el motivo |
+| `qa` y `security` | Una copia sin leer seguía pendiente aunque la compra ya estuviera registrada | El reenvío la borra |
+| `qa` y `security` | El reenvío de un texto desconocido creaba otro pendiente | Si es idéntico y trae fecha y hora, se guarda una vez |
+| `qa` | Un monto con miles y sin centavos ni moneda se ignoraba | Ahora cuenta como monto |
