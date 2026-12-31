@@ -1,6 +1,6 @@
 # ADR 0017: token de captura
 
-- **Estado:** propuesto
+- **Estado:** aceptado por el dueño el 29 de diciembre de 2026
 - **Fecha:** 29 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 

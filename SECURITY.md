@@ -74,6 +74,9 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | ASVS V14.2.4 | Retention: expired codes, sessions, demos, unfinished users and security events are deleted, and the server adds no email, token or address to the events. The device name is text that the app sends | `PurgeTests` |
 | ASVS V8.2.1, API5 | The capture token opens no operation of the contract, and no other token works in its place. It stops working when it is revoked or replaced, the account is deleted or the email leaves the authorized list | `CaptureTokenTests` |
 | ASVS V6.8.4, V10.3.4 | Creating a capture token needs the same permission from a recent login as deleting the account | `CaptureTokenTests` |
+| ASVS V6.1.1, V2.4.1, API4 | Capture limits its attempts by address, by token and in total, before using the database, and stores 200 notifications per user a day | `LimitTests`, `AttemptLimitsTests`, `IngestionTests` |
+| ASVS V2.2.1, V2.3.3 | A notification is saved before it is read. A doubtful one waits for the person, and the same one is recorded once, also with simultaneous requests | `IngestionTests`, `BanamexParserTests` |
+| ASVS V14.2.4, V16.2.5 | The text of a notification is deleted after 30 days and with the account. Neither the answer nor the logs repeat it | `IngestionTests`, `PurgeTests` |
 | ASVS V2.3.3 | Events are stored in the same transaction as the change, or not at all | `OutboxTests` |
 | API3, ASVS V15.3.1 | A field that the contract does not document makes the tests fail, in the successful answer of every operation with JSON | `ContractTests`, `TransactionEditTests`, `RefundTests`, `SummaryTests` |
 | ASVS V2.2.1, V2.2.2, V2.2.3 | The server validates amounts, dates, names and merchants, and that the card is of the account and the refund of its purchase, whatever the app sends. A purchase only accepts the six terms of installments, and none below one cent. The database also rejects invalid rows | `TransactionTests`, `RefundTests`, `InstallmentTests`, `CutoffTests`, `CreditAccountTests`, `AccountChangeTests` |
@@ -85,7 +88,6 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 | Requirement | Control | Phase |
 |---|---|---|
 | ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 5 and 6 |
-| ASVS V6.1.1, V2.4.1, API4 | Rate limits on capture | 5 |
 | API10 | Output from Gemini is validated before it is used | 6 |
 | ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Today Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM | Partly in place |
 

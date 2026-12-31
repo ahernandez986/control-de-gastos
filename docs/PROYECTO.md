@@ -183,7 +183,7 @@ Objetivo: que el login muestre criterio de nivel senior. Todo es gratuito.
 
 **Tokens con prefijo**
 - **[Decidido]** Formato `cdg_rt_…` para renovación, con entropía de al menos 256 bits.
-- **[Propuesto]** Formato `cdg_ing_…` para Atajos, con la misma entropía.
+- **[Decidido]** Formato `cdg_ing_…` para Atajos, con la misma entropía.
 - Registrar el patrón en gitleaks. Los patrones propios del escaneo de GitHub requieren una organización con plan de pago; aquí se usan sus patrones estándar.
 
 **Tokens atados al dispositivo (DPoP, RFC 9449)**
@@ -225,12 +225,11 @@ Content-Type: application/json
 
 {
   "source": "BANAMEX_APP",
-  "title": "...",
-  "subtitle": "...",
-  "body": "...",
-  "receivedAt": "2026-12-17T12:54:00-06:00"
+  "body": "..."
 }
 ```
+
+Solo se manda el mensaje: el título no sirve para clasificar, el texto trae la hora de la compra y el servidor sabe cuándo llegó. La respuesta dice si se registró, si quedó por revisar o si se ignoró, sin datos de la compra. Detalles en el [ADR 0018](adr/0018-recepcion-de-notificaciones.md).
 
 ### Formato observado de Banamex
 
@@ -258,7 +257,7 @@ Deposito Cheques M.N. 333 monto $2,000.00 el 05/01/27 11:00:00 AM No. Autorizaci
 
 - El título siempre dice "Notificacion"; no sirve para clasificar. Usar el mensaje.
 - "Retiro/Compra" no distingue un retiro de una compra. Aceptar solo si corresponde a una tarjeta de crédito registrada. Si el comercio parece cajero, `POR_REVISAR`.
-- "Cheques M.N." es cuenta de cheques: ignorar. "Deposito": ignorar.
+- "Cheques M.N." es cuenta de cheques: ignorar. "Deposito": ignorar. Al reconocerlos se borran, sin esperar 30 días.
 - La terminación tiene 3 dígitos y puede venir pegada al producto.
 - El comercio trae relleno de espacios y un sufijo de ciudad (`CIU`, `CUA`, `Tep`, `UAU`), a veces pegado al nombre. Guardar el original y mostrar uno limpio. Quitar el sufijo solo si está separado por espacios o se distingue por minúsculas; si está pegado en mayúsculas, dejarlo, para no cortar nombres reales.
 - Un mismo comercio puede llegar distinto desde cada banco, con sufijo o número de sucursal. Las reglas de categoría usan el nombre normalizado y el usuario puede corregirlo.
@@ -307,7 +306,7 @@ Realizaste una COMPRA con tu tarjeta ************4444 en CASA DE TE de $85.00M.N
 - El mes es una abreviatura en español (`Ene`, `Dic`) y la hora usa 24 horas. Interpretar con un mapa propio de meses.
 - No trae autorización: usar la regla de duplicados sin autorización, con terminación, comercio, monto, fecha y hora con segundos.
 - Incluye el nombre completo del usuario. Quitar el saludo **antes de guardar**; nunca enviarlo a la IA ni a logs.
-- iOS recorta visualmente los textos largos con "…" y a veces oculta la hora. **[Por validar]** si Atajos recibe el texto completo. Si la hora no llega, queda `POR_REVISAR`, con `receivedAt` como hora sugerida.
+- iOS recorta visualmente los textos largos con "…" y a veces oculta la hora. **[Por validar]** si Atajos recibe el texto completo. Si la hora no llega, queda `POR_REVISAR`, con la hora en que llegó como sugerencia.
 - El comercio puede contener " de "; cubrirlo con pruebas.
 - Cancelaciones, devoluciones y rechazos: formato desconocido. Mientras tanto, `POR_REVISAR`.
 
@@ -331,7 +330,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - Distinto al de sesión y revocable desde Ajustes.
 - Uno activo por usuario: crear otro revoca el anterior.
 - Solo permite **registrar** notificaciones; no puede leer ni editar nada.
-- **[Propuesto]** Se muestra una sola vez y se guarda como hash. Ver el [ADR 0017](adr/0017-token-de-captura.md).
+- **[Decidido]** Se muestra una sola vez y se guarda como hash. Ver el [ADR 0017](adr/0017-token-de-captura.md).
 - No vence, para no perder compras sin que el usuario lo note. Deja de servir al revocarlo, al borrar la cuenta o al retirar el correo de la lista autorizada.
 - Si hay un aviso de privacidad nuevo sin aceptar, la captura sigue con el que ya se aceptó, salvo que el nuevo cambie la captura.
 - La guía debe advertir que no se comparta el atajo, porque contiene el token.
@@ -348,7 +347,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - Tarjeta no registrada: `POR_REVISAR`, para no mezclar débito.
 - Moneda extranjera sin monto en pesos: `POR_REVISAR`.
 - El texto original se borra a los 30 días. De la tarjeta, solo la terminación (3 dígitos en Banamex, 4 en Banorte).
-- **[Propuesto]** A los 30 días se borra el registro ya resuelto. Uno pendiente pierde el texto y conserva los datos reconocidos, para poder completarlo.
+- **[Propuesto]** A los 30 días se borra el registro ya resuelto. Uno pendiente pierde el texto y la autorización, y conserva los demás datos reconocidos, para poder completarlo.
 - Captura manual siempre disponible.
 
 ### Duplicados
@@ -539,7 +538,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `cutoff_rules` | Día de corte, tipo de corte y días para pagar, y desde qué periodo aplican |
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
-| `ingestion_events` | Origen, texto temporal, datos reconocidos, motivo, movimiento asociado, estado y fecha de borrado |
+| `ingestion_events` | Origen, texto temporal, datos reconocidos con su autorización, motivo, movimiento asociado, estado y fecha de llegada, de la que salen los 30 días |
 | `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
 | `transaction_changes` | Historial de ediciones |
 
