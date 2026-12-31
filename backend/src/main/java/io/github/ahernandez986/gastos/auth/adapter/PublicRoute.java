@@ -14,7 +14,10 @@ enum PublicRoute {
 	REFRESH,
 
 	/** Each one creates a user, so an address gets its places back together, after the whole period. */
-	DEMO;
+	DEMO,
+
+	/** With the token of Shortcuts, which has its own limit too. */
+	CAPTURE;
 
 	/** Whether an address recovers all its attempts at once, and not little by little. */
 	boolean addressRecoversTogether() {

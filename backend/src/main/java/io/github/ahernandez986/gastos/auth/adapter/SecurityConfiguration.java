@@ -2,7 +2,9 @@ package io.github.ahernandez986.gastos.auth.adapter;
 
 import java.util.stream.Stream;
 
+import io.github.ahernandez986.gastos.auth.application.CaptureTokenFormat;
 import io.github.ahernandez986.gastos.auth.application.PrivacyNotice;
+import io.github.ahernandez986.gastos.auth.application.Secrets;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication.Type;
@@ -28,12 +30,12 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.ErrorResponseException;
 
-/** Every route needs an access token, except a closed list. */
+/** Every route needs an access token, except a closed list and the one of the capture token. */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnWebApplication(type = Type.SERVLET)
 class SecurityConfiguration {
 
-	private static final String BEARER = "Bearer";
+	static final String BEARER = "Bearer";
 
 	/** Render checks the liveness route; if it asked for a token, no deployment would succeed. */
 	private static final String[] PUBLIC_GET_ROUTES = { "/actuator/health", "/actuator/health/liveness",
@@ -42,6 +44,9 @@ class SecurityConfiguration {
 
 	private static final String[] PUBLIC_POST_ROUTES = { LoginExchangeController.PATH, RefreshController.PATH,
 			DemoController.PATH };
+
+	/** The only one of the capture token. Reading what was captured needs a session. */
+	private static final RequestMatcher CAPTURE = matcher(HttpMethod.POST, CaptureFilter.PATH);
 
 	/**
 	 * What a user can do without accepting the current privacy notice: read their profile, accept it,
@@ -55,7 +60,7 @@ class SecurityConfiguration {
 
 	@Bean
 	SecurityFilterChain api(HttpSecurity http, AttemptLimits limits, BackgroundPurge purge,
-			PrivacyNotice notice) throws Exception {
+			PrivacyNotice notice, CaptureTokenFormat captureFormat, Secrets secrets) throws Exception {
 		// ProblemErrorController writes the body. The reason of the rejection is not explained.
 		AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
 			response.setHeader(HttpHeaders.WWW_AUTHENTICATE, BEARER);
@@ -76,6 +81,9 @@ class SecurityConfiguration {
 				.permitAll()
 				.requestMatchers(HttpMethod.POST, PUBLIC_POST_ROUTES)
 				.permitAll()
+				// CaptureFilter lets nobody through without a capture token.
+				.requestMatchers(CAPTURE)
+				.permitAll()
 				.requestMatchers(WITHOUT_CURRENT_NOTICE)
 				.authenticated()
 				.anyRequest()
@@ -86,6 +94,8 @@ class SecurityConfiguration {
 				.accessDeniedHandler(forbidden))
 			.exceptionHandling(errors -> errors.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
 			.addFilterBefore(new BodySizeFilter(), BearerTokenAuthenticationFilter.class)
+			.addFilterBefore(new CaptureFilter(CAPTURE, captureFormat, secrets, limits, purge),
+					BearerTokenAuthenticationFilter.class)
 			// Before the authorization, so that rejected requests count too.
 			.addFilterBefore(new SessionLimitFilter(limits), AuthorizationFilter.class)
 			.addFilterAfter(new PurgeFilter(purge), AuthorizationFilter.class)
@@ -112,7 +122,7 @@ class SecurityConfiguration {
 	/** An app whose old token expired can still sign in, even if it sends that token. */
 	private static BearerTokenResolver tokensOutsidePublicRoutes() {
 		RequestMatcher publicRoutes = new OrRequestMatcher(matcher(HttpMethod.GET, PUBLIC_GET_ROUTES),
-				matcher(HttpMethod.POST, PUBLIC_POST_ROUTES));
+				matcher(HttpMethod.POST, PUBLIC_POST_ROUTES), CAPTURE);
 		BearerTokenResolver header = new DefaultBearerTokenResolver();
 		return request -> publicRoutes.matches(request) ? null : header.resolve(request);
 	}

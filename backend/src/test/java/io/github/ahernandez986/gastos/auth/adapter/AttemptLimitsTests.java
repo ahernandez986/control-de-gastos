@@ -3,6 +3,7 @@ package io.github.ahernandez986.gastos.auth.adapter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.Collections;
 import java.util.List;
@@ -32,7 +33,7 @@ class AttemptLimitsTests {
 	/** The numbers that the owner approved. */
 	@ParameterizedTest
 	@CsvSource({ "LOGIN_START, 10, 60", "LOGIN_EXCHANGE, 10, 60", "REAUTHENTICATION_START, 10, 60",
-			"REFRESH, 30, 120", "DEMO, 3, 20" })
+			"REFRESH, 30, 120", "DEMO, 3, 20", "CAPTURE, 30, 120" })
 	void everyPublicRouteHasItsLimits(PublicRoute route, int perAddress, int global) {
 		assertThat(accepted(() -> count(route, 1), 200)).isEqualTo(perAddress);
 		int[] address = { 1 };
@@ -132,6 +133,20 @@ class AttemptLimitsTests {
 		MockHttpServletRequest request = new MockHttpServletRequest();
 		request.setRemoteAddr("198.51." + address / 256 + "." + address % 256);
 		limits.count(route, request);
+	}
+
+	@Test
+	void aCaptureTokenHasThirtyAttemptsEveryTenMinutes() {
+		assertThat(accepted(() -> capture((byte) 1), 100)).isEqualTo(30);
+		assertThat(accepted(() -> capture((byte) 2), 100)).as("another token").isEqualTo(30);
+
+		time.advance(Duration.ofSeconds(20));
+		assertThat(accepted(() -> capture((byte) 1), 100)).isEqualTo(1);
+	}
+
+	/** A new buffer each time, as each request does. */
+	private void capture(byte token) {
+		limits.countCapture(ByteBuffer.wrap(new byte[] { token }));
 	}
 
 	private void refresh(UUID session) {

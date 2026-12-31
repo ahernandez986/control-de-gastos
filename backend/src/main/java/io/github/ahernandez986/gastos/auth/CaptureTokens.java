@@ -9,6 +9,9 @@ import java.util.UUID;
  */
 public interface CaptureTokens {
 
+	/** Where the request keeps a token whose format and attempts were already checked. */
+	String REQUEST_ATTRIBUTE = "captureToken";
+
 	/**
 	 * The user of the token, or empty if it does not work. It records the use and needs the transaction
 	 * of the write, always before any other lock: until it ends the user cannot be deleted, so no row is

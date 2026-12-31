@@ -13,13 +13,14 @@ import org.springframework.boot.convert.DurationUnit;
  * application would otherwise run without that limit.
  */
 @ConfigurationProperties(prefix = "auth.limits", ignoreUnknownFields = false)
-record AttemptLimitSettings(Map<PublicRoute, RouteLimit> routes, SessionLimits sessions) {
+record AttemptLimitSettings(Map<PublicRoute, RouteLimit> routes, SessionLimits sessions, SessionLimit captureToken) {
 
 	AttemptLimitSettings {
 		for (PublicRoute route : PublicRoute.values()) {
 			require(routes != null && routes.get(route) != null, "routes needs " + route);
 		}
 		require(sessions != null, "sessions is missing");
+		require(captureToken != null, "capture-token is missing");
 		routes = Map.copyOf(routes);
 	}
 
@@ -44,6 +45,7 @@ record AttemptLimitSettings(Map<PublicRoute, RouteLimit> routes, SessionLimits s
 
 	}
 
+	/** Attempts of whoever sends the same token. */
 	record SessionLimit(int attempts, @DurationUnit(ChronoUnit.MINUTES) Duration period) {
 
 		SessionLimit {
