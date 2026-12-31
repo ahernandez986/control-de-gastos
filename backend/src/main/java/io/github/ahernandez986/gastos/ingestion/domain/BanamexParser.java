@@ -16,15 +16,15 @@ public final class BanamexParser {
 
 	private static final String MOMENT = " +el +(?<date>\\d{2}/\\d{2}/)(?<year>\\d{4}|\\d{2}) +(?<time>\\d{2}:\\d{2}:\\d{2} +[AP]M)";
 
-	private static final String AUTHORIZATION = "\\. +Auto\\. +(?<auth>\\d{1,20})\\.?";
+	private static final String LAST_PART = "\\. +Auto\\. +(?<number>\\d{1,20})\\.?";
 
 	/** The only product seen so far. A text with another one stays unknown. */
 	private static final Pattern PURCHASE = Pattern
 		.compile("Retiro/Compra +(?<merchant>\\S.*?)(?: +-)? +CLASICA BANAMEX(?: +ADICIONAL)? *(?<ending>\\d{3}) +monto +"
-				+ AMOUNT + MOMENT + AUTHORIZATION);
+				+ AMOUNT + MOMENT + LAST_PART);
 
 	private static final Pattern CHECKING_ACCOUNT = Pattern
-		.compile("Retiro/Compra +Cheques +M\\.N\\. *\\d{3,4} +monto +" + AMOUNT + MOMENT + AUTHORIZATION);
+		.compile("Retiro/Compra +Cheques +M\\.N\\. *\\d{3,4} +monto +" + AMOUNT + MOMENT + LAST_PART);
 
 	private static final Pattern DEPOSIT = Pattern.compile("Dep[oó]sito +\\S.*? +monto +" + AMOUNT + MOMENT + ".*");
 
@@ -53,7 +53,7 @@ public final class BanamexParser {
 			return new Reading.Unknown();
 		}
 		return new Reading.Purchase(new PurchaseNotice(found.group("ending"), BanamexMerchant.clean(merchant), amount,
-				operatedAt, found.group("auth"), BanamexMerchant.looksLikeCash(merchant)));
+				operatedAt, found.group("number"), BanamexMerchant.looksLikeCash(merchant)));
 	}
 
 	/** Null if that moment does not exist. */
