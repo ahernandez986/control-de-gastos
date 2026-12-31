@@ -316,6 +316,7 @@ class LimitTests {
 	@ParameterizedTest
 	@ValueSource(strings = { LoginFlow.EXCHANGE, LoginFlow.REFRESH, LoginFlow.DEMO, LoginFlow.REAUTH,
 			LoginFlow.REAUTH_EXCHANGE, CreditAccountTests.PATH, CreditAccountTests.PREVIEW, "/api/v1/auth/logout",
+			LoginFlow.INGESTIONS,
 			"/missing" })
 	void theRestOfALargeBodyIsNotAwaited(String path) throws Exception {
 		assertThat(statusOf(path, "Transfer-Encoding: chunked", "2000\r\n" + "x".repeat(5000))).contains(" 413");
@@ -337,6 +338,43 @@ class LimitTests {
 		// Only the declared part is read.
 		assertThat(statusOf(LoginFlow.REFRESH, "Content-Length: 10", "x".repeat(5000))).contains(" 400");
 		assertThat(statusOf(LoginFlow.REFRESH, "Transfer-Encoding: chunked", "invented\r\n")).contains(" 400");
+	}
+
+	/** With tokens that nobody has: an attacker does not know one. */
+	@Test
+	void capturesAreLimitedBeforeUsingTheDatabase() throws Exception {
+		for (int i = 0; i < 30; i++) {
+			assertThat(capture(from(CLIENT), "cdg_ing_" + FakeGoogle.random()).statusCode()).isEqualTo(401);
+		}
+		long connections = connectionsTaken();
+		assertRejected(capture(from(CLIENT), "cdg_ing_" + FakeGoogle.random()), "20");
+		// Without the format of a token, it is not even counted.
+		assertThat(capture(fromAnyone(), "invented").statusCode()).isEqualTo(401);
+		assertThat(connectionsTaken()).isEqualTo(connections);
+
+		int answered = 0;
+		for (int i = 0; i < 100; i++) {
+			answered += capture(fromAnyone(), "cdg_ing_" + FakeGoogle.random()).statusCode() == 401 ? 1 : 0;
+		}
+		assertThat(answered).as("the global limit").isEqualTo(90);
+	}
+
+	@Test
+	void aCaptureTokenIsLimitedFromManyAddresses() throws Exception {
+		String token = "cdg_ing_" + FakeGoogle.random();
+		for (int i = 0; i < 30; i++) {
+			assertThat(capture(fromAnyone(), token).statusCode()).isEqualTo(401);
+		}
+		long connections = connectionsTaken();
+
+		assertRejected(capture(fromAnyone(), token), "20");
+
+		assertThat(connectionsTaken()).isEqualTo(connections);
+		assertThat(capture(fromAnyone(), "cdg_ing_" + FakeGoogle.random()).statusCode()).isEqualTo(401);
+	}
+
+	private static HttpResponse<String> capture(LoginFlow app, String token) throws Exception {
+		return app.post(LoginFlow.INGESTIONS, IngestionTests.body("Sin monto"), token);
 	}
 
 	/** Whoever decides them: a filter, Spring Security or a controller. Nothing says who sent them. */

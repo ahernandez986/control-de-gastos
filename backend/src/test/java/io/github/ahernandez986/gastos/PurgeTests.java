@@ -120,7 +120,7 @@ class PurgeTests {
 	@BeforeEach
 	void emptyTables() throws Exception {
 		PurgeWorker.await(context);
-		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions, ingestion_events CASCADE");
 		Deletions.USERS.clear();
 		now = now.plus(Duration.ofDays(365));
 		clock.stopAt(now);
@@ -318,13 +318,17 @@ class PurgeTests {
 		jdbc.update("""
 				INSERT INTO statement_cutoffs (user_id, account_id, period, cutoff)
 				SELECT user_id, id, 1, starts_on FROM credit_accounts""");
+		// A demo cannot capture, but whatever it had would go too.
+		jdbc.update("""
+				INSERT INTO ingestion_events (id, user_id, source, status, reason, text, created_at)
+				SELECT gen_random_uuid(), id, 'BANAMEX_APP', 'PENDING', 'UNKNOWN_TEXT', 'inventado $1', created_at FROM users""");
 		clock.stopAt(now.plus(Duration.ofHours(24)));
 
 		purge.purgeAll();
 
 		await().atMost(Duration.ofSeconds(20)).until(() -> count("event_publication") == 0);
 		for (String table : List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
-				"transaction_changes", "statement_cutoffs")) {
+				"transaction_changes", "statement_cutoffs", "ingestion_events")) {
 			assertThat(jdbc.queryForList("SELECT DISTINCT user_id FROM " + table, UUID.class)).as(table)
 				.containsExactlyInAnyOrder(active.user(), person.user());
 		}
@@ -500,6 +504,47 @@ class PurgeTests {
 
 		requestAt(now.plus(Duration.ofHours(1)), phone);
 		assertThat(codesAt(now)).as("an hour later").isZero();
+	}
+
+	/** Someone who only captures never sends an access token, and their old texts must go too. */
+	@Test
+	void aCaptureAlsoPurgesAndTheTextsOfTheOthersToo() throws Exception {
+		// Google says when the person signed in, with the real time.
+		clock.resume();
+		Phone phone = app().signIn(PERSON, "iPhone 15");
+		String token = app().captureToken(phone, PERSON);
+		PurgeWorker.await(context);
+		insertNotification(phone.user(), now.minus(Duration.ofDays(30)));
+		insertNotification(UUID.randomUUID(), now.minus(Duration.ofDays(30)));
+		insertNotification(phone.user(), now.minus(Duration.ofDays(30)).plus(Duration.ofHours(1)).plusMillis(1));
+		clock.stopAt(now.plus(Duration.ofHours(1)));
+
+		assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body("$1"), "cdg_ing_" + FakeGoogle.random())
+			.statusCode()).isEqualTo(401);
+		PurgeWorker.await(context);
+		assertThat(count("ingestion_events WHERE text IS NOT NULL")).as("a token that does not work").isEqualTo(3);
+
+		assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body("Sin monto"), token).statusCode()).isEqualTo(200);
+		PurgeWorker.await(context);
+		assertThat(count("ingestion_events WHERE text IS NOT NULL")).isEqualTo(1);
+		assertThat(count("ingestion_events")).as("the pending ones stay").isEqualTo(3);
+	}
+
+	/** More than one batch. */
+	@Test
+	void thePurgeOfAnotherModuleGoesOnUntilNothingIsLeft() {
+		IntStream.range(0, 250).forEach(i -> insertNotification(UUID.randomUUID(), now.minus(Duration.ofDays(31))));
+
+		purge.purgeAll();
+
+		assertThat(count("ingestion_events WHERE text IS NOT NULL")).isZero();
+	}
+
+	private void insertNotification(UUID user, Instant createdAt) {
+		jdbc.update("""
+				INSERT INTO ingestion_events (id, user_id, source, status, reason, text, created_at)
+				VALUES (?, ?, 'BANAMEX_APP', 'PENDING', 'UNKNOWN_TEXT', 'inventado $1', ?)""", UUID.randomUUID(), user,
+				utc(createdAt));
 	}
 
 	@Test

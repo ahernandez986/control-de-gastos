@@ -96,7 +96,7 @@ class DemoTests {
 
 	@BeforeEach
 	void emptyTables() {
-		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions CASCADE");
+		jdbc.execute("TRUNCATE users, security_events, credit_accounts, transactions, ingestion_events CASCADE");
 		clock.stopAt(NOW);
 	}
 

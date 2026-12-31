@@ -123,6 +123,9 @@ class ContractTests {
 		});
 		examples.put("DELETE " + LoginFlow.CAPTURE_TOKEN,
 				() -> new Example("DELETE", LoginFlow.CAPTURE_TOKEN, phone()));
+		examples.put("POST " + LoginFlow.INGESTIONS, () -> new Example("POST", LoginFlow.INGESTIONS,
+				"{\"source\":\"BANAMEX_APP\",\"body\":\"Un texto de $1\"}", "",
+				new LoginFlow(port, google).captureToken(phone(), PERSON)));
 		examples.put("GET " + CreditAccountTests.PATH, () -> new Example("GET", CreditAccountTests.PATH, phone()));
 		examples.put("POST " + CreditAccountTests.PATH, () -> new Example("POST", CreditAccountTests.PATH,
 				CreditAccountTests.banamex(UUID.randomUUID(), LoginFlow.today()), "", phone().accessToken()));

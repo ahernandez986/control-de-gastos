@@ -301,9 +301,9 @@ class AuthSchemaTests {
 		List<String> tables = jdbc.queryForList(
 				"SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'user_id'",
 				String.class);
-		// Each of the other modules deletes its own (docs/adr/0011), and CreditAccountTests and TransactionTests cover these.
+		// Each of the other modules deletes its own (docs/adr/0011), and CreditAccountTests, TransactionTests and IngestionTests cover these.
 		List<String> ofOtherModules = List.of("credit_accounts", "cutoff_rules", "cards", "transactions",
-				"transaction_changes", "statement_cutoffs");
+				"transaction_changes", "statement_cutoffs", "ingestion_events");
 		assertThat(tables).containsAll(ofOtherModules);
 		tables.removeAll(ofOtherModules);
 		assertThat(tables).containsExactlyInAnyOrder("user_identities", "sessions", "login_codes",
@@ -394,6 +394,7 @@ class AuthSchemaTests {
 			"login_codes, 'id user_id session_id? purpose code_hash code_challenge redirect_uri privacy_notice_version? expires_at used_at?'",
 			"reauthentication_requests, 'id user_id session_id request_hash code_challenge redirect_uri state nonce_hash? expires_at used_at?'",
 			"reauthentication_permissions, 'id user_id session_id permission_hash expires_at used_at?'",
+			"ingestion_events, 'id user_id source status reason? text? ending? merchant? amount? operated_at? bank_authorization? transaction_id? created_at'",
 			"ingestion_tokens, 'user_id token_hash device_name created_at last_used_at?'",
 			"security_events, 'id user_id? session_id? type device_name? occurred_at'" })
 	void tablesHaveOnlyTheseColumns(String table, String columns) {
