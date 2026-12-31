@@ -580,6 +580,39 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         default:
           $ref: '#/components/responses/Problem'
+  /api/v1/ingestions:
+    post:
+      operationId: receiveNotification
+      summary: Record what a bank notification says
+      description: >-
+        For Shortcuts, not for the app. The answer never repeats anything of the notification. Sending the same
+        one again records nothing and returns the result of the first one. A text without any amount is not
+        stored. Every user can store 200 notifications a day.
+      security:
+        - captureToken: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Notification'
+      responses:
+        '200':
+          description: Received
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/ContentTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        default:
+          $ref: '#/components/responses/Problem'
   /api/v1/credit-accounts:
     get:
       operationId: listCreditAccounts
@@ -1326,6 +1359,10 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: Access token of 15 minutes, signed with ES256.
+    captureToken:
+      type: http
+      scheme: bearer
+      description: Token that Shortcuts keeps. It only records notifications.
   parameters:
     AccountId:
       name: accountId
@@ -1811,6 +1848,28 @@ components:
         occurredAt:
           type: string
           format: date-time
+    Notification:
+      type: object
+      required: [source, body]
+      properties:
+        source:
+          type: string
+          enum: [BANAMEX_APP]
+          description: Application that showed the notification.
+        body:
+          type: string
+          maxLength: 1000
+          description: Message of the notification, as the phone received it.
+    NotificationResult:
+      type: object
+      required: [result]
+      properties:
+        result:
+          type: string
+          enum: [RECORDED, PENDING, IGNORED]
+          description: >-
+            RECORDED, there is a purchase. PENDING, it was stored and waits for the person. IGNORED, nothing was
+            kept.
     CaptureTokenStatus:
       type: object
       properties:

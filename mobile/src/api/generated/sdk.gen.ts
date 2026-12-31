@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCaptureTokenData, CreateCaptureTokenErrors, CreateCaptureTokenResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetAccountSummaryData, GetAccountSummaryErrors, GetAccountSummaryResponses, GetCaptureTokenData, GetCaptureTokenErrors, GetCaptureTokenResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RemoveInstallmentPlanData, RemoveInstallmentPlanErrors, RemoveInstallmentPlanResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeCaptureTokenData, RevokeCaptureTokenErrors, RevokeCaptureTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, SetInstallmentPlanData, SetInstallmentPlanErrors, SetInstallmentPlanResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCaptureTokenData, CreateCaptureTokenErrors, CreateCaptureTokenResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetAccountSummaryData, GetAccountSummaryErrors, GetAccountSummaryResponses, GetCaptureTokenData, GetCaptureTokenErrors, GetCaptureTokenResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, ReceiveNotificationData, ReceiveNotificationErrors, ReceiveNotificationResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RemoveInstallmentPlanData, RemoveInstallmentPlanErrors, RemoveInstallmentPlanResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeCaptureTokenData, RevokeCaptureTokenErrors, RevokeCaptureTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, SetInstallmentPlanData, SetInstallmentPlanErrors, SetInstallmentPlanResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -82,7 +82,11 @@ export const startDemo = <ThrowOnError extends boolean = false>(options: Options
  * Close the current session
  */
 export const logout = <ThrowOnError extends boolean = false>(options?: Options<LogoutData, ThrowOnError>): RequestResult<LogoutResponses, LogoutErrors, ThrowOnError> => (options?.client ?? client).post<LogoutResponses, LogoutErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/auth/logout',
     ...options
 });
@@ -91,7 +95,11 @@ export const logout = <ThrowOnError extends boolean = false>(options?: Options<L
  * Ask for a recent Google login, bound to this session and a new PKCE challenge
  */
 export const requestReauthentication = <ThrowOnError extends boolean = false>(options: Options<RequestReauthenticationData, ThrowOnError>): RequestResult<RequestReauthenticationResponses, RequestReauthenticationErrors, ThrowOnError> => (options.client ?? client).post<RequestReauthenticationResponses, RequestReauthenticationErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/auth/reauth',
     ...options,
     headers: {
@@ -113,7 +121,11 @@ export const startReauthentication = <ThrowOnError extends boolean = false>(opti
  * It must come from the same session that asked for the reauthentication.
  */
 export const exchangeReauthenticationCode = <ThrowOnError extends boolean = false>(options: Options<ExchangeReauthenticationCodeData, ThrowOnError>): RequestResult<ExchangeReauthenticationCodeResponses, ExchangeReauthenticationCodeErrors, ThrowOnError> => (options.client ?? client).post<ExchangeReauthenticationCodeResponses, ExchangeReauthenticationCodeErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/auth/reauth/exchange',
     ...options,
     headers: {
@@ -133,7 +145,11 @@ export const getPrivacyNotice = <ThrowOnError extends boolean = false>(options?:
  * Delete the account and its data
  */
 export const deleteMe = <ThrowOnError extends boolean = false>(options?: Options<DeleteMeData, ThrowOnError>): RequestResult<DeleteMeResponses, DeleteMeErrors, ThrowOnError> => (options?.client ?? client).delete<DeleteMeResponses, DeleteMeErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/me',
     ...options
 });
@@ -142,7 +158,11 @@ export const deleteMe = <ThrowOnError extends boolean = false>(options?: Options
  * Get the profile of the user
  */
 export const getMe = <ThrowOnError extends boolean = false>(options?: Options<GetMeData, ThrowOnError>): RequestResult<GetMeResponses, GetMeErrors, ThrowOnError> => (options?.client ?? client).get<GetMeResponses, GetMeErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/me',
     ...options
 });
@@ -153,7 +173,11 @@ export const getMe = <ThrowOnError extends boolean = false>(options?: Options<Ge
  * Refresh the session afterwards to get a token with the new version.
  */
 export const acceptPrivacyNotice = <ThrowOnError extends boolean = false>(options: Options<AcceptPrivacyNoticeData, ThrowOnError>): RequestResult<AcceptPrivacyNoticeResponses, AcceptPrivacyNoticeErrors, ThrowOnError> => (options.client ?? client).post<AcceptPrivacyNoticeResponses, AcceptPrivacyNoticeErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/me/privacy-acceptance',
     ...options,
     headers: {
@@ -166,7 +190,11 @@ export const acceptPrivacyNotice = <ThrowOnError extends boolean = false>(option
  * List the active sessions of the user
  */
 export const listSessions = <ThrowOnError extends boolean = false>(options?: Options<ListSessionsData, ThrowOnError>): RequestResult<ListSessionsResponses, ListSessionsErrors, ThrowOnError> => (options?.client ?? client).get<ListSessionsResponses, ListSessionsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/sessions',
     ...options
 });
@@ -175,7 +203,11 @@ export const listSessions = <ThrowOnError extends boolean = false>(options?: Opt
  * Close one session of the user
  */
 export const revokeSession = <ThrowOnError extends boolean = false>(options: Options<RevokeSessionData, ThrowOnError>): RequestResult<RevokeSessionResponses, RevokeSessionErrors, ThrowOnError> => (options.client ?? client).delete<RevokeSessionResponses, RevokeSessionErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/sessions/{id}',
     ...options
 });
@@ -184,7 +216,11 @@ export const revokeSession = <ThrowOnError extends boolean = false>(options: Opt
  * Close every session of the user except the current one
  */
 export const revokeOtherSessions = <ThrowOnError extends boolean = false>(options?: Options<RevokeOtherSessionsData, ThrowOnError>): RequestResult<RevokeOtherSessionsResponses, RevokeOtherSessionsErrors, ThrowOnError> => (options?.client ?? client).post<RevokeOtherSessionsResponses, RevokeOtherSessionsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/sessions/revoke-others',
     ...options
 });
@@ -193,7 +229,11 @@ export const revokeOtherSessions = <ThrowOnError extends boolean = false>(option
  * List the recent security events of the user
  */
 export const listSecurityEvents = <ThrowOnError extends boolean = false>(options?: Options<ListSecurityEventsData, ThrowOnError>): RequestResult<ListSecurityEventsResponses, ListSecurityEventsErrors, ThrowOnError> => (options?.client ?? client).get<ListSecurityEventsResponses, ListSecurityEventsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/security-events',
     ...options
 });
@@ -202,7 +242,11 @@ export const listSecurityEvents = <ThrowOnError extends boolean = false>(options
  * Revoke the capture token, if there is one
  */
 export const revokeCaptureToken = <ThrowOnError extends boolean = false>(options?: Options<RevokeCaptureTokenData, ThrowOnError>): RequestResult<RevokeCaptureTokenResponses, RevokeCaptureTokenErrors, ThrowOnError> => (options?.client ?? client).delete<RevokeCaptureTokenResponses, RevokeCaptureTokenErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/ingestion-tokens',
     ...options
 });
@@ -213,7 +257,11 @@ export const revokeCaptureToken = <ThrowOnError extends boolean = false>(options
  * Never the token itself, which is only in the answer that creates it.
  */
 export const getCaptureToken = <ThrowOnError extends boolean = false>(options?: Options<GetCaptureTokenData, ThrowOnError>): RequestResult<GetCaptureTokenResponses, GetCaptureTokenErrors, ThrowOnError> => (options?.client ?? client).get<GetCaptureTokenResponses, GetCaptureTokenErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/ingestion-tokens',
     ...options
 });
@@ -224,16 +272,43 @@ export const getCaptureToken = <ThrowOnError extends boolean = false>(options?: 
  * The token can only record notifications and does not expire. If the answer is lost, create another one.
  */
 export const createCaptureToken = <ThrowOnError extends boolean = false>(options?: Options<CreateCaptureTokenData, ThrowOnError>): RequestResult<CreateCaptureTokenResponses, CreateCaptureTokenErrors, ThrowOnError> => (options?.client ?? client).post<CreateCaptureTokenResponses, CreateCaptureTokenErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/ingestion-tokens',
     ...options
+});
+
+/**
+ * Record what a bank notification says
+ *
+ * For Shortcuts, not for the app. The answer never repeats anything of the notification. Sending the same one again records nothing and returns the result of the first one. A text without any amount is not stored. Every user can store 200 notifications a day.
+ */
+export const receiveNotification = <ThrowOnError extends boolean = false>(options: Options<ReceiveNotificationData, ThrowOnError>): RequestResult<ReceiveNotificationResponses, ReceiveNotificationErrors, ThrowOnError> => (options.client ?? client).post<ReceiveNotificationResponses, ReceiveNotificationErrors, ThrowOnError>({
+    security: [{
+            key: 'captureToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/v1/ingestions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**
  * List the credit accounts of the user with their cards, current period and spending
  */
 export const listCreditAccounts = <ThrowOnError extends boolean = false>(options?: Options<ListCreditAccountsData, ThrowOnError>): RequestResult<ListCreditAccountsResponses, ListCreditAccountsErrors, ThrowOnError> => (options?.client ?? client).get<ListCreditAccountsResponses, ListCreditAccountsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts',
     ...options
 });
@@ -244,7 +319,11 @@ export const listCreditAccounts = <ThrowOnError extends boolean = false>(options
  * Sending the same requestId again returns the account that it created. A user can have up to 10 accounts.
  */
 export const createCreditAccount = <ThrowOnError extends boolean = false>(options: Options<CreateCreditAccountData, ThrowOnError>): RequestResult<CreateCreditAccountResponses, CreateCreditAccountErrors, ThrowOnError> => (options.client ?? client).post<CreateCreditAccountResponses, CreateCreditAccountErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts',
     ...options,
     headers: {
@@ -259,7 +338,11 @@ export const createCreditAccount = <ThrowOnError extends boolean = false>(option
  * It stores nothing. It is a POST so that no financial data goes in a URL.
  */
 export const previewCreditAccount = <ThrowOnError extends boolean = false>(options: Options<PreviewCreditAccountData, ThrowOnError>): RequestResult<PreviewCreditAccountResponses, PreviewCreditAccountErrors, ThrowOnError> => (options.client ?? client).post<PreviewCreditAccountResponses, PreviewCreditAccountErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/preview',
     ...options,
     headers: {
@@ -272,7 +355,11 @@ export const previewCreditAccount = <ThrowOnError extends boolean = false>(optio
  * Delete an account without transactions, with its cards
  */
 export const deleteCreditAccount = <ThrowOnError extends boolean = false>(options: Options<DeleteCreditAccountData, ThrowOnError>): RequestResult<DeleteCreditAccountResponses, DeleteCreditAccountErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCreditAccountResponses, DeleteCreditAccountErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}',
     ...options
 });
@@ -283,7 +370,11 @@ export const deleteCreditAccount = <ThrowOnError extends boolean = false>(option
  * Replaces every value, so a missing spendingLimit removes it. With another cutoff day or days to pay, closed periods keep their dates. The bank and the start date never change.
  */
 export const updateCreditAccount = <ThrowOnError extends boolean = false>(options: Options<UpdateCreditAccountData, ThrowOnError>): RequestResult<UpdateCreditAccountResponses, UpdateCreditAccountErrors, ThrowOnError> => (options.client ?? client).put<UpdateCreditAccountResponses, UpdateCreditAccountErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}',
     ...options,
     headers: {
@@ -298,7 +389,11 @@ export const updateCreditAccount = <ThrowOnError extends boolean = false>(option
  * It stores nothing.
  */
 export const previewCreditAccountChanges = <ThrowOnError extends boolean = false>(options: Options<PreviewCreditAccountChangesData, ThrowOnError>): RequestResult<PreviewCreditAccountChangesResponses, PreviewCreditAccountChangesErrors, ThrowOnError> => (options.client ?? client).post<PreviewCreditAccountChangesResponses, PreviewCreditAccountChangesErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/preview',
     ...options,
     headers: {
@@ -313,7 +408,11 @@ export const previewCreditAccountChanges = <ThrowOnError extends boolean = false
  * An archived account keeps its history, and counts for the maximum of accounts.
  */
 export const archiveCreditAccount = <ThrowOnError extends boolean = false>(options: Options<ArchiveCreditAccountData, ThrowOnError>): RequestResult<ArchiveCreditAccountResponses, ArchiveCreditAccountErrors, ThrowOnError> => (options.client ?? client).put<ArchiveCreditAccountResponses, ArchiveCreditAccountErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/archived',
     ...options,
     headers: {
@@ -328,7 +427,11 @@ export const archiveCreditAccount = <ThrowOnError extends boolean = false>(optio
  * With replaces, that card is deactivated at the same time. An account has up to 20 cards, also counting the inactive ones.
  */
 export const addCard = <ThrowOnError extends boolean = false>(options: Options<AddCardData, ThrowOnError>): RequestResult<AddCardResponses, AddCardErrors, ThrowOnError> => (options.client ?? client).post<AddCardResponses, AddCardErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/cards',
     ...options,
     headers: {
@@ -341,7 +444,11 @@ export const addCard = <ThrowOnError extends boolean = false>(options: Options<A
  * Delete a card without transactions
  */
 export const deleteCard = <ThrowOnError extends boolean = false>(options: Options<DeleteCardData, ThrowOnError>): RequestResult<DeleteCardResponses, DeleteCardErrors, ThrowOnError> => (options.client ?? client).delete<DeleteCardResponses, DeleteCardErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/cards/{cardId}',
     ...options
 });
@@ -352,7 +459,11 @@ export const deleteCard = <ThrowOnError extends boolean = false>(options: Option
  * Replaces every value, so a missing alias removes it. The ending of a card with transactions cannot change.
  */
 export const updateCard = <ThrowOnError extends boolean = false>(options: Options<UpdateCardData, ThrowOnError>): RequestResult<UpdateCardResponses, UpdateCardErrors, ThrowOnError> => (options.client ?? client).put<UpdateCardResponses, UpdateCardErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/cards/{cardId}',
     ...options,
     headers: {
@@ -365,7 +476,11 @@ export const updateCard = <ThrowOnError extends boolean = false>(options: Option
  * Summarize the open period of an account, and the payments of the previous ones
  */
 export const getAccountSummary = <ThrowOnError extends boolean = false>(options: Options<GetAccountSummaryData, ThrowOnError>): RequestResult<GetAccountSummaryResponses, GetAccountSummaryErrors, ThrowOnError> => (options.client ?? client).get<GetAccountSummaryResponses, GetAccountSummaryErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/summary',
     ...options
 });
@@ -374,7 +489,11 @@ export const getAccountSummary = <ThrowOnError extends boolean = false>(options:
  * Return a closed period to its estimated cutoff
  */
 export const removeConfirmedCutoff = <ThrowOnError extends boolean = false>(options: Options<RemoveConfirmedCutoffData, ThrowOnError>): RequestResult<RemoveConfirmedCutoffResponses, RemoveConfirmedCutoffErrors, ThrowOnError> => (options.client ?? client).delete<RemoveConfirmedCutoffResponses, RemoveConfirmedCutoffErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff',
     ...options
 });
@@ -385,7 +504,11 @@ export const removeConfirmedCutoff = <ThrowOnError extends boolean = false>(opti
  * The one of the bank statement, before today. The dates of the next periods are estimated from it, so some transactions can change period. The ones moved by hand stay where the person put them.
  */
 export const confirmCutoff = <ThrowOnError extends boolean = false>(options: Options<ConfirmCutoffData, ThrowOnError>): RequestResult<ConfirmCutoffResponses, ConfirmCutoffErrors, ThrowOnError> => (options.client ?? client).put<ConfirmCutoffResponses, ConfirmCutoffErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/credit-accounts/{accountId}/periods/{period}/cutoff',
     ...options,
     headers: {
@@ -400,7 +523,11 @@ export const confirmCutoff = <ThrowOnError extends boolean = false>(options: Opt
  * The newest first, up to 100. The filters change the list and its total, but not the total of the period.
  */
 export const listTransactions = <ThrowOnError extends boolean = false>(options: Options<ListTransactionsData, ThrowOnError>): RequestResult<ListTransactionsResponses, ListTransactionsErrors, ThrowOnError> => (options.client ?? client).get<ListTransactionsResponses, ListTransactionsErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions',
     ...options
 });
@@ -411,7 +538,11 @@ export const listTransactions = <ThrowOnError extends boolean = false>(options: 
  * Sending the same requestId again returns the transaction that it recorded. A user can record up to 200 transactions a day, and a demo keeps up to 200 in total. A refund counts in the period of its own date. With a purchaseId, it is in the account of that purchase and not before it, and all of its refunds never add up to more than it.
  */
 export const createTransaction = <ThrowOnError extends boolean = false>(options: Options<CreateTransactionData, ThrowOnError>): RequestResult<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError> => (options.client ?? client).post<CreateTransactionResponses, CreateTransactionErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions',
     ...options,
     headers: {
@@ -426,7 +557,11 @@ export const createTransaction = <ThrowOnError extends boolean = false>(options:
  * A purchase cannot be deleted while it has refunds.
  */
 export const deleteTransaction = <ThrowOnError extends boolean = false>(options: Options<DeleteTransactionData, ThrowOnError>): RequestResult<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError> => (options.client ?? client).delete<DeleteTransactionResponses, DeleteTransactionErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions/{transactionId}',
     ...options
 });
@@ -435,7 +570,11 @@ export const deleteTransaction = <ThrowOnError extends boolean = false>(options:
  * Read a transaction and its history
  */
 export const getTransaction = <ThrowOnError extends boolean = false>(options: Options<GetTransactionData, ThrowOnError>): RequestResult<GetTransactionResponses, GetTransactionErrors, ThrowOnError> => (options.client ?? client).get<GetTransactionResponses, GetTransactionErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions/{transactionId}',
     ...options
 });
@@ -446,7 +585,11 @@ export const getTransaction = <ThrowOnError extends boolean = false>(options: Op
  * Replaces every value, so a missing category or cardId removes it. The history keeps what changed. Without any difference nothing is stored. A user can edit up to 15 times a day. The type and the purchase of a refund never change. A purchase cannot change account while it has refunds, nor be left after them or below what they add up to.
  */
 export const updateTransaction = <ThrowOnError extends boolean = false>(options: Options<UpdateTransactionData, ThrowOnError>): RequestResult<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError> => (options.client ?? client).put<UpdateTransactionResponses, UpdateTransactionErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions/{transactionId}',
     ...options,
     headers: {
@@ -461,7 +604,11 @@ export const updateTransaction = <ThrowOnError extends boolean = false>(options:
  * The whole amount counts in the period of the purchase again. It is not an edit.
  */
 export const removeInstallmentPlan = <ThrowOnError extends boolean = false>(options: Options<RemoveInstallmentPlanData, ThrowOnError>): RequestResult<RemoveInstallmentPlanResponses, RemoveInstallmentPlanErrors, ThrowOnError> => (options.client ?? client).delete<RemoveInstallmentPlanResponses, RemoveInstallmentPlanErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions/{transactionId}/installment-plan',
     ...options
 });
@@ -472,7 +619,11 @@ export const removeInstallmentPlan = <ThrowOnError extends boolean = false>(opti
  * The first installment counts in the period of the purchase, and the others in the next ones. Moving the purchase moves them too. It is not an edit, so it is not in the history and does not count for the maximum of the day.
  */
 export const setInstallmentPlan = <ThrowOnError extends boolean = false>(options: Options<SetInstallmentPlanData, ThrowOnError>): RequestResult<SetInstallmentPlanResponses, SetInstallmentPlanErrors, ThrowOnError> => (options.client ?? client).put<SetInstallmentPlanResponses, SetInstallmentPlanErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions/{transactionId}/installment-plan',
     ...options,
     headers: {
@@ -487,7 +638,11 @@ export const setInstallmentPlan = <ThrowOnError extends boolean = false>(options
  * Only one of the last 3 business days of a period with a confirmed cutoff can move, because the bank may have charged it later. It can always go back to the period of its date. It is not an edit, so it is not in the history. Changing its date or its account later also takes it back.
  */
 export const moveTransaction = <ThrowOnError extends boolean = false>(options: Options<MoveTransactionData, ThrowOnError>): RequestResult<MoveTransactionResponses, MoveTransactionErrors, ThrowOnError> => (options.client ?? client).put<MoveTransactionResponses, MoveTransactionErrors, ThrowOnError>({
-    security: [{ scheme: 'bearer', type: 'http' }],
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
     url: '/api/v1/transactions/{transactionId}/period',
     ...options,
     headers: {
