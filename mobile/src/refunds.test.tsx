@@ -395,8 +395,10 @@ describe('refunds', () => {
     answer(READ, json({ transaction: { ...bought, status: 'CANCELLED' }, period: openPeriod, refunds: [], changes: [] }));
     await press('Guardar devolución');
 
-    expect(await screen.findByText('Tu banco canceló esta compra, así que no admite devoluciones.')).toBeTruthy();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar devolución' })).toBeDisabled());
+    // Writing hides the message, but not the reason of the disabled button.
+    await write('Monto en pesos', '11');
+    expect(screen.getByText('Tu banco canceló esta compra, así que no admite devoluciones.')).toBeTruthy();
     expect(screen.queryByText('Ya se devolvió completa.')).toBeNull();
   });
 });

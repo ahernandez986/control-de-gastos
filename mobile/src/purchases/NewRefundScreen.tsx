@@ -13,7 +13,7 @@ import { AlreadyRecorded } from './NewPurchaseScreen';
 import { PurchaseFields } from './PurchaseFields';
 import { NotReady, leftToRefund } from './PurchaseScreen';
 import { formOf, refundChoices } from './purchaseForm';
-import { useNewPurchase } from './useNewPurchase';
+import { CANCELLED_PURCHASE, useNewPurchase } from './useNewPurchase';
 import { usePurchase } from './usePurchase';
 
 interface Props {
@@ -84,7 +84,9 @@ function Form({ session, data, detail, onSaved, onOutdated, onBack, onHome }: Fo
         <Text accessibilityRole="header" style={styles.title}>
           Nueva devolución
         </Text>
-        {transaction.status === 'CONFIRMED' && <Text style={styles.lead}>{leftToRefund(refundable)}</Text>}
+        <Text style={styles.lead}>
+          {transaction.status === 'CANCELLED' ? CANCELLED_PURCHASE : leftToRefund(refundable)}
+        </Text>
         {demo && <Text style={styles.lead}>Es una cuenta de prueba: usa datos inventados.</Text>}
       </View>
       <PurchaseFields

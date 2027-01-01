@@ -31,12 +31,14 @@ const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
 const UNKNOWN_NOTIFICATION =
   'Esa cuenta o tarjeta ya no existe, o la notificación ya no está por revisar. Elige otra tarjeta o regresa a la lista.';
 
+export const CANCELLED_PURCHASE = 'Tu banco canceló esta compra, así que no admite devoluciones.';
+
 const PROBLEMS: Record<string, string> = {
   '/problems/daily-limit-reached': 'Ya registraste 200 movimientos hoy, que es el máximo. Continúa mañana.',
   '/problems/demo-limit-reached': 'El demo guarda hasta 200 movimientos. Borra alguno para registrar otro.',
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
-  '/problems/purchase-cancelled': 'Tu banco canceló esta compra, así que no admite devoluciones.',
+  '/problems/purchase-cancelled': CANCELLED_PURCHASE,
   ...REFUND_PROBLEMS,
 };
 

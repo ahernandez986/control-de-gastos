@@ -96,7 +96,9 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
           />
         )}
         <Links detail={detail} disabled={working !== null || planDraft !== null} onOpen={onOpen} />
-        <History accounts={accounts.accounts} changes={detail.changes} noun={noun} />
+        {(!cancelled || detail.changes.length > 0) && (
+          <History accounts={accounts.accounts} changes={detail.changes} noun={noun} />
+        )}
         {/* They would lose the months that are not saved. */}
         {!planDraft && (
           <>

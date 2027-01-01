@@ -5,7 +5,7 @@ import { AccessibilityInfo, Alert, Dimensions, StyleSheet } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
-import { formOfPending, pendingSummary } from './pending/pending';
+import { formOfPending, explanationOf, pendingSummary } from './pending/pending';
 import { accounts, accountsAfter, banamex, banorte, rejected } from './testing/accounts';
 import { ROUTES, chooseInAlert, noContent, notice, open, press, profile, storeSession } from './testing/app';
 import { BASE_URL, delayed, fakeServer, json, noAnswer, problem } from './testing/fakeServer';
@@ -98,7 +98,7 @@ describe('pending', () => {
       await press('Cuenta: Clásica · Banamex');
       await act(async () => screen.getByRole('radio', { name: /Oro/ }).props.onClick());
       expect(screen.getByText('2 compras por revisar: $150.00 y 1 sin monto')).toBeTruthy();
-      await press('Revisar las compras pendientes');
+      await press('Revisar lo pendiente');
       expect(await screen.findByText('No se suman a tu gasto hasta que las completes.')).toBeTruthy();
     });
 
@@ -205,6 +205,14 @@ describe('pending', () => {
       expect(screen.getByText(/^Cancelación · .*Banamex/)).toBeTruthy();
       expect(screen.getByText('Falta la hora')).toBeTruthy();
       expect(screen.getByLabelText(/^TIENDA AZUL, \$150\.00, Llegó: .*Banorte, terminación 4 4 4 4$/)).toBeTruthy();
+    });
+
+    it('explains the ending of Banorte and an old cancellation with their own words', () => {
+      const explanation = (changes: object) => explanationOf({ ...unknownCard, ...changes } as Item);
+      expect(explanation({ source: 'BANORTE_APP' })).toMatch(/terminación de tu cuenta/);
+      expect(explanation({})).toMatch(/agrégala en Tarjetas/);
+      expect(explanation({ type: 'REFUND', reason: 'DATE_OUT_OF_RANGE' })).toMatch(/complétala como devolución/);
+      expect(explanation({ reason: 'DATE_OUT_OF_RANGE' })).toMatch(/Corrige la fecha/);
     });
 
     it('explains one whose message was already deleted', async () => {
