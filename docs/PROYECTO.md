@@ -389,7 +389,7 @@ Una cuenta de crédito puede tener varias tarjetas con terminación distinta. En
 
 ### Compras por revisar [Decidido]
 
-No se suman al gasto. La pantalla principal muestra aparte cuántas hay y su monto conocido, por ejemplo: "2 compras por revisar: $450".
+No se suman al gasto. La pantalla principal muestra aparte cuántas hay y su monto conocido, por ejemplo: "2 compras por revisar: $450.00". Si alguna no tiene monto, lo dice: "3 compras por revisar: $450.00 y 1 sin monto".
 
 ### Fecha de corte variable [Decidido]
 
@@ -568,7 +568,7 @@ Toda consulta de datos personales debe filtrar por el usuario autenticado.
 | PUT | `/api/v1/transactions/{id}/period` | Mover una compra al siguiente periodo, o regresarla |
 | PUT, DELETE | `/api/v1/transactions/{id}/installment-plan` | Poner o quitar MSI |
 | GET | `/api/v1/ingestions` | Lo que está por revisar, con el token de sesión |
-| POST | `/api/v1/ingestions/{id}/review` | Completar o descartar un pendiente |
+| POST | `/api/v1/ingestions/{ingestionId}/review` | Completar o descartar un pendiente |
 
 Las rutas de `auth` ya construidas, con el callback de Google, JWKS, sesiones, reautenticación y aviso, están en `api/openapi.yaml`.
 
@@ -581,7 +581,7 @@ Documentar con OpenAPI y usar un formato de error uniforme.
 2. **Inicio:** gasto del corte, días restantes, MSI pendientes y últimas compras.
 3. **Movimientos:** lista con filtros por tarjeta, periodo y categoría.
 4. **Detalle y edición:** datos, "Fue a meses" con vista previa e historial.
-5. **Por revisar:** lo que no se pudo registrar solo, con su motivo y dos acciones: "Completar", que abre el formulario de una compra ya lleno, y "Descartar".
+5. **Por revisar:** lo que no se pudo registrar solo, con su motivo y dos acciones: "Completar", que abre el formulario de una compra ya lleno, y "Descartar". Si falta el monto o el comercio, muestra el mensaje original mientras exista.
 6. **Tarjetas:** alta y edición.
 7. **Conectar Atajos:** guía paso a paso, token y prueba de conexión.
 8. **Ajustes:** IA, tokens, cerrar sesión y borrar cuenta.
@@ -598,8 +598,8 @@ Claro y fácil de leer, con los indicadores y las alertas principales a la vista
 
 1. Gasto del corte actual, en grande, y porcentaje del límite.
 2. Días para el corte y fecha límite de pago.
-3. Mensualidades MSI de este corte y total pendiente.
-4. Compras por revisar.
+3. Compras por revisar: explican por qué puede faltar gasto, y no dependen de la cuenta elegida.
+4. Mensualidades MSI de este corte y total pendiente.
 5. Gasto por tarjeta y principales categorías.
 6. Últimas compras.
 

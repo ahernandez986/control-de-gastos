@@ -31,7 +31,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Nueva cuenta` | El tipo de tarjeta se elige entre tres botones a la vista, no en una lista desplegable | Un toque menos, y VoiceOver lee las opciones sin abrir nada |
 | `Tarjetas` | Todas las cuentas se ven igual, sin encabezado verde en la primera | Ninguna es la principal. El dueño lo confirmó al mostrar el gasto |
 | `Tarjetas` | Muestra las fechas de corte y de pago además del gasto | Son lo que la persona compara con su estado de cuenta |
-| `Inicio` | Muestra una cuenta a la vez. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. "Por revisar" llega en la Fase 5 |
+| `Inicio` | Muestra una cuenta a la vez. Con varias, se elige en una lista plegada y abre en la última usada | Cada cuenta tiene su propio corte: sumar cortes distintos no dice nada. |
 | `Inicio` | La tarjeta de MSI dice también "Lo pendiente se cobra después de este corte", salvo que no quede nada pendiente. La tarjeta no aparece sin compras a meses activas. Una compra es activa si tiene una mensualidad en este corte o después | Sin esa frase, lo pendiente podría entenderse como una deuda de este corte. VoiceOver lee "meses sin intereses", no la abreviatura |
 | `Inicio` | Los avisos del límite y del corte van debajo del gasto. El del pago va dentro de la tarjeta "Pago del corte anterior", que se queda hasta su fecha límite | Cada aviso queda junto al dato que lo explica |
 | `Inicio` | El aviso de pago se oculta hasta cerrar la app | La app no sabe si ya se pagó, y el aviso dura 4 días como máximo: no vale la pena guardarlo |
@@ -73,7 +73,11 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Detalle y MSI` | Una compra de pago único ya devuelta completa no ofrece meses. Si ya los tenía, destaca cuántas mensualidades se cancelaron, en lugar del monto por corte | No queda nada que repartir. Por eso, al quitarle los meses se avisa que no podrá volver a ponerlos |
 | `Movimientos` | "Mensualidades de compras anteriores" va antes de los días, con 3 filas y "Ver más". El resumen dice "5 movimientos y 2 mensualidades anteriores" | Al final quedaría escondida, y no se entendería el total |
 | `Movimientos` | Una devolución que cancela mensualidades muestra lo que resta en su corte y, debajo, "de $12,000.00". Si no resta, lo dice con palabras: "Suma en su corte" o "No cambia el total" | Es lo que cuenta en el total de la lista. El color no basta |
-| `Por revisar` | Un solo diseño para todos los casos: el motivo y dos botones, "Completar" y "Descartar". No existe "Posible duplicado" | Una sola forma de resolver cualquier caso. Vale para la Fase 5 |
+| `Por revisar` | Un solo diseño para todos los casos: el motivo y dos botones, "Completar" y "Descartar". No existe "Posible duplicado" | Una sola forma de resolver cualquier caso |
+| `Por revisar` | "Agregar tarjeta" no existe: la explicación dice que se agregue en `Tarjetas` y después se complete | Agregar una tarjeta no registra sola la compra, y dos botones distintos según el caso confunden |
+| `Por revisar` | Si falta el monto o el comercio, muestra el mensaje del banco, también en el formulario | Sin él, habría que buscar la compra en la app del banco |
+| `Por revisar` | "Completar" abre el formulario de Nueva compra con lo que se reconoció. La tarjeta solo viene elegida si su terminación corresponde a una sola | Poner la última usada registraría la compra en la tarjeta equivocada |
+| `Inicio` | "Por revisar" va debajo del gasto, con cualquier cuenta y también sin cuentas | Explica por qué puede faltar gasto, y lo pendiente todavía no es de ninguna cuenta |
 
 **Modo demo.** La franja es permanente. En `Ajustes`, "Modo demo" reemplaza al nombre y el correo, el aviso no muestra fecha de aceptación y no se ofrece borrar la cuenta, porque el demo no usa Google y se borra solo.
 
