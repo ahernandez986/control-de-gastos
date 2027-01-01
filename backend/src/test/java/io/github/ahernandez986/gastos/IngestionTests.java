@@ -266,7 +266,7 @@ class IngestionTests extends CreditAccountApi {
 	// What is ignored.
 
 	@ParameterizedTest
-	@ValueSource(strings = { "Tu código de seguridad es 123456", "", "Conoce los beneficios de tu tarjeta" })
+	@ValueSource(strings = { "Prueba de conexión", "Tu código de seguridad es 123456", "", "Conoce los beneficios de tu tarjeta" })
 	void aTextWithoutAnAmountIsNotStored(String text) throws Exception {
 		assertResult("IGNORED", text);
 
