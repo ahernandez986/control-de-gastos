@@ -1,5 +1,6 @@
 import CreditCard from 'lucide-react-native/icons/credit-card';
 import Receipt from 'lucide-react-native/icons/receipt';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { CreditAccountList, NewTransaction, Transaction } from '../api/generated';
@@ -52,7 +53,7 @@ export function NewPurchaseScreen({ session, onSaved, onBack, onHome, onAddAccou
     return <AlreadyRecorded onHome={onHome} recorded={recorded} />;
   }
   if (data?.accounts.some(({ archived }) => !archived)) {
-    return <Form data={data} onBack={onBack} purchase={purchase} />;
+    return <MovementForm data={data} onBack={onBack} purchase={purchase} />;
   }
   return (
     <Screen>
@@ -104,16 +105,25 @@ interface FormProps {
   data: CreditAccountList;
   purchase: ReturnType<typeof useNewPurchase>;
   onBack: () => void;
+  /** Before the word "compra" or "devolución". */
+  verb?: string;
+  /** The card of someone who chose none. By default, the last one used. */
+  usual?: string | null;
+  /** Leaving without an answer needs no warning, because another screen tells what happened. */
+  canLeave?: boolean;
+  /** Between the title and the fields. */
+  children?: ReactNode;
 }
 
-function Form({ data, purchase, onBack }: FormProps) {
+export function MovementForm(props: FormProps) {
+  const { data, purchase, onBack, verb = 'Nueva', usual = usualPayment(data), canLeave = false, children } = props;
   const { form, type, change, changeType, errors, message, saving, uncertain, save } = purchase;
   const demo = useDemo();
   const slow = useSlow(saving);
-  const choices = purchaseChoices(data, form, usualPayment(data));
+  const choices = purchaseChoices(data, form, usual);
   const { payment, date, valid } = choices;
   const leave = () =>
-    uncertain
+    uncertain && !canLeave
       ? confirm(
           'No sabemos si se guardó',
           'Si sales, revisa tu gasto antes de registrarla otra vez: podría duplicarse.',
@@ -126,10 +136,11 @@ function Form({ data, purchase, onBack }: FormProps) {
     <FormScreen busy={saving} message={message ?? (slow ? { text: SLOW_MESSAGE } : null)} onBack={leave}>
       <View style={styles.heading}>
         <Text accessibilityRole="header" style={styles.title}>
-          Nueva {nounOf(type)}
+          {verb} {nounOf(type)}
         </Text>
         {demo && <Text style={styles.lead}>Es una cuenta de prueba: usa datos inventados.</Text>}
       </View>
+      {children}
       <Choice
         disabled={saving}
         label="Tipo de movimiento"

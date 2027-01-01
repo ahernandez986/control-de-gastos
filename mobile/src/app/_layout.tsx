@@ -82,12 +82,14 @@ function Navigation() {
         <Stack.Protected guard={!noticeOutdated} redirectTo="notice-update">
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="security" />
+          <Stack.Screen name="pending" />
           {/* Without the gesture: it would lose a token that is shown only once. */}
           <Stack.Screen name="connect-shortcuts" options={{ gestureEnabled: false }} />
           {/* Without the gesture: it would lose what the person wrote. */}
           <Stack.Screen name="new-account" options={{ gestureEnabled: false }} />
           <Stack.Screen name="new-purchase" options={{ gestureEnabled: false }} />
           <Stack.Screen name="new-refund" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="complete-pending" options={{ gestureEnabled: false }} />
           <Stack.Screen name="purchase" options={{ gestureEnabled: false }} />
           <Stack.Screen name="edit-account" options={{ gestureEnabled: false }} />
           <Stack.Screen name="cutoff" options={{ gestureEnabled: false }} />
