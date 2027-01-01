@@ -20,7 +20,7 @@ Atajos manda cada notificación una sola vez y nadie mira la respuesta. Si el se
 
 **El nombre de la persona se quita antes de guardar.** Banorte saluda con el nombre completo. El saludo se corta con cualquier texto, aunque el resto no se entienda. Si no hay un salto de línea que lo separe, se quitan las palabras que parecen un nombre: ante la duda se pierde texto, no privacidad.
 
-**Una cancelación cambia la compra, no crea otro movimiento.** `ingestion` busca las tarjetas con esa terminación y pide la cancelación a `transactions`, que la hace solo si hay una compra en los 30 días anteriores con esa tarjeta, monto y comercio, y sin devoluciones. En otro caso espera a la persona, y al completarla es una devolución. La compra cancelada sigue visible, no suma en ningún total y solo se puede borrar. Es lo único que el token de captura puede cambiar.
+**Una cancelación cambia la compra, no crea otro movimiento.** `ingestion` busca las tarjetas con esa terminación y pide la cancelación a `transactions`, que la hace solo si hay una compra en los 30 días anteriores con esa tarjeta, monto y comercio, y sin devoluciones. La fecha del mensaje debe ser de los últimos 7 días: la escribe quien lo manda, y sin ese límite alcanzaría cortes viejos. En otro caso espera a la persona, y al completarla es una devolución. La compra cancelada sigue visible, no suma en ningún total y solo se puede borrar. Es lo único que el token de captura puede cambiar.
 
 **Lo que no es de crédito no se conserva.** Los depósitos y los cargos a cuenta de cheques se borran en cuanto se reconocen.
 
@@ -56,6 +56,7 @@ Atajos manda cada notificación una sola vez y nadie mira la respuesta. Si el se
 ## Consecuencias
 
 - Una cancelación baja el total del corte de la compra, aunque ya haya cerrado. Si el banco la cobró y la abonó en el siguiente, los dos cortes difieren del estado de cuenta.
+- El nombre que escribió el banco se borra a los 30 días, así que una compra renombrada puede no encontrarse el último día. La cancelación queda por revisar.
 - Si una compra no llegó y hay otra idéntica en 30 días, se cancela la otra. Se corrige borrándola y capturándola a mano.
 - Quien tenga el token de captura y conozca terminación, monto y comercio puede cancelar esa compra, y saber por la respuesta si existía.
 - Una compra registrada a mano y también por Atajos queda dos veces.
