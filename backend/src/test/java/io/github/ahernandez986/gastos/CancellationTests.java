@@ -3,19 +3,27 @@ package io.github.ahernandez986.gastos;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
 import io.github.ahernandez986.gastos.LoginFlow.Phone;
+import io.github.ahernandez986.gastos.transactions.CapturedPurchases;
+import io.github.ahernandez986.gastos.transactions.CapturedPurchases.CancelledPurchase;
+import io.github.ahernandez986.gastos.transactions.CapturedPurchases.Cancellation;
+import io.github.ahernandez986.gastos.transactions.CapturedPurchases.Obstacle;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 
 /** The purchases that Banamex cancels, and what is left of them. Everything is invented. */
@@ -27,6 +35,9 @@ class CancellationTests extends CreditAccountApi {
 	private static final String CANCELLED = "CANCELADA compra por $ 150.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL el 23/12/2026 11:30:00 AM";
 
 	private static final String PROBLEM = "/problems/purchase-cancelled";
+
+	@Autowired
+	CapturedPurchases purchases;
 
 	private Phone phone;
 
@@ -190,6 +201,19 @@ class CancellationTests extends CreditAccountApi {
 
 		assertThat(reason()).isEqualTo("SEVERAL_PURCHASES");
 		assertTotal("300.00");
+	}
+
+	/** Even with the cards of the purchase, which nobody else can have today. */
+	@Test
+	void thePurchaseOfAnotherUserIsNeverFound() throws Exception {
+		capture("RECORDED", BOUGHT);
+		CancelledPurchase purchase = new CancelledPurchase(Set.of(UUID.fromString(cardId(account, 0))),
+				LocalDate.parse("2026-12-23"), new BigDecimal("150.00"), "TIENDA AZUL", Map.of());
+
+		Cancellation ofAnother = transaction.execute(status -> purchases.cancel(UUID.randomUUID(), purchase));
+
+		assertThat(ofAnother).isEqualTo(new Cancellation(null, Obstacle.NOT_FOUND));
+		assertTotal("150.00");
 	}
 
 	/** Without the purchase, its refund would leave a balance in favor. */
