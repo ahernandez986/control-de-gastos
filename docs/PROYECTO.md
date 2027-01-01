@@ -487,7 +487,14 @@ Principio: **primero reglas, IA solo cuando hace falta**.
 |---|---|---|
 | Categorizador | El comercio es nuevo | Una categoría de la lista permitida y confianza |
 
-Cada comercio se consulta una sola vez y su respuesta se guarda. Un fallo no cuenta como respuesta: la siguiente compra de ese comercio vuelve a preguntar. **[Propuesto]** Distinguir lo que eligió la IA de lo que eligió el usuario; dónde se guarda se decide en la Fase 6. Si el usuario corrige una categoría, vale para las siguientes compras de ese comercio, que ya no pasa por la IA. **[Propuesto]** Sale de sus propias compras, sin una tabla de reglas: si las borra, se olvida.
+Cada comercio se consulta una sola vez y su respuesta se guarda. Un fallo no cuenta como respuesta: la siguiente compra de ese comercio vuelve a preguntar. **[Propuesto]** Distinguir lo que eligió la IA de lo que eligió el usuario; dónde se guarda se decide en la Fase 6. Si el usuario corrige una categoría, vale para las siguientes compras de ese comercio, que ya no pasa por la IA.
+
+**Categoría por comercio [Decidido]**
+
+- Una compra capturada toma la última categoría que la persona eligió para ese comercio, en cualquier banco y en cualquiera de sus compras, también las hechas a mano. Sin una, suma y queda sin categoría.
+- Gana la elección más reciente, aunque sea en una compra vieja. Quitar la categoría también es elegir. Dejarla vacía en una compra nueva no, ni heredarla.
+- El comercio es el que escribió el banco, normalizado, aunque la persona renombre la compra. En una hecha a mano, el que tiene hoy.
+- Sale de sus propias compras, sin una tabla de reglas: si borra aquellas donde eligió, se olvida. Cambiar una categoría no cambia las demás compras.
 
 **[Decidido]** No hay agente extractor: lo que el parser no reconoce queda `POR_REVISAR` y lo completa el usuario.
 
@@ -541,7 +548,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
 | `ingestion_events` | Origen, texto temporal, datos reconocidos con su autorización, motivo, movimiento asociado, estado y fecha de llegada, de la que salen los 30 días |
-| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
+| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, cuándo la eligió la persona, comercio normalizado, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
 | `transaction_changes` | Historial de ediciones |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
@@ -729,7 +736,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 - [ ] Token de captura, ingesta, parser de Banamex, reenvíos, "Por revisar" y guía de Atajos.
 - [x] Parser de Banorte cuando el primero funcione de principio a fin.
-- [ ] Categoría por comercio, a partir de las compras del usuario, con su índice documentado.
+- [x] Categoría por comercio, a partir de las compras del usuario, con su índice documentado.
 
 ### Fase 6: categorizador con IA
 
