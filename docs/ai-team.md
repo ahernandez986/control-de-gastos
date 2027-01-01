@@ -1084,3 +1084,24 @@ La ruta `POST /api/v1/ingestions` recibe el mensaje con el token de captura, lo 
 | `qa` y `security` | Una copia sin leer seguía pendiente aunque la compra ya estuviera registrada | El reenvío la borra |
 | `qa` y `security` | El reenvío de un texto desconocido creaba otro pendiente | Si es idéntico y trae fecha y hora, se guarda una vez |
 | `qa` | Un monto con miles y sin centavos ni moneda se ignoraba | Ahora cuenta como monto |
+
+### Por revisar (tarea 5.3)
+
+La pantalla "Por revisar" muestra lo que no se pudo registrar solo, para completarlo o descartarlo, e Inicio avisa cuántas compras esperan. Agrega dos rutas y el estado "descartada", sin tablas ni dependencias nuevas. Las decisiones están en el [ADR 0018](adr/0018-recepcion-de-notificaciones.md).
+
+**Decisiones del dueño**, al aprobar la propuesta: el aviso de Inicio va debajo del gasto, y el mensaje del banco se muestra si falta el monto o el comercio.
+
+**Reglas rotas a propósito.** Diecinueve: once en el servidor y ocho en la app. Todas hicieron fallar una prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama. Ninguna halló algo que bloqueara.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` | Después de descartar una y completar otra, seguía el mensaje de la primera | El mensaje se quita al salir de la lista |
+| `qa` | Si la lista no se actualizaba, se perdía la confirmación de lo guardado, y en Inicio, el conteo conocido | Se muestran las dos cosas |
+| `qa` | Faltaban pruebas de letra grande, de completar y descartar a la vez, de una tarjeta desactivada y de una fecha anterior a la cuenta | Agregadas |
+| `security` | El modelo de amenazas no decía que un token de acceso robado permite descartar sin deshacer, ni leer un código de seguridad con monto | Agregado como riesgo restante |
+| `designer` | Sin tarjeta elegida, la fecha reconocida no aparecía marcada y un toque la perdía | Se ofrecen los días que acepte alguna cuenta |
+| `designer` | El formulario no mostraba la terminación, que hace falta para elegir la tarjeta | Muestra el banco y la terminación |
+| `designer` | Con letra grande, el aviso de Inicio le quitaba espacio a "Agregar mi tarjeta", y los botones podían partirse | El aviso se desplaza con el contenido y los botones se apilan |
+| `designer` | "Reintentar" no daba respuesta, y una falla de red mostraba dos errores en Inicio | El botón dice qué hace, VoiceOver anuncia el resultado y queda un solo error |

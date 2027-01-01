@@ -78,6 +78,8 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Por revisar` | Si falta el monto o el comercio, muestra el mensaje del banco, también en el formulario | Sin él, habría que buscar la compra en la app del banco |
 | `Por revisar` | "Completar" abre el formulario de Nueva compra con lo que se reconoció. La tarjeta solo viene elegida si su terminación corresponde a una sola | Poner la última usada registraría la compra en la tarjeta equivocada |
 | `Inicio` | "Por revisar" va debajo del gasto, con cualquier cuenta y también sin cuentas | Explica por qué puede faltar gasto, y lo pendiente todavía no es de ninguna cuenta |
+| `Inicio` | El aviso "Por revisar" es la franja ámbar de siempre con un botón "Revisar", no una fila con flecha | Es la misma forma que los demás avisos de Inicio, y el botón se entiende mejor con letra grande |
+| `Por revisar` | Con letra grande los dos botones se apilan. El formulario muestra arriba el banco y la terminación | Los textos no se parten, y la terminación hace falta para elegir la tarjeta |
 
 **Modo demo.** La franja es permanente. En `Ajustes`, "Modo demo" reemplaza al nombre y el correo, el aviso no muestra fecha de aceptación y no se ofrece borrar la cuenta, porque el demo no usa Google y se borra solo.
 
