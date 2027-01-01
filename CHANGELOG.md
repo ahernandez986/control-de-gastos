@@ -1,5 +1,66 @@
 # Changelog
 
+## [0.20.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.19.0...v0.20.0) (2027-01-01)
+
+
+### Features
+
+* **auth:** create, replace and revoke the capture token ([c570803](https://github.com/ahernandez986/control-de-gastos/commit/c5708030690ab5ea2196de1bd57de4e39a32bc95))
+* **auth:** limit the captures and purge what other modules keep ([afb8684](https://github.com/ahernandez986/control-de-gastos/commit/afb868434a97327eb3d73c4901d0153425881ae6))
+* **ingestion:** list, complete and discard what waits for the person ([701d4af](https://github.com/ahernandez986/control-de-gastos/commit/701d4af70b2c261bbce07d106f6773532439f4d5))
+* **ingestion:** receive notifications and read Banamex purchases ([34633ac](https://github.com/ahernandez986/control-de-gastos/commit/34633ac70612694a966f4ce2d2d8a9ef4b2223d8))
+* **mobile:** add the screen that connects Shortcuts ([53ed195](https://github.com/ahernandez986/control-de-gastos/commit/53ed1957553e954519f585939a986c5f2b913bf7))
+* **mobile:** review the notifications that could not be recorded alone ([f64a039](https://github.com/ahernandez986/control-de-gastos/commit/f64a0390311ea2975249195223eeff2e37a463f1))
+* **mobile:** show the cancelled purchases and the pending cancellations ([fddae97](https://github.com/ahernandez986/control-de-gastos/commit/fddae975e4efad0d66b1db6d421df5c3622d5b4b))
+* read the purchases of Banorte and cancel the ones that Banamex cancels ([6190009](https://github.com/ahernandez986/control-de-gastos/commit/6190009527148ff12c5cb43f8754bf69485ce229))
+* **transactions:** give a captured purchase the category chosen for its merchant ([8a18e7a](https://github.com/ahernandez986/control-de-gastos/commit/8a18e7a3d2e3f77a76b61fe0ac7dcf8bfdbea55c))
+* **transactions:** record purchases that arrive without the person ([6153cb3](https://github.com/ahernandez986/control-de-gastos/commit/6153cb35b89bbbc7f6be71f9d001bb1345ca69ee))
+* **transactions:** record what the person completes from a notification ([e2e5f9c](https://github.com/ahernandez986/control-de-gastos/commit/e2e5f9c9b465cf663765afb57cd1db35cea3a264))
+
+
+### Bug fixes
+
+* **ingestion:** remove more greetings and ignore the old cancellations ([6ba0cfe](https://github.com/ahernandez986/control-de-gastos/commit/6ba0cfe49edd22e5afc8710db345397a57ffdfeb))
+* **mobile:** keep the last result in view and the known date chosen ([7ee1b0e](https://github.com/ahernandez986/control-de-gastos/commit/7ee1b0ebd438d00518b044df2d5fab75cfa16290))
+* **mobile:** protect a token that nobody has copied yet ([4c1d6b4](https://github.com/ahernandez986/control-de-gastos/commit/4c1d6b46e61f01c7f28feb0fd45e5e7fded5b681))
+* **mobile:** say that no token is active, also after revoking one ([3477942](https://github.com/ahernandez986/control-de-gastos/commit/3477942e558a962a3be3c67753f73970ffdca483))
+* **mobile:** say that the bank cancelled the purchase ([0ffb137](https://github.com/ahernandez986/control-de-gastos/commit/0ffb137482a572e28de8111bbe277eb99e12fd83))
+
+
+### Documentation
+
+* describe how the pending notifications are resolved ([ce40f70](https://github.com/ahernandez986/control-de-gastos/commit/ce40f70d1854032b4b407e196bb75561b3a91a86))
+* describe the categories by merchant and measure their index ([0e7ff0a](https://github.com/ahernandez986/control-de-gastos/commit/0e7ff0a191367ae31d9ff2a5059fc24c1e6e00e7))
+* describe the notifications of Banorte and the cancellations ([da3c35b](https://github.com/ahernandez986/control-de-gastos/commit/da3c35b90489e2a0267420a5c8c54dba5562c214))
+* explain how notifications are received and accept ADR 0017 ([0a602e8](https://github.com/ahernandez986/control-de-gastos/commit/0a602e8cf6bb482cc50b3bacdddb1a6b9be61422))
+* explain the capture token and its threats ([0aeebbd](https://github.com/ahernandez986/control-de-gastos/commit/0aeebbd9705ae7ba53c456792eab9ffb0c3e4c5f))
+* plan phase 5 ([25aa966](https://github.com/ahernandez986/control-de-gastos/commit/25aa966cd6102f0f7a113a971027b62c75753e5b))
+* record the reviews of Banorte and the cancellations ([7e1f876](https://github.com/ahernandez986/control-de-gastos/commit/7e1f876478b6bf63be927112773535cdb997657a))
+* record the reviews of the capture token ([9eecb32](https://github.com/ahernandez986/control-de-gastos/commit/9eecb322fdeb2c4853547791aa0ae5ed90c75399))
+* record the reviews of the categories by merchant ([0981073](https://github.com/ahernandez986/control-de-gastos/commit/09810730614699635c801fd65c5dc20a348a013b))
+* record the reviews of the pending notifications ([20b20c1](https://github.com/ahernandez986/control-de-gastos/commit/20b20c108e1c709840c64d21b51a96caf87e460d))
+
+
+### Refactoring
+
+* **ingestion:** name the last part of a notification so that it does not look like a secret ([5d30a91](https://github.com/ahernandez986/control-de-gastos/commit/5d30a9198079275de20f0b629eb122b6ba063e5e))
+* **mobile:** share the confirmation of the identity with Google ([0807010](https://github.com/ahernandez986/control-de-gastos/commit/0807010a5395d506029287adf54fdb29dbcd5637))
+
+
+### Tests
+
+* **auth:** cover the capture token and its attacks ([d908c68](https://github.com/ahernandez986/control-de-gastos/commit/d908c6881e22d2ba66a36ae415bf0a0d00453491))
+* **auth:** keep capturing while a new notice is pending ([1a8d889](https://github.com/ahernandez986/control-de-gastos/commit/1a8d8899afc1be96c79ba6e1b0965ae257c440b0))
+* **ingestion:** cover completing and discarding at the same time ([4828bae](https://github.com/ahernandez986/control-de-gastos/commit/4828bae871fed02c3d2f33253570b18889898a3f))
+* **ingestion:** cover the notifications and their attacks ([6fd5f00](https://github.com/ahernandez986/control-de-gastos/commit/6fd5f004017b4f8e58470f66e8b03b2654ad6cff))
+* **transactions:** check that a cancellation never finds the purchase of another user ([1c49ba7](https://github.com/ahernandez986/control-de-gastos/commit/1c49ba758b8ca5af1f5750dd8e82721d715da87c))
+* **transactions:** cover more ways of choosing a category ([128d71e](https://github.com/ahernandez986/control-de-gastos/commit/128d71e18ed24a67ec285ed498ab006253739b58))
+
+
+### CI
+
+* run the backend tests when the app changes the capture token format ([4bff91b](https://github.com/ahernandez986/control-de-gastos/commit/4bff91b1294aa6a7858c49e7d8ddc65c1fb9ec5d))
+
 ## [0.19.0](https://github.com/ahernandez986/control-de-gastos/compare/v0.18.0...v0.19.0) (2026-12-28)
 
 
