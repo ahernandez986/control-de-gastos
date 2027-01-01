@@ -27,6 +27,12 @@ Atajos manda cada notificación una sola vez y nadie mira la respuesta. Si el se
 - `auth` pide a los demás módulos que borren lo suyo, por la interfaz `ExpiredModuleData`.
 - Una captura válida también dispara la limpieza. Quien solo captura no manda un token de acceso, y su texto duraría de más.
 
+**Lo pendiente lo resuelve la persona**, una sola vez, con su sesión. Completarlo registra un movimiento con las mismas reglas que uno manual, y el identificador de la notificación es el de la solicitud: dos teléfonos registran uno. Descartarlo no registra nada. Repetir lo mismo no cambia nada, y resolverlo de otra forma se rechaza.
+
+- Lo resuelto conserva lo que escribió el banco hasta la limpieza de los 30 días, para que un reenvío no lo reviva. Un texto idéntico, con fecha y hora, cuenta como reenvío aunque nadie lo haya entendido.
+- Si la persona lo resuelve mientras se interpreta, gana la persona.
+- El texto original solo se entrega si falta el monto o el comercio, y nunca después de 30 días, aunque la limpieza no haya corrido.
+
 **Límites**, que se suman a los del [ADR 0007](0007-limites-en-memoria.md):
 
 | Por IP | Global | Por token | Guardadas por usuario |
@@ -45,6 +51,7 @@ Atajos manda cada notificación una sola vez y nadie mira la respuesta. Si el se
 - Una compra registrada a mano y también por Atajos queda dos veces.
 - Al llegar a un límite, la notificación se pierde, porque Atajos no la repite.
 - Un reenvío después de 30 días se registra otra vez.
+- Completar o descartar no se puede deshacer. Lo completado se edita o se borra como cualquier movimiento.
 - Un aviso de privacidad que cambie la captura debe impedirla hasta que se acepte. Hoy ninguno la cambia, así que no hay código para eso: se agrega con ese aviso.
 
 ## Cuándo revisarla
