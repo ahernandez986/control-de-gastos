@@ -1930,7 +1930,7 @@ components:
       properties:
         source:
           type: string
-          enum: [BANAMEX_APP]
+          enum: [BANAMEX_APP, BANORTE_APP]
           description: Application that showed the notification.
         body:
           type: string
@@ -1944,7 +1944,7 @@ components:
           type: string
           enum: [RECORDED, PENDING, IGNORED]
           description: >-
-            RECORDED, there is a purchase. PENDING, it was stored and waits for the person. IGNORED, nothing was
+            RECORDED, there is a purchase, or the only one that matched a cancellation is cancelled. PENDING, it was stored and waits for the person. IGNORED, nothing was
             kept, or the person had already discarded it.
     PendingNotificationList:
       type: object
@@ -1959,7 +1959,7 @@ components:
           description: How many have no known amount.
           minimum: 0
         knownAmount:
-          description: What the ones with a known amount add up to.
+          description: What the purchases with a known amount add up to, without the cancellations.
           allOf:
             - $ref: '#/components/schemas/TransactionTotal'
         notifications:
@@ -1970,14 +1970,18 @@ components:
     PendingNotification:
       type: object
       description: With what was recognized.
-      required: [id, source, reason, receivedAt]
+      required: [id, source, type, reason, receivedAt]
       properties:
         id:
           type: string
           format: uuid
         source:
           type: string
-          enum: [BANAMEX_APP]
+          enum: [BANAMEX_APP, BANORTE_APP]
+        type:
+          description: What it would be completed as. REFUND if the bank says that it cancelled a purchase.
+          allOf:
+            - $ref: '#/components/schemas/TransactionType'
         reason:
           type: string
           description: Why it could not be recorded alone.
@@ -1991,6 +1995,10 @@ components:
             - POSSIBLE_WITHDRAWAL
             - INVALID_DATA
             - DAILY_LIMIT_REACHED
+            - MISSING_TIME
+            - PURCHASE_NOT_FOUND
+            - SEVERAL_PURCHASES
+            - PURCHASE_WITH_REFUNDS
         ending:
           $ref: '#/components/schemas/CardEnding'
         merchant:
@@ -2487,7 +2495,7 @@ components:
       minimum: 1
     Transaction:
       type: object
-      required: [id, version, type, accountId, amount, merchant, date, periodNumber, movedByHand]
+      required: [id, version, type, accountId, amount, merchant, date, status, periodNumber, movedByHand]
       properties:
         id:
           type: string
@@ -2517,6 +2525,11 @@ components:
           description: In a refund with a purchase, the one that the purchase has now.
           allOf:
             - $ref: '#/components/schemas/Category'
+        status:
+          type: string
+          description: >-
+            CANCELLED if the bank cancelled the purchase. It is in no total, and it can only be seen or deleted.
+          enum: [CONFIRMED, CANCELLED]
         periodNumber:
           type: integer
           description: The period of the account that it counts in.
@@ -2884,7 +2897,7 @@ components:
             $ref: '#/components/schemas/LinkedTransaction'
         refundable:
           type: string
-          description: What is left to refund of a purchase, in pesos. Absent in a refund.
+          description: What is left to refund of a purchase, in pesos. Absent in a refund or a cancelled purchase.
           pattern: '^(0|[1-9][0-9]{0,6})\.[0-9]{2}$'
         transaction:
           $ref: '#/components/schemas/Transaction'
@@ -2903,7 +2916,7 @@ components:
           type: array
           description: >-
             The terms that the purchase can have, the shortest first, without the ones that leave an installment
-            below one cent. Absent in a refund.
+            below one cent. Absent in a refund or a cancelled purchase.
           maxItems: 6
           items:
             $ref: '#/components/schemas/InstallmentOption'
@@ -2998,6 +3011,7 @@ components:
             - /problems/purchase-has-refunds
             - /problems/not-near-confirmed-cutoff
             - /problems/installments-too-small
+            - /problems/purchase-cancelled
         title:
           type: string
         status:
@@ -3035,6 +3049,7 @@ components:
             - /problems/demo-limit-reached
             - /problems/refund-exceeds-purchase
             - /problems/refund-before-purchase
+            - /problems/purchase-cancelled
         title:
           type: string
         status:

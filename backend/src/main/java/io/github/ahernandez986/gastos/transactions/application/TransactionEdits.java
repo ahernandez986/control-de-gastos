@@ -63,7 +63,7 @@ public class TransactionEdits {
 	 */
 	@Transactional
 	public Detail edit(Target target, Movement edited) {
-		Stored stored = lock(target);
+		Stored stored = lockToChange(target);
 		stored.kind().check(edited);
 		UUID userId = target.userId();
 		List<FieldChange> changes = stored.movement().changesTo(edited);
@@ -84,7 +84,7 @@ public class TransactionEdits {
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), edited,
 				stored.kind().linked() ? stored.category() : edited.category(),
 				sameAccount && stored.movement().date().equals(edited.date()) ? stored.movedToPeriod() : null,
-				stored.installments(), stored.createdAt());
+				stored.installments(), stored.createdAt(), false);
 		transactions.update(userId, changed, changes, now);
 		return views.detail(userId, changed, today);
 	}
@@ -96,7 +96,7 @@ public class TransactionEdits {
 	 */
 	@Transactional
 	public Detail move(Target target, boolean moved) {
-		Stored stored = lock(target);
+		Stored stored = lockToChange(target);
 		UUID userId = target.userId();
 		Instant now = clock.instant();
 		LocalDate today = LocalDate.ofInstant(now, MovementRules.ZONE);
@@ -108,7 +108,7 @@ public class TransactionEdits {
 			throw new TransactionConflictException(Reason.NOT_NEAR_CONFIRMED_CUTOFF);
 		}
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
-				stored.category(), next, stored.installments(), stored.createdAt());
+				stored.category(), next, stored.installments(), stored.createdAt(), false);
 		transactions.update(userId, changed, List.of(), now);
 		return views.detail(userId, changed, today);
 	}
@@ -122,7 +122,7 @@ public class TransactionEdits {
 	@Transactional
 	public Detail spread(Target target, Integer months) {
 		InvalidMovementException.require(months == null || InstallmentPlan.TERMS.contains(months));
-		Stored stored = lock(target);
+		Stored stored = lockToChange(target);
 		InvalidMovementException.require(stored.kind().type() == Kind.Type.PURCHASE);
 		UUID userId = target.userId();
 		Instant now = clock.instant();
@@ -132,7 +132,7 @@ public class TransactionEdits {
 		}
 		requirePossible(stored.movement(), months);
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
-				stored.category(), stored.movedToPeriod(), months, stored.createdAt());
+				stored.category(), stored.movedToPeriod(), months, stored.createdAt(), false);
 		transactions.update(userId, changed, List.of(), now);
 		return views.detail(userId, changed, today);
 	}
@@ -152,6 +152,15 @@ public class TransactionEdits {
 		Stored stored = lock(target);
 		refunds.checkDeletion(target.userId(), stored);
 		transactions.delete(target.userId(), stored.id());
+	}
+
+	/** A cancelled purchase can only be seen or deleted. */
+	private Stored lockToChange(Target target) {
+		Stored stored = lock(target);
+		if (stored.cancelled()) {
+			throw new TransactionConflictException(Reason.PURCHASE_CANCELLED);
+		}
+		return stored;
 	}
 
 	private Stored lock(Target target) {

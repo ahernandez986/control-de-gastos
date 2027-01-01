@@ -78,9 +78,10 @@ class PendingTests extends CreditAccountApi {
 		assertThat(items(list).getFirst()).as("the newest first")
 			.containsEntry("reason", "UNKNOWN_TEXT")
 			.containsEntry("text", "Cargo raro por $80.00 en TIENDA ROJA")
-			.containsOnlyKeys("id", "source", "reason", "text", "receivedAt");
+			.containsOnlyKeys("id", "source", "type", "reason", "text", "receivedAt");
 		assertThat(items(list).getLast()).containsEntry("reason", "UNKNOWN_CARD")
 			.containsEntry("source", "BANAMEX_APP")
+			.containsEntry("type", "PURCHASE")
 			.containsEntry("ending", "999")
 			.containsEntry("merchant", "TIENDA AZUL")
 			.containsEntry("amount", "150.00")
@@ -118,7 +119,7 @@ class PendingTests extends CreditAccountApi {
 		assertThat(items(pending()).getFirst()).containsKey("text");
 
 		clock.stopAt(expires);
-		assertThat(items(pending()).getFirst()).containsOnlyKeys("id", "source", "reason", "receivedAt");
+		assertThat(items(pending()).getFirst()).containsOnlyKeys("id", "source", "type", "reason", "receivedAt");
 		purgeAt(expires);
 		assertThat(items(pending())).hasSize(1);
 

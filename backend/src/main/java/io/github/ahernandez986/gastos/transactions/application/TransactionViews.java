@@ -113,10 +113,10 @@ public class TransactionViews {
 	 * @param move what the person can do with its period, or null if nothing
 	 * @param purchase the one of a refund, or null if it has none
 	 * @param refunds the ones of a purchase, the newest first
-	 * @param refundable what is left to refund of a purchase, or null in a refund
+	 * @param refundable what is left to refund of a purchase, or null in a refund or a cancelled one
 	 * @param changes the newest first
-	 * @param options the terms that a purchase can have, or null in a refund
-	 * @param progress null if it is not in installments
+	 * @param options the terms that a purchase can have, or null in a refund or a cancelled one
+	 * @param progress null if it is not in installments, or it is cancelled
 	 * @param counted as in {@link Page}
 	 */
 	public record Detail(Stored transaction, AccountPeriod period, Move move, Stored purchase, List<Stored> refunds,
@@ -194,6 +194,11 @@ public class TransactionViews {
 	Detail detail(UUID userId, Stored stored, LocalDate today) {
 		boolean refund = stored.kind().type() == Kind.Type.REFUND;
 		List<Stored> found = refund ? List.of() : transactions.refundsOf(userId, stored.id());
+		if (stored.cancelled()) {
+			// Nothing else can be done with it.
+			return new Detail(stored, rules.periodOf(userId, stored, today), null, null, List.of(), null,
+					transactions.changesOf(userId, stored.id()), null, null, Map.of());
+		}
 		BigDecimal refundable = refund ? null
 				: new PurchaseRefunds(stored.movement(), found.stream().map(Stored::movement).toList()).refundable();
 		AccountPeriod period = rules.periodOf(userId, stored, today);

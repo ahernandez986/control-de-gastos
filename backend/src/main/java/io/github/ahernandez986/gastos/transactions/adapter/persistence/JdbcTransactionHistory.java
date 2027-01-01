@@ -52,7 +52,7 @@ class JdbcTransactionHistory implements TransactionHistory {
 		List<LastUse> uses = jdbc.sql("""
 				SELECT t.account_id, t.card_id,
 				       coalesce(sum(CASE t.type WHEN 'REFUND' THEN -t.amount ELSE t.amount END)
-				                FILTER (WHERE t.installments IS NULL AND bought.installments IS NULL
+				                FILTER (WHERE t.status = 'CONFIRMED' AND t.installments IS NULL AND bought.installments IS NULL
 				                        AND (t.moved_to_period = p.period OR (t.moved_to_period IS NULL
 				                               AND t.date BETWEEN p.first_day AND p.last_day))), 0) AS spent
 				FROM transactions t

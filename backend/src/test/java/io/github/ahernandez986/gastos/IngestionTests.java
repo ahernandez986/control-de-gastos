@@ -308,7 +308,7 @@ class IngestionTests extends CreditAccountApi {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "Compra RECHAZADA de $150.00", "Compra por USD 20 en TIENDA AZUL",
-			"CANCELADA compra por $ 150.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL el 23/12/2026 02:00:00 PM" })
+			"CANCELADA compra por $ 150.00 en TIENDA AZUL" })
 	void anUnknownTextWaits(String text) throws Exception {
 		assertResult("PENDING", text);
 
@@ -453,7 +453,7 @@ class IngestionTests extends CreditAccountApi {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "", "{", "[]", "{}", "{\"source\":\"BANAMEX_APP\"}", "{\"body\":\"texto privado $5\"}",
-			"{\"source\":\"BANORTE_APP\",\"body\":\"texto privado $5\"}", "{\"source\":0,\"body\":\"texto privado $5\"}",
+			"{\"source\":\"WALLET\",\"body\":\"texto privado $5\"}", "{\"source\":0,\"body\":\"texto privado $5\"}",
 			"{\"source\":\"BANAMEX_APP\",\"body\":{\"texto\":\"texto privado $5\"}}" })
 	void aWrongRequestIsRejectedWithoutRepeatingIt(String request, CapturedOutput output) throws Exception {
 		HttpResponse<String> response = app().post(LoginFlow.INGESTIONS, request, token);

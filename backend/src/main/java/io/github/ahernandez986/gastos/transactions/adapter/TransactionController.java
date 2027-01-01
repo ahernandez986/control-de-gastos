@@ -128,10 +128,16 @@ class TransactionController {
 
 	}
 
+	enum Status {
+
+		CONFIRMED, CANCELLED
+
+	}
+
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	record Transaction(UUID id, int version, Kind.Type type, UUID purchaseId, UUID accountId, UUID cardId,
-			String amount, String merchant, LocalDate date, Category category, int periodNumber,
+			String amount, String merchant, LocalDate date, Category category, Status status, int periodNumber,
 			boolean movedByHand, Integer installments, String counted) {
 
 		static Transaction of(Stored stored, int periodNumber) {
@@ -144,7 +150,7 @@ class TransactionController {
 			return new Transaction(stored.id(), stored.version(), stored.kind().type(), stored.kind().purchaseId(),
 					movement.accountId(), movement.cardId(),
 					movement.amount().toPlainString(), movement.merchant().value(), movement.date(), stored.category(),
-					periodNumber, stored.movedToPeriod() != null, stored.installments(),
+					stored.cancelled() ? Status.CANCELLED : Status.CONFIRMED, periodNumber, stored.movedToPeriod() != null, stored.installments(),
 					counted.containsKey(stored.id()) ? counted.get(stored.id()).toPlainString() : null);
 		}
 
@@ -458,6 +464,7 @@ class TransactionController {
 			case PURCHASE_HAS_REFUNDS -> "/problems/purchase-has-refunds";
 			case NOT_NEAR_CONFIRMED_CUTOFF -> "/problems/not-near-confirmed-cutoff";
 			case MOVED_TO_FUTURE_PERIOD -> "/problems/moved-to-future-period";
+			case PURCHASE_CANCELLED -> "/problems/purchase-cancelled";
 			case INSTALLMENTS_TOO_SMALL -> "/problems/installments-too-small";
 		});
 	}

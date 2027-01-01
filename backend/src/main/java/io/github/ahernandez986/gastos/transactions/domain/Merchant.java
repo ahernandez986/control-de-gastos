@@ -1,6 +1,7 @@
 package io.github.ahernandez986.gastos.transactions.domain;
 
 import java.text.Normalizer;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException.Reason;
@@ -31,6 +32,15 @@ public record Merchant(String value) {
 		if (digits(value) >= CARD_NUMBER_DIGITS) {
 			throw new InvalidMovementException(Reason.MERCHANT_NOT_ALLOWED);
 		}
+	}
+
+	/** So that the same store written in two ways is equal: without accents, lowercase or repeated spaces. */
+	public static String normalized(String name) {
+		return Normalizer.normalize(name, Normalizer.Form.NFKD)
+			.replaceAll("\\p{M}+", "")
+			.strip()
+			.replaceAll("\\s+", " ")
+			.toUpperCase(Locale.ROOT);
 	}
 
 	/** Of any alphabet or style, such as the full-width ones, and whatever is between them. */

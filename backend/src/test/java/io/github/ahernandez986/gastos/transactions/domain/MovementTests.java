@@ -51,6 +51,12 @@ class MovementTests {
 		assertRejected(() -> new Merchant(name), Reason.MERCHANT_NOT_ALLOWED);
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "CAFE EL NINO", " Café  El\tNiño ", "café el niño", "ＣＡＦＥ EL NIÑO" })
+	void theSameStoreWrittenInAnotherWayIsEqual(String name) {
+		assertThat(Merchant.normalized(name)).isEqualTo("CAFE EL NINO");
+	}
+
 	@Test
 	void twelveDigitsAreNotACardNumber() {
 		assertThat(new Merchant("123456789012").value()).hasSize(12);

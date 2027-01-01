@@ -8,7 +8,9 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +19,7 @@ import io.github.ahernandez986.gastos.ingestion.application.PendingNotifications
 import io.github.ahernandez986.gastos.ingestion.domain.NotificationText;
 import io.github.ahernandez986.gastos.ingestion.domain.PendingNotification;
 import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice;
+import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice.Type;
 import io.github.ahernandez986.gastos.ingestion.domain.Reason;
 import io.github.ahernandez986.gastos.ingestion.domain.Source;
 import io.github.ahernandez986.gastos.ingestion.domain.Status;
@@ -58,9 +61,12 @@ class JdbcIngestionStore implements IngestionStore {
 			.single();
 	}
 
-	/** The index ingestion_events_same_purchase_idx has the same columns. */
+	/** The indexes ingestion_events_same_purchase_idx and ingestion_events_same_moment_idx have the same columns. */
 	@Override
 	public Optional<Status> samePurchase(UUID userId, UUID id, Source source, PurchaseNotice notice) {
+		if (notice.authorization() == null) {
+			return sameMoment(userId, id, source, notice);
+		}
 		return jdbc.sql("""
 				SELECT status FROM ingestion_events
 				WHERE user_id = :userId AND id <> :id AND source = :source AND ending = :ending
@@ -76,6 +82,44 @@ class JdbcIngestionStore implements IngestionStore {
 			.param("day", notice.operatedAt().toLocalDate())
 			.query(Status.class)
 			.optional();
+	}
+
+	/** A merchant that was not allowed is not there to compare it. */
+	private Optional<Status> sameMoment(UUID userId, UUID id, Source source, PurchaseNotice notice) {
+		return jdbc.sql("""
+				SELECT status FROM ingestion_events
+				WHERE user_id = :userId AND id <> :id AND source = :source AND type = :type AND ending = :ending
+				  AND (merchant = :merchant OR merchant IS NULL) AND amount = :amount
+				  AND operated_at = CAST(:operatedAt AS TIMESTAMP)
+				LIMIT 1
+				""")
+			.param("userId", userId)
+			.param("id", id)
+			.param("source", source.name())
+			.param("type", notice.type().name())
+			.param("ending", notice.ending())
+			.param("merchant", notice.merchant())
+			.param("amount", notice.amount())
+			.param("operatedAt", notice.operatedAt())
+			.query(Status.class)
+			.optional();
+	}
+
+	@Override
+	public Map<UUID, String> merchantsOf(UUID userId, Source source, BigDecimal amount) {
+		Map<UUID, String> merchants = new HashMap<>();
+		jdbc.sql("""
+				SELECT transaction_id, merchant FROM ingestion_events
+				WHERE user_id = :userId AND source = :source AND status = 'RECORDED' AND type = 'PURCHASE'
+				  AND amount = :amount AND merchant IS NOT NULL
+				""")
+			.param("userId", userId)
+			.param("source", source.name())
+			.param("amount", amount)
+			.query(row -> {
+				merchants.put(row.getObject("transaction_id", UUID.class), row.getString("merchant"));
+			});
+		return merchants;
 	}
 
 	@Override
@@ -129,13 +173,14 @@ class JdbcIngestionStore implements IngestionStore {
 	private StatementSpec update(UUID userId, UUID id, PurchaseNotice notice, String merchant) {
 		return jdbc.sql("""
 				UPDATE ingestion_events
-				SET status = :status, reason = :reason, transaction_id = CAST(:transactionId AS UUID), ending = :ending,
+				SET status = :status, reason = :reason, transaction_id = CAST(:transactionId AS UUID), type = :type, ending = :ending,
 				    merchant = :merchant, amount = CAST(:amount AS NUMERIC), operated_at = CAST(:operatedAt AS TIMESTAMP),
 				    bank_authorization = :authorization
 				WHERE user_id = :userId AND id = :id
 				""")
 			.param("userId", userId)
 			.param("id", id)
+			.param("type", (notice == null ? Type.PURCHASE : notice.type()).name())
 			.param("ending", notice == null ? null : notice.ending())
 			.param("merchant", merchant)
 			.param("amount", notice == null ? null : notice.amount())
@@ -178,10 +223,10 @@ class JdbcIngestionStore implements IngestionStore {
 	@Override
 	public Pending pending(UUID userId, Instant textsAfter, int maximum) {
 		return jdbc.sql("""
-				SELECT id, source, reason, ending, merchant, amount, operated_at, created_at,
+				SELECT id, source, type, reason, ending, merchant, amount, operated_at, created_at,
 				       CASE WHEN (merchant IS NULL OR amount IS NULL) AND created_at > :textsAfter THEN text END AS text,
 				       count(*) OVER () AS total, count(amount) OVER () AS with_amount,
-				       coalesce(sum(amount) OVER (), 0.00) AS known_amount
+				       coalesce(sum(amount) FILTER (WHERE type = 'PURCHASE') OVER (), 0.00) AS known_amount
 				FROM ingestion_events
 				WHERE user_id = :userId AND status = 'PENDING'
 				ORDER BY created_at DESC, id
@@ -203,7 +248,7 @@ class JdbcIngestionStore implements IngestionStore {
 			withAmount = rows.getInt("with_amount");
 			knownAmount = rows.getBigDecimal("known_amount");
 			latest.add(new PendingNotification(rows.getObject("id", UUID.class), Source.valueOf(rows.getString("source")),
-					Reason.valueOf(rows.getString("reason")), rows.getString("ending"), rows.getString("merchant"),
+					Type.valueOf(rows.getString("type")), Reason.valueOf(rows.getString("reason")), rows.getString("ending"), rows.getString("merchant"),
 					rows.getBigDecimal("amount"), rows.getObject("operated_at", LocalDateTime.class),
 					rows.getString("text"), rows.getObject("created_at", OffsetDateTime.class).toInstant()));
 		}

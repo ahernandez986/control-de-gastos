@@ -86,7 +86,7 @@ public class RecordTransaction {
 			throw new TransactionConflictException(Reason.DAILY_LIMIT_REACHED);
 		}
 		Stored recorded = new Stored(UUID.randomUUID(), 1, kind, movement,
-				purchase == null ? movement.category() : purchase.category(), null, null, now);
+				purchase == null ? movement.category() : purchase.category(), null, null, now, false);
 		transactions.add(userId, requestId, recorded);
 		return new Recorded(recorded, period, true);
 	}

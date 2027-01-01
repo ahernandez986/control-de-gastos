@@ -193,7 +193,7 @@ export type Notification = {
     /**
      * Application that showed the notification.
      */
-    source: 'BANAMEX_APP';
+    source: 'BANAMEX_APP' | 'BANORTE_APP';
     /**
      * Message of the notification, as the phone received it.
      */
@@ -202,7 +202,7 @@ export type Notification = {
 
 export type NotificationResult = {
     /**
-     * RECORDED, there is a purchase. PENDING, it was stored and waits for the person. IGNORED, nothing was kept, or the person had already discarded it.
+     * RECORDED, there is a purchase, or the only one that matched a cancellation is cancelled. PENDING, it was stored and waits for the person. IGNORED, nothing was kept, or the person had already discarded it.
      */
     result: 'RECORDED' | 'PENDING' | 'IGNORED';
 };
@@ -217,7 +217,7 @@ export type PendingNotificationList = {
      */
     withoutAmount: number;
     /**
-     * What the ones with a known amount add up to.
+     * What the purchases with a known amount add up to, without the cancellations.
      */
     knownAmount: TransactionTotal;
     notifications: Array<PendingNotification>;
@@ -228,11 +228,15 @@ export type PendingNotificationList = {
  */
 export type PendingNotification = {
     id: string;
-    source: 'BANAMEX_APP';
+    source: 'BANAMEX_APP' | 'BANORTE_APP';
+    /**
+     * What it would be completed as. REFUND if the bank says that it cancelled a purchase.
+     */
+    type: TransactionType;
     /**
      * Why it could not be recorded alone.
      */
-    reason: 'NOT_READ' | 'UNKNOWN_TEXT' | 'UNKNOWN_CARD' | 'SEVERAL_CARDS' | 'ACCOUNT_ARCHIVED' | 'DATE_OUT_OF_RANGE' | 'POSSIBLE_WITHDRAWAL' | 'INVALID_DATA' | 'DAILY_LIMIT_REACHED';
+    reason: 'NOT_READ' | 'UNKNOWN_TEXT' | 'UNKNOWN_CARD' | 'SEVERAL_CARDS' | 'ACCOUNT_ARCHIVED' | 'DATE_OUT_OF_RANGE' | 'POSSIBLE_WITHDRAWAL' | 'INVALID_DATA' | 'DAILY_LIMIT_REACHED' | 'MISSING_TIME' | 'PURCHASE_NOT_FOUND' | 'SEVERAL_PURCHASES' | 'PURCHASE_WITH_REFUNDS';
     ending?: CardEnding;
     merchant?: string;
     amount?: TransactionAmount;
@@ -594,6 +598,10 @@ export type Transaction = {
      */
     category?: Category;
     /**
+     * CANCELLED if the bank cancelled the purchase. It is in no total, and it can only be seen or deleted.
+     */
+    status: 'CONFIRMED' | 'CANCELLED';
+    /**
      * The period of the account that it counts in.
      */
     periodNumber: number;
@@ -886,7 +894,7 @@ export type TransactionDetail = {
      */
     refunds: Array<LinkedTransaction>;
     /**
-     * What is left to refund of a purchase, in pesos. Absent in a refund.
+     * What is left to refund of a purchase, in pesos. Absent in a refund or a cancelled purchase.
      */
     refundable?: string;
     transaction: Transaction;
@@ -900,7 +908,7 @@ export type TransactionDetail = {
      */
     changes: Array<TransactionChange>;
     /**
-     * The terms that the purchase can have, the shortest first, without the ones that leave an installment below one cent. Absent in a refund.
+     * The terms that the purchase can have, the shortest first, without the ones that leave an installment below one cent. Absent in a refund or a cancelled purchase.
      */
     installmentOptions?: Array<InstallmentOption>;
     /**
@@ -955,7 +963,7 @@ export type CutoffConflictProblem = {
 };
 
 export type TransactionChangeProblem = {
-    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds' | '/problems/not-near-confirmed-cutoff' | '/problems/installments-too-small';
+    type: '/problems/transaction-changed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-edit-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-has-refunds' | '/problems/not-near-confirmed-cutoff' | '/problems/installments-too-small' | '/problems/purchase-cancelled';
     title: string;
     status: number;
     detail?: string;
@@ -971,7 +979,7 @@ export type InvalidTransactionProblem = {
 };
 
 export type TransactionConflictProblem = {
-    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/demo-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase';
+    type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/demo-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase' | '/problems/purchase-cancelled';
     title: string;
     status: number;
     detail?: string;

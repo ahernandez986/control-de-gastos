@@ -394,7 +394,7 @@ class AuthSchemaTests {
 			"login_codes, 'id user_id session_id? purpose code_hash code_challenge redirect_uri privacy_notice_version? expires_at used_at?'",
 			"reauthentication_requests, 'id user_id session_id request_hash code_challenge redirect_uri state nonce_hash? expires_at used_at?'",
 			"reauthentication_permissions, 'id user_id session_id permission_hash expires_at used_at?'",
-			"ingestion_events, 'id user_id source status reason? text? ending? merchant? amount? operated_at? bank_authorization? transaction_id? created_at'",
+			"ingestion_events, 'id user_id source type status reason? text? ending? merchant? amount? operated_at? bank_authorization? transaction_id? created_at'",
 			"ingestion_tokens, 'user_id token_hash device_name created_at last_used_at?'",
 			"security_events, 'id user_id? session_id? type device_name? occurred_at'" })
 	void tablesHaveOnlyTheseColumns(String table, String columns) {

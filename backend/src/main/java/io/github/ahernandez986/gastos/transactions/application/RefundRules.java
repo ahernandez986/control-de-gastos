@@ -42,6 +42,9 @@ class RefundRules {
 	/** @param purchase the one of the refund, or null if it has none */
 	void checkNew(UUID userId, Stored purchase, Movement refund) {
 		if (purchase != null) {
+			if (purchase.cancelled()) {
+				throw new TransactionConflictException(Reason.PURCHASE_CANCELLED);
+			}
 			check(purchase.movement(), Stream.concat(refundsOf(userId, purchase), Stream.of(refund)).toList());
 		}
 	}
