@@ -24,6 +24,7 @@ export const ROUTES = {
   captureToken: 'GET /api/v1/ingestion-tokens',
   createCaptureToken: 'POST /api/v1/ingestion-tokens',
   revokeCaptureToken: 'DELETE /api/v1/ingestion-tokens',
+  pending: 'GET /api/v1/ingestions',
   reauth: 'POST /api/v1/auth/reauth',
   reauthExchange: 'POST /api/v1/auth/reauth/exchange',
 } as const;

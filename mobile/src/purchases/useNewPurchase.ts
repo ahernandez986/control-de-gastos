@@ -1,8 +1,14 @@
 import * as Crypto from 'expo-crypto';
 import { useCallback, useRef, useState } from 'react';
 
-import { callApi } from '../api/callApi';
-import { createTransaction, type NewTransaction, type Transaction, type TransactionType } from '../api/generated';
+import { callApi, type ApiResult } from '../api/callApi';
+import {
+  createTransaction,
+  reviewNotification,
+  type NewTransaction,
+  type Transaction,
+  type TransactionType,
+} from '../api/generated';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
 import { announce } from '../ui/useAnnouncement';
@@ -22,6 +28,8 @@ const NO_ANSWER = 'El servidor no respondió, así que no sabemos si se guardó.
 const FAILED = 'El servidor falló, así que no sabemos si se guardó. Inténtalo de nuevo: no se duplicará.';
 const notSaved = (noun: string) => `El servidor no pudo guardar la ${noun}. Inténtalo de nuevo en unos minutos.`;
 const UNKNOWN = 'Esa cuenta o tarjeta ya no existe. Elige otra.';
+const UNKNOWN_NOTIFICATION =
+  'Esa cuenta o tarjeta ya no existe, o la notificación ya no está por revisar. Elige otra tarjeta o regresa a la lista.';
 
 const PROBLEMS: Record<string, string> = {
   '/problems/daily-limit-reached': 'Ya registraste 200 movimientos hoy, que es el máximo. Continúa mañana.',
@@ -30,6 +38,8 @@ const PROBLEMS: Record<string, string> = {
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
   ...REFUND_PROBLEMS,
 };
+
+export const ALREADY_REVIEWED = '/problems/notification-already-reviewed';
 
 /** The accounts are still as this phone knows them. */
 const LIMITS = ['/problems/daily-limit-reached', '/problems/demo-limit-reached'];
@@ -40,9 +50,9 @@ const LINKED_PROBLEMS: Record<string, string> = {
 };
 const PURCHASE_CHANGED = 'La compra cambió en otro dispositivo. Revisa la tarjeta e inténtalo de nuevo.';
 
-interface Callbacks {
-  /** Runs once, when the server confirms it. */
-  onSaved: (purchase: Transaction) => void;
+interface Callbacks<T> {
+  /** Runs once, when the server confirms it. `sent` is what the person wrote. */
+  onSaved: (answer: T, sent: NewTransaction) => void;
   /** The accounts are not as this phone thought. */
   onOutdated: () => void;
 }
@@ -55,7 +65,40 @@ interface Start {
 const NEW_PURCHASE: Start = { form: EMPTY_PURCHASE, kind: { type: 'PURCHASE' } };
 
 /** Records a purchase or a refund. `start` is what the form has when it opens. */
-export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Callbacks, start = NEW_PURCHASE) {
+export function useNewPurchase({ client }: Session, callbacks: Callbacks<Transaction>, start = NEW_PURCHASE) {
+  const send = useCallback(
+    (body: NewTransaction) =>
+      callApi((signal) => createTransaction({ client, body, signal }), SESSION_TIMEOUT_MS),
+    [client],
+  );
+  return useMovementForm(send, callbacks, start, UNKNOWN);
+}
+
+/** Completes a notification that waits. Its identifier, and not the one of the form, keeps it from being recorded twice. */
+export function useCompletion({ client }: Session, notificationId: string, callbacks: Callbacks<unknown>, form: PurchaseForm) {
+  const send = useCallback(
+    ({ requestId: _, purchaseId: __, ...transaction }: NewTransaction) =>
+      callApi<unknown>(
+        (signal) =>
+          reviewNotification({
+            client,
+            path: { ingestionId: notificationId },
+            body: { action: 'COMPLETE', transaction },
+            signal,
+          }),
+        SESSION_TIMEOUT_MS,
+      ),
+    [client, notificationId],
+  );
+  return useMovementForm(send, callbacks, { form, kind: { type: 'PURCHASE' } }, UNKNOWN_NOTIFICATION);
+}
+
+function useMovementForm<T>(
+  send: (body: NewTransaction) => Promise<ApiResult<T>>,
+  { onSaved, onOutdated }: Callbacks<T>,
+  start: Start,
+  unknown: string,
+) {
   const [form, setForm] = useState<PurchaseForm>(start.form);
   const [kind, setKind] = useState<Kind>(start.kind);
   const [errors, setErrors] = useState<PurchaseErrors>({});
@@ -63,6 +106,8 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
   const [saving, setSaving] = useState(false);
   /** What an earlier attempt recorded, or null if it is not certain which one. Undefined if none did. */
   const [recorded, setRecorded] = useState<NewTransaction | null | undefined>();
+  /** Someone completed or discarded the notification before. */
+  const [reviewed, setReviewed] = useState(false);
   /** The same for every attempt, so that a retry does not record another purchase. */
   const [requestId] = useState(() => Crypto.randomUUID());
   const busy = useRef(false);
@@ -109,11 +154,11 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
       // A retry sends the same, also after midnight or a purchase from another phone.
       setForm((current) => ({ ...current, payment, date }));
       const body = toRequest(form, payment, date, requestId, kind);
-      const result = await callApi((signal) => createTransaction({ client, body, signal }), SESSION_TIMEOUT_MS);
+      const result = await send(body);
       busy.current = false;
       setSaving(false);
       if (result.kind === 'ok') {
-        onSaved(result.data);
+        onSaved(result.data, body);
         return;
       }
       const type = result.kind === 'error' ? (result.type ?? '') : '';
@@ -125,11 +170,13 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
       } else if (type === '/problems/transaction-already-created') {
         const attempts = new Set(unanswered.current.map((attempt) => JSON.stringify(attempt)));
         setRecorded(attempts.size === 1 ? unanswered.current[0]! : null);
+      } else if (type === ALREADY_REVIEWED) {
+        setReviewed(true);
       } else if (type === '/problems/merchant-not-allowed') {
         setErrors({ merchant: MERCHANT_NOT_ALLOWED });
         setMessage({ text: MERCHANT_NOT_ALLOWED, failed: true });
       } else if (result.status === 404) {
-        setMessage({ text: UNKNOWN, failed: true });
+        setMessage({ text: unknown, failed: true });
         onOutdated();
       } else if (kind.purchaseId && result.status === 400) {
         // It is now in another account.
@@ -143,8 +190,8 @@ export function useNewPurchase({ client }: Session, { onSaved, onOutdated }: Cal
         }
       }
     },
-    [client, form, kind, message, onOutdated, onSaved, requestId],
+    [form, kind, message, onOutdated, onSaved, requestId, send, unknown],
   );
 
-  return { form, type: kind.type, change, changeType, errors, message, saving, recorded, uncertain, save };
+  return { form, type: kind.type, change, changeType, errors, message, saving, recorded, reviewed, uncertain, save };
 }

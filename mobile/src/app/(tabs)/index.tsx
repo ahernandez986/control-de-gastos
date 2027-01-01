@@ -19,6 +19,7 @@ export default function Home() {
       onAccount={(id) => router.setParams({ accountId: id })}
       onAddAccount={() => router.push('/new-account')}
       onCards={() => router.navigate('/cards')}
+      onPending={() => router.navigate('/pending')}
       onTransaction={(id) => router.navigate({ pathname: '/purchase', params: { id } })}
       onTransactions={(id) =>
         router.navigate({ pathname: '/transactions', params: { accountId: id, request: String(Date.now()) } })

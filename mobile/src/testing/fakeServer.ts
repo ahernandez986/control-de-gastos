@@ -15,6 +15,9 @@ const HEALTH = 'GET /actuator/health';
 /** Inicio asks for them in almost every test. */
 const ACCOUNTS = 'GET /api/v1/credit-accounts';
 
+/** And for what waits for the person, which is usually nothing. */
+const PENDING = 'GET /api/v1/ingestions';
+
 interface FakeAccount {
   id: string;
   spent: string;
@@ -80,6 +83,7 @@ export function fakeServer(routes: Record<string, Answer[]>) {
   const answers: Record<string, Answer[]> = {
     [HEALTH]: [json({ status: 'UP', groups: [] })],
     [ACCOUNTS]: [json({ today: '2026-12-23', accounts: [] })],
+    [PENDING]: [json({ count: 0, withoutAmount: 0, knownAmount: '0.00', notifications: [] })],
     ...routes,
   };
   /** The last accounts that it sent. */

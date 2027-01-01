@@ -6,6 +6,8 @@ import { NoAccounts } from '../cards/NoAccounts';
 import { PeriodDates } from '../cards/PeriodDates';
 import { BANKS } from '../cards/labels';
 import { useAccounts } from '../cards/useAccounts';
+import { PendingAlert } from '../pending/PendingAlert';
+import { usePending } from '../pending/usePending';
 import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
 import { colors, spacing, typography } from '../theme/tokens';
@@ -29,6 +31,9 @@ const SAVED_EARLIER = {
   PURCHASE: 'Tu compra se guardó en un corte anterior, así que no suma al actual.',
   REFUND: 'Tu devolución se guardó en un corte anterior, así que no resta al actual.',
 };
+export const savedText = (type: TransactionType, earlierPeriod: boolean): string =>
+  (earlierPeriod ? SAVED_EARLIER : SAVED)[type];
+
 const NO_DETAILS = 'No pudimos cargar el detalle de tu corte. Tu gasto sí está actualizado.';
 const OLD_DETAILS = 'No pudimos actualizar el detalle de tu corte. Quizá no veas lo más reciente.';
 const UPDATING = 'Actualizando tu gasto…';
@@ -50,6 +55,8 @@ interface Props {
   onAccount: (accountId: string) => void;
   onAddAccount: () => void;
   onCards: () => void;
+  /** Opens what waits for the person. */
+  onPending: () => void;
   onTransaction: (id: string) => void;
   /** Opens all the ones of that account. */
   onTransactions: (accountId: string) => void;
@@ -64,8 +71,9 @@ const agrees = ({ spent, spendingLimit, currentPeriod }: CreditAccount, today: s
   summary.period.paymentDue === currentPeriod.paymentDue;
 
 export function HomeScreen(props: Props) {
-  const { session, accountId, saved, onAccount, onAddAccount, onCards, onTransaction, onTransactions } = props;
+  const { session, accountId, saved, onAccount, onAddAccount, onCards, onPending, onTransaction, onTransactions } = props;
   const { data, failure, loading, retry } = useAccounts(session);
+  const pending = usePending(session);
   const seen = useSeen(saved?.id);
   const open = data?.accounts.filter(({ archived }) => !archived) ?? [];
   const account =
@@ -107,7 +115,7 @@ export function HomeScreen(props: Props) {
   };
   const problem = failure || differs ? NOT_UPDATED : summary ? OLD_DETAILS : NO_DETAILS;
   const savedBanner = saved && !seen && (
-    <Banner message={{ text: (saved.earlierPeriod ? SAVED_EARLIER : SAVED)[saved.type] }} />
+    <Banner message={{ text: savedText(saved.type, saved.earlierPeriod) }} />
   );
 
   return (
@@ -132,6 +140,7 @@ export function HomeScreen(props: Props) {
             />
           )}
           <Spending account={account} named={open.length === 1} summary={summary} />
+          <PendingAlert onReview={onPending} pending={pending} />
           {updating && (
             <View style={styles.loading}>
               <ActivityIndicator accessibilityElementsHidden color={colors.primary} />
@@ -156,7 +165,12 @@ export function HomeScreen(props: Props) {
           )}
         </ScrollView>
       ) : data ? (
-        <NoAccounts archived={data.accounts.length > 0} onAdd={onAddAccount} onCards={onCards} />
+        <>
+          <View style={styles.banner}>
+            <PendingAlert onReview={onPending} pending={pending} />
+          </View>
+          <NoAccounts archived={data.accounts.length > 0} onAdd={onAddAccount} onCards={onCards} />
+        </>
       ) : failure ? (
         <StatusView tone="danger" {...CONNECTION_MESSAGES[failure]}>
           <Button label="Reintentar" onPress={retry} />
