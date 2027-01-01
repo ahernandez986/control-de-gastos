@@ -117,6 +117,8 @@ class BanorteParserTests {
 	@ValueSource(strings = { "Hola NOMBRE INVENTADO\n\n", "Hola NOMBRE INVENTADO\n", "Hola NOMBRE INVENTADO\r\n\r\n",
 			"Hola NOMBRE INVENTADO ", "HOLA, Nombre de la Inventada: ", "¡Hola Nombre Inventado! ", "\n hola nombre inventado\n",
 			"Hola NOMBRE SEGUNDO\nINVENTADO LARGO\n\n", "Hola\u00a0NOMBRE INVENTADO ", "Hola\nNOMBRE INVENTADO\n\n",
+			"Hola\n\nNOMBRE INVENTADO\n\n", "Hola\nNOMBRE INVENTADO\n", "Hola NOMBRE SEGUNDO\nINVENTADO LARGO\n",
+			"Hola\nNOMBRE INVENTADO ", "¡Hola! NOMBRE INVENTADO ", "Hola. NOMBRE de la INVENTADA\n",
 			"Hola NOMBRE INVENTADO\u2028", "Hola " })
 	void theGreetingIsRemoved(String greeting) {
 		assertThat(new NotificationText(greeting + PURCHASE).value()).isEqualTo(PURCHASE);
@@ -129,6 +131,8 @@ class BanorteParserTests {
 			Hola NOMBRE INVENTADO Se canceló tu compra de $5.00    | Se canceló tu compra de $5.00
 			Hola ÁNGEL O'NOMBRE-DOS, tu compra de $5.00 no pasó    | tu compra de $5.00 no pasó
 			Hola Nombre Inventado compraste por $5.00              | compraste por $5.00
+			Hola NOMBRE de la INVENTADA compraste por $5.00        | compraste por $5.00
+			¡Hola! NOMBRE INVENTADO la compra de $5.00 no pasó     | la compra de $5.00 no pasó
 			Hola NOMBRE compraste por $5.00 en TIENDA ROJA         | compraste por $5.00 en TIENDA ROJA
 			Hola, tenemos $5,000 para ti                           | tenemos $5,000 para ti
 			Holanda Tours te cobró $5.00                           | Holanda Tours te cobró $5.00

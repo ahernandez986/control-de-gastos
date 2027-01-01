@@ -43,6 +43,9 @@ public class ReceiveNotification {
 	/** What nobody receives in a day, and it keeps a stolen token from filling the database. */
 	static final int MAX_PER_DAY = 200;
 
+	/** The bank sends it at once, but the phone can be without network. */
+	private static final int DAYS_TO_ARRIVE = 7;
+
 	private static final ZoneId ZONE = ZoneId.of("America/Mexico_City");
 
 	private static final Logger LOG = LoggerFactory.getLogger(ReceiveNotification.class);
@@ -207,12 +210,18 @@ public class ReceiveNotification {
 
 	/** With any card of that ending, also the ones that are no longer used: the purchase already has its own. */
 	private Result cancel(UUID userId, UUID id, Source source, PurchaseNotice notice) {
+		LocalDate date = notice.operatedAt().toLocalDate();
+		LocalDate today = LocalDate.ofInstant(clock.instant(), ZONE);
+		// The text decides which purchases are searched, so an old one cannot reach the periods that ended long ago.
+		if (date.isAfter(today) || date.isBefore(today.minusDays(DAYS_TO_ARRIVE))) {
+			return leavePending(userId, id, Reason.DATE_OUT_OF_RANGE, notice);
+		}
 		Set<UUID> found = cardsOf(userId, source, notice).stream().map(RegisteredCard::cardId).collect(Collectors.toSet());
 		if (found.isEmpty()) {
 			return leavePending(userId, id, Reason.UNKNOWN_CARD, notice);
 		}
 		Cancellation cancellation = purchases.cancel(userId,
-				new CancelledPurchase(found, notice.operatedAt().toLocalDate(), notice.amount(), notice.merchant(),
+				new CancelledPurchase(found, date, notice.amount(), notice.merchant(),
 						notifications.merchantsOf(userId, source, notice.amount())));
 		if (cancellation.obstacle() != null) {
 			return leavePending(userId, id, switch (cancellation.obstacle()) {
