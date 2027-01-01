@@ -268,9 +268,10 @@ Deposito Cheques M.N. 333 monto $2,000.00 el 05/01/27 11:00:00 AM No. Autorizaci
 **Cancelaciones**
 
 - "CANCELADA" no trae autorización y puede omitir la palabra "ADICIONAL".
-- Buscar una compra previa con la misma terminación, monto y comercio normalizado. **[Propuesto]** Ventana de 30 días.
-- Una coincidencia: marcar la compra como `CANCELADO` y excluirla del total, conservando el historial.
+- Buscar una compra previa con la misma terminación, monto y comercio normalizado: sin acentos, mayúsculas ni espacios de más. Vale el nombre que escribió el banco o el que puso la persona. **[Propuesto]** Ventana de 30 días.
+- Una coincidencia: marcar la compra como `CANCELADO` y excluirla de todos los totales, con sus mensualidades, conservando el historial. Sale del corte de su fecha, aunque ya haya cerrado. Después solo se puede ver o borrar.
 - Ninguna o varias, o una que ya tiene devoluciones: `POR_REVISAR`. Al completarla se registra como devolución.
+- El mismo texto, o la misma cancelación en el mismo segundo, es un reenvío.
 
 **Expresiones de partida**, en sintaxis de Java y probadas con los seis ejemplos. Solo cubren el producto "CLASICA BANAMEX"; generalizar al conocer otros.
 
@@ -305,7 +306,7 @@ Realizaste una COMPRA con tu tarjeta ************4444 en CASA DE TE de $85.00M.N
 - `M.N.` son pesos (MXN) y puede venir pegado al monto. Otra moneda: `POR_REVISAR`.
 - El mes es una abreviatura en español (`Ene`, `Dic`) y la hora usa 24 horas. Interpretar con un mapa propio de meses.
 - No trae autorización: usar la regla de duplicados sin autorización, con terminación, comercio, monto, fecha y hora con segundos.
-- Incluye el nombre completo del usuario. Quitar el saludo **antes de guardar**; nunca enviarlo a la IA ni a logs.
+- Incluye el nombre completo del usuario. Quitar el saludo **antes de guardar**, también si no se entiende el resto; nunca enviarlo a la IA ni a logs.
 - iOS recorta visualmente los textos largos con "…" y a veces oculta la hora. **[Por validar]** si Atajos recibe el texto completo. Si la hora no llega, queda `POR_REVISAR`, con la hora en que llegó como sugerencia.
 - El comercio puede contener " de "; cubrirlo con pruebas.
 - Cancelaciones, devoluciones y rechazos: formato desconocido. Mientras tanto, `POR_REVISAR`.
@@ -329,7 +330,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 
 - Distinto al de sesión y revocable desde Ajustes.
 - Uno activo por usuario: crear otro revoca el anterior.
-- Solo permite **registrar** notificaciones; no puede leer ni editar nada.
+- Solo permite **registrar** notificaciones; no puede leer ni editar nada. Única excepción, aprobada por el dueño: la cancelación que manda el banco cancela la compra que le corresponde.
 - **[Decidido]** Se muestra una sola vez y se guarda como hash. Ver el [ADR 0017](adr/0017-token-de-captura.md).
 - No vence, para no perder compras sin que el usuario lo note. Deja de servir al revocarlo, al borrar la cuenta o al retirar el correo de la lista autorizada.
 - Si hay un aviso de privacidad nuevo sin aceptar, la captura sigue con el que ya se aceptó, salvo que el nuevo cambie la captura.
@@ -338,7 +339,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 ### Reglas [Decidido]
 
 - El teléfono manda el texto tal cual; el backend lo interpreta.
-- **[Propuesto]** `source` indica el origen: `BANAMEX_APP` o `BANORTE_APP`. Cada uno tiene su parser.
+- `source` indica el origen: `BANAMEX_APP` o `BANORTE_APP`. Cada uno tiene su parser.
 - Excepción al guardado: quitar el nombre del usuario antes de escribir en la base.
 - Un texto sin ningún monto se ignora y no se guarda: suele ser publicidad o un código de seguridad. Es la única excepción a "lo desconocido queda `POR_REVISAR`".
 - Guardar primero e interpretar después, en la misma petición. El texto se guarda ya como `POR_REVISAR`, en su propia transacción, y cambia al interpretarlo: si el parser falla o el servidor se detiene, sigue a la vista. Sin reintentos ni cola de errores.
@@ -355,7 +356,7 @@ Una compra con Apple Pay en Banamex genera **dos notificaciones**: una de la app
 - Reenvío de la misma notificación: se registra una vez.
 - **[Decidido]** Dos cafés iguales seguidos son dos compras: los distingue la autorización en Banamex y la hora con segundos en Banorte. No hay un estado de posible duplicado.
 - **[Propuesto]** Si la notificación trae número de autorización, es duplicado cuando coinciden banco, tarjeta, autorización, monto y fecha de operación.
-- **[Propuesto]** Sin autorización: mismo texto y misma hora de operación es duplicado. Si el texto llega sin hora, no se puede saber: queda `POR_REVISAR`, para no descartar una compra en silencio. Se compara durante los 30 días que se guarda el registro; después ya no hace falta.
+- **[Propuesto]** Sin autorización: es duplicado si coinciden banco, terminación, comercio, monto y hora con segundos. Si el texto llega sin hora, no se puede saber: queda `POR_REVISAR`, para no descartar una compra en silencio. Se compara durante los 30 días que se guarda el registro; después ya no hace falta.
 
 ### Devoluciones [Decidido]
 

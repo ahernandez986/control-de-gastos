@@ -45,7 +45,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Inicio`, `Tarjetas` | Un corte negativo dice "Saldo a favor del corte" y el monto va sin signo | Se entiende sin saber qué significa un gasto negativo |
 | Nueva compra, `Nueva cuenta` | "Otra fecha" abre el calendario de iOS, siempre en claro y con `primary` | La app no tiene tema oscuro |
 | `Movimientos` | Muestra una cuenta y un corte a la vez, con flechas para ver los anteriores. Los filtros por tarjeta y categoría son listas plegadas | Su total es el de Inicio. Las listas pasan de 10 opciones y se leen bien con letra grande |
-| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. Las canceladas llegan con su tarea |
+| `Movimientos` | No lleva buscador, hora ni otro botón "+" | La búsqueda quedó fuera de la Fase 3, la hora no se guarda y "+" ya está en la barra. Las canceladas se ven como en el mockup |
 | `Movimientos` | Una devolución dice "Devolución" en lugar de su categoría y lleva el signo "−". Si el corte queda negativo, dice "Saldo a favor: $250.00". Con un filtro conserva el signo: "−$200.00 de $300.00" | VoiceOver puede saltarse el signo, y el color no basta. Con un filtro se comparan dos montos |
 | `Movimientos` | Con un filtro, el total dice "$634.00 de $8,450.20" | El total del corte sigue a la vista |
 | `Movimientos` | El icono de cada compra mide 36 pt y la tarjeta conserva su margen de 20 pt | Son las medidas del resto de la app |
@@ -80,6 +80,9 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Inicio` | "Por revisar" va debajo del gasto, con cualquier cuenta y también sin cuentas | Explica por qué puede faltar gasto, y lo pendiente todavía no es de ninguna cuenta |
 | `Inicio` | El aviso "Por revisar" es la franja ámbar de siempre con un botón "Revisar", no una fila con flecha | Es la misma forma que los demás avisos de Inicio, y el botón se entiende mejor con letra grande |
 | `Por revisar` | Con letra grande los dos botones se apilan. El formulario muestra arriba el banco y la terminación | Los textos no se parten, y la terminación hace falta para elegir la tarjeta |
+| `Por revisar` | Una cancelación dice "Cancelación" junto a la fecha, y "Completar" abre una devolución | Es el mismo diseño de los demás casos, y el motivo puede ser otro, como una tarjeta no registrada |
+| `Inicio` | Con alguna cancelación, el aviso dice "notificaciones" y suma solo las compras | Una cancelación no es gasto pendiente |
+| `Detalle y MSI` | Una compra cancelada lleva el monto tachado, una frase que lo explica y solo "Borrar compra" | No hay nada más que hacer con ella |
 
 **Modo demo.** La franja es permanente. En `Ajustes`, "Modo demo" reemplaza al nombre y el correo, el aviso no muestra fecha de aceptación y no se ofrece borrar la cuenta, porque el demo no usa Google y se borra solo.
 

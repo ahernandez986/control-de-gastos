@@ -14,9 +14,13 @@ Atajos manda cada notificación una sola vez y nadie mira la respuesta. Si el se
 
 **La compra pasa por las mismas reglas que una manual.** `ingestion` pide la tarjeta a `cards` y el registro a `transactions`, por sus interfaces públicas. Un rechazo esperado, como una cuenta archivada, regresa como un valor y no como una excepción, para no deshacer la transacción.
 
-**Qué es un reenvío.** Banco, tarjeta, autorización, monto y día de la compra iguales. Se busca con el usuario bloqueado, y un índice único lo respalda. Si el servidor se detuvo antes de leer una copia, el reenvío la reemplaza. Un reenvío no revive una compra que la persona borró. Un texto que no se entiende es un reenvío si es idéntico y trae fecha y hora; sin ellas se guardan los dos, porque pueden ser dos compras.
+**Qué es un reenvío.** Banco, tarjeta, autorización, monto y día de la compra iguales. Se busca con el usuario bloqueado, y un índice único lo respalda. Si el servidor se detuvo antes de leer una copia, el reenvío la reemplaza. Un reenvío no revive una compra que la persona borró. Un texto que no se entiende es un reenvío si es idéntico y trae fecha y hora; sin ellas se guardan los dos, porque pueden ser dos compras. Banorte y las cancelaciones no traen autorización: ahí se comparan el comercio y el segundo de la operación, con su propio índice único.
 
 **Una terminación en varias cuentas.** Gana la única tarjeta activa de una cuenta sin archivar. Si hay varias, queda pendiente. Una tarjeta desactivada, si es la única, sí registra: el banco ya hizo el cargo.
+
+**El nombre de la persona se quita antes de guardar.** Banorte saluda con el nombre completo. El saludo se corta con cualquier texto, aunque el resto no se entienda. Si no hay un salto de línea que lo separe, se quitan las palabras que parecen un nombre: ante la duda se pierde texto, no privacidad.
+
+**Una cancelación cambia la compra, no crea otro movimiento.** `ingestion` busca las tarjetas con esa terminación y pide la cancelación a `transactions`, que la hace solo si hay una compra en los 30 días anteriores con esa tarjeta, monto y comercio, y sin devoluciones. En otro caso espera a la persona, y al completarla es una devolución. La compra cancelada sigue visible, no suma en ningún total y solo se puede borrar. Es lo único que el token de captura puede cambiar.
 
 **Lo que no es de crédito no se conserva.** Los depósitos y los cargos a cuenta de cheques se borran en cuanto se reconocen.
 
@@ -46,8 +50,14 @@ Atajos manda cada notificación una sola vez y nadie mira la respuesta. Si el se
 - **Comparar solo el texto:** los espacios pueden cambiar entre un envío y otro.
 - **Mandar también título, subtítulo y hora de llegada:** el título no sirve para clasificar, el texto trae la hora de la compra y el servidor sabe cuándo llegó. Son datos de más.
 
+- **Registrar la cancelación como una devolución ligada:** el total queda igual, pero la compra contaría en su corte y la devolución en otro, y el banco no cobró ninguna.
+- **Que la persona confirme cada cancelación:** evita que el token de captura cambie algo, a cambio de trabajo en cada una.
+
 ## Consecuencias
 
+- Una cancelación baja el total del corte de la compra, aunque ya haya cerrado. Si el banco la cobró y la abonó en el siguiente, los dos cortes difieren del estado de cuenta.
+- Si una compra no llegó y hay otra idéntica en 30 días, se cancela la otra. Se corrige borrándola y capturándola a mano.
+- Quien tenga el token de captura y conozca terminación, monto y comercio puede cancelar esa compra, y saber por la respuesta si existía.
 - Una compra registrada a mano y también por Atajos queda dos veces.
 - Al llegar a un límite, la notificación se pierde, porque Atajos no la repite.
 - Un reenvío después de 30 días se registra otra vez.
