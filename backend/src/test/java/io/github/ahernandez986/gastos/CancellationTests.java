@@ -192,6 +192,32 @@ class CancellationTests extends CreditAccountApi {
 		capture(result, CANCELLED.replace("23/12/2026", "11/01/2027"));
 	}
 
+	/** The date comes in the text, so a false one must not reach a period that ended long ago. */
+	@ParameterizedTest
+	@CsvSource({ "2026-12-22T18:00:00Z, PENDING", "2026-12-30T18:00:00Z, RECORDED", "2026-12-31T18:00:00Z, PENDING" })
+	void aCancellationOfAnotherTimeWaits(String now, String result) throws Exception {
+		capture("RECORDED", BOUGHT);
+		clock.stopAt(Instant.parse(now));
+		phone = signIn();
+
+		capture(result, CANCELLED);
+
+		if (result.equals("PENDING")) {
+			assertThat(reason()).isEqualTo("DATE_OUT_OF_RANGE");
+		}
+	}
+
+	/** The purchase that comes later is recorded, and the person decides with both in view. */
+	@Test
+	void aCancellationThatArrivesFirstWaits() throws Exception {
+		capture("PENDING", CANCELLED);
+
+		capture("RECORDED", BOUGHT);
+
+		assertThat(reason()).isEqualTo("PURCHASE_NOT_FOUND");
+		assertTotal("150.00");
+	}
+
 	@Test
 	void withSeveralNothingIsCancelled() throws Exception {
 		capture("RECORDED", BOUGHT);
