@@ -271,6 +271,7 @@ Deposito Cheques M.N. 333 monto $2,000.00 el 05/01/27 11:00:00 AM No. Autorizaci
 - Buscar una compra previa con la misma terminación, monto y comercio normalizado: sin acentos, mayúsculas ni espacios de más. Vale el nombre que escribió el banco o el que puso la persona. **[Propuesto]** Ventana de 30 días.
 - Una coincidencia: marcar la compra como `CANCELADO` y excluirla de todos los totales, con sus mensualidades, conservando el historial. Sale del corte de su fecha, aunque ya haya cerrado. Después solo se puede ver o borrar.
 - Ninguna o varias, o una que ya tiene devoluciones: `POR_REVISAR`. Al completarla se registra como devolución.
+- La fecha de la cancelación es de los últimos 7 días. Otra queda `POR_REVISAR`, para que un texto inventado no llegue a cortes viejos.
 - El mismo texto, o la misma cancelación en el mismo segundo, es un reenvío.
 
 **Expresiones de partida**, en sintaxis de Java y probadas con los seis ejemplos. Solo cubren el producto "CLASICA BANAMEX"; generalizar al conocer otros.
@@ -727,7 +728,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 ### Fase 5: captura automática
 
 - [ ] Token de captura, ingesta, parser de Banamex, reenvíos, "Por revisar" y guía de Atajos.
-- [ ] Parser de Banorte cuando el primero funcione de principio a fin.
+- [x] Parser de Banorte cuando el primero funcione de principio a fin.
 - [ ] Categoría por comercio, a partir de las compras del usuario, con su índice documentado.
 
 ### Fase 6: categorizador con IA

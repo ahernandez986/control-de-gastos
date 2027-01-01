@@ -1105,3 +1105,24 @@ La pantalla "Por revisar" muestra lo que no se pudo registrar solo, para complet
 | `designer` | El formulario no mostraba la terminación, que hace falta para elegir la tarjeta | Muestra el banco y la terminación |
 | `designer` | Con letra grande, el aviso de Inicio le quitaba espacio a "Agregar mi tarjeta", y los botones podían partirse | El aviso se desplaza con el contenido y los botones se apilan |
 | `designer` | "Reintentar" no daba respuesta, y una falla de red mostraba dos errores en Inicio | El botón dice qué hace, VoiceOver anuncia el resultado y queda un solo error |
+
+### Banorte y cancelaciones de Banamex (tarea 5.4)
+
+La captura lee las compras de Banorte y quita el nombre de la persona antes de guardar. Una cancelación de Banamex cancela su compra, que sale de todos los totales y sigue visible. Agrega la migración V15 y ninguna ruta ni dependencia.
+
+**Decisiones del dueño**, al aprobar la propuesta: el token de captura puede cancelar una compra, como única excepción a "no puede leer ni editar nada"; una compra cancelada solo se puede ver o borrar; y los textos de los motivos nuevos.
+
+**Reglas rotas a propósito.** Veintinueve: veintiuna en el servidor y ocho en la app. Solo una pasó sin que fallara una prueba: buscar la compra sin filtrar por usuario, porque las tarjetas ya son de la persona. Se agregó su prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `security` y `qa` | Los 30 días se contaban desde la fecha del texto, así que una fecha falsa alcanzaba cortes viejos | La cancelación debe ser de los últimos 7 días; si no, queda por revisar |
+| `security` y `qa` | El nombre quedaba guardado con otros saltos de línea, con "¡Hola!" o con "de la" | El saludo cubre esos casos. Una prueba existente detectó que la primera corrección agotaba la pila con un texto largo |
+| `qa` | La app podía decir que una compra cancelada "ahora cuenta en el corte" | Revisa primero si está cancelada |
+| `qa` | Una compra renombrada puede no encontrarse el día 30 | Documentado en el [ADR 0018](adr/0018-recepcion-de-notificaciones.md): queda por revisar |
+| `designer` | La app decía "otro dispositivo" cuando la canceló el banco | Lo dice con sus palabras |
+| `designer` | "Guardar devolución" quedaba apagado sin explicación | El motivo se queda en pantalla |
+| `designer` | Con una terminación de Banorte sin registrar, se pedía agregar una tarjeta | Pide revisar la terminación de la cuenta |
+| `designer` | "No tienes compras por revisar" no menciona las cancelaciones | Sin cambio: también es cierto, y es un texto aprobado |
