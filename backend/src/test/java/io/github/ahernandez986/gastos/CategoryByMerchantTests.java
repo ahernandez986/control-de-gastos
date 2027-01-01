@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,7 @@ class CategoryByMerchantTests extends CreditAccountApi {
 	@Test
 	void theLastChoiceWinsAlsoInAnOldPurchase() throws Exception {
 		Map<String, Object> first = capture(STORE);
+		later();
 		Map<String, Object> second = capture(STORE);
 		edit(second, Map.of("category", "RESTAURANTS"));
 		later();
@@ -126,6 +128,8 @@ class CategoryByMerchantTests extends CreditAccountApi {
 		assertThat(jdbc.queryForObject("SELECT category_chosen_at FROM transactions WHERE id = ?", Object.class,
 				UUID.fromString(id(inherited))))
 			.isNull();
+		edit(first, Map.of("category", "GROCERIES"));
+		assertThat(capture(STORE)).containsEntry("category", "GROCERIES");
 		assertThat(id(first)).isEqualTo(jdbc
 			.queryForObject("SELECT id::text FROM transactions WHERE category_chosen_at IS NOT NULL", String.class));
 	}
@@ -188,6 +192,21 @@ class CategoryByMerchantTests extends CreditAccountApi {
 		assertThat(capture("COMIDA")).doesNotContainKey("category");
 	}
 
+	/** The bank did not say a name, so the one of the person is the only one. */
+	@Test
+	@SuppressWarnings("unchecked")
+	void aCompletedOneWithoutTheNameOfTheBankTeachesWithTheOneOfThePerson() throws Exception {
+		assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body("Cargo raro por $80.00"), token).body())
+			.contains("PENDING");
+		Map<String, Object> waiting = ((List<Map<String, Object>>) ok(get(phone, LoginFlow.INGESTIONS))
+			.get("notifications")).getFirst();
+		String body = PendingTests.completed(account.get("id"), cardId(account, 0), "80.00", "Tienda Azul", "2026-12-23")
+			.replace("\"}}", "\",\"category\":\"HOME\"}}");
+		assertThat(post(phone, LoginFlow.REVIEW.replace("{ingestionId}", id(waiting)), body).statusCode()).isEqualTo(204);
+
+		assertThat(capture(STORE)).containsEntry("category", "HOME");
+	}
+
 	/** Only purchases teach, and a cancelled one was also classified by the person. */
 	@Test
 	void aRefundTeachesNothingAndACancelledPurchaseDoes() throws Exception {
@@ -199,7 +218,10 @@ class CategoryByMerchantTests extends CreditAccountApi {
 		assertThat(purchase).doesNotContainKey("category");
 		edit(purchase, Map.of("category", "HEALTH"));
 
-		jdbc.update("UPDATE transactions SET status = 'CANCELLED' WHERE category = 'HEALTH'");
+		String cancelled = "CANCELADA compra por $ %s con su tarjeta CLASICA BANAMEX 111 en %s el 23/12/2026 11:30:00 AM"
+			.formatted(purchase.get("amount"), STORE);
+		assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body(cancelled), token).body()).contains("RECORDED");
+		assertThat(count("transactions WHERE status = 'CANCELLED'")).isEqualTo(1);
 
 		assertThat(capture(STORE)).containsEntry("category", "HEALTH");
 	}
@@ -218,12 +240,22 @@ class CategoryByMerchantTests extends CreditAccountApi {
 
 	/** Another version of the purchase, which is not an edit of its category. */
 	@Test
-	void theInstallmentsKeepTheChoice() throws Exception {
-		Map<String, Object> purchase = edit(capture(STORE), Map.of("category", "HOME"));
+	void theInstallmentsAndTheMoveKeepTheChoice() throws Exception {
+		Map<String, Object> bought = capture(STORE);
+		// The period of the purchase has to be over.
+		clock.stopAt(Instant.parse("2027-01-12T18:00:00Z"));
+		phone = signIn();
+		Map<String, Object> purchase = edit(bought, Map.of("category", "HOME", "date", "2027-01-08"));
 
 		assertThat(put(phone, purchasePath(id(purchase)) + "/installment-plan", "{\"version\":2,\"months\":3}").statusCode())
 			.isEqualTo(200);
+		assertThat(put(phone, path(account) + "/periods/1/cutoff", "{\"version\":1,\"cutoff\":\"2027-01-08\"}").statusCode())
+			.isEqualTo(200);
+		HttpResponse<String> moved = put(phone, purchasePath(id(purchase)) + "/period", "{\"version\":3,\"moved\":true}");
+		assertThat(moved.statusCode()).as(moved.body()).isEqualTo(200);
 
+		clock.stopAt(NOW);
+		phone = signIn();
 		assertThat(capture(STORE)).containsEntry("category", "HOME");
 	}
 

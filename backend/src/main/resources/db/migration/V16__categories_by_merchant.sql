@@ -1,6 +1,7 @@
 -- The category of a purchase that arrives alone: the last one that the person chose for its merchant. There is
 -- no table of rules, so deleting the purchases forgets it. The rows that already exist, and the ones that the
--- previous version still records while Render replaces it, teach nothing until someone edits them.
+-- previous version still records while Render replaces it, teach nothing until someone edits them, and
+-- then with the name that they have.
 
 ALTER TABLE transactions
     -- The normalized name of the store, which the application calculates.
