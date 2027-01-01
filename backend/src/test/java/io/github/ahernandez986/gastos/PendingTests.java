@@ -193,6 +193,30 @@ class PendingTests extends CreditAccountApi {
 		assertThat(amounts()).containsExactlyInAnyOrder("150.00", "10.00");
 	}
 
+	@Test
+	void completingAndDiscardingAtTheSameTimeDoesOnlyTheFirst() throws Exception {
+		capture("PENDING", UNKNOWN_CARD);
+		String id = onlyId();
+		assertThat(inOrder(phone, () -> review(id, DISCARD), () -> complete(id, "150.00", "Tienda")))
+			.containsExactly(204, 409);
+		assertThat(count("transactions")).isZero();
+
+		capture("PENDING", UNKNOWN_CARD.replace("012345", "222222"));
+		String another = onlyId();
+		assertThat(inOrder(phone, () -> complete(another, "150.00", "Tienda"), () -> review(another, DISCARD)))
+			.containsExactly(204, 409);
+		assertThat(count("transactions")).isEqualTo(1);
+	}
+
+	/** The bank charged it before the card was replaced. */
+	@Test
+	void anInactiveCardAlsoCompletes() throws Exception {
+		capture("PENDING", UNKNOWN_CARD);
+		jdbc.update("UPDATE cards SET active = FALSE WHERE ending = '111'");
+
+		assertThat(complete(onlyId(), "150.00", "Tienda").statusCode()).isEqualTo(204);
+	}
+
 	/** The person deleted it, so a late retry does not bring it back. */
 	@Test
 	void aRetryDoesNotRepeatADeletedMovement() throws Exception {
@@ -214,6 +238,8 @@ class PendingTests extends CreditAccountApi {
 		Object card = cardId(account, 0);
 
 		assertProblem(review(id, completed(account.get("id"), card, "1.00", "Tienda", "2026-12-24")), 409,
+				"/problems/transaction-date-out-of-range");
+		assertProblem(review(id, completed(account.get("id"), card, "1.00", "Tienda", "2026-12-10")), 409,
 				"/problems/transaction-date-out-of-range");
 		assertProblem(complete(id, "1.00", "4111 1111 1111 1111"), 400, "/problems/merchant-not-allowed");
 		assertProblem(review(id, completed(UUID.randomUUID(), card, "1.00", "Tienda", TODAY)), 404, null);
