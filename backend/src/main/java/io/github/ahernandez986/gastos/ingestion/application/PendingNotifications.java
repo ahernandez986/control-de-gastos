@@ -43,6 +43,13 @@ public class PendingNotifications {
 	 * @param latest the newest first
 	 */
 	public record Pending(int count, int withoutAmount, BigDecimal knownAmount, List<PendingNotification> latest) {
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Pending";
+		}
+
 	}
 
 	/** One of the user, from their session. */
