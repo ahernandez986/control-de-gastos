@@ -1,4 +1,4 @@
-import { act, screen } from 'expo-router/testing-library';
+import { act, screen, waitFor } from 'expo-router/testing-library';
 import * as Clipboard from 'expo-clipboard';
 import { useFonts } from 'expo-font';
 import * as WebBrowser from 'expo-web-browser';
@@ -331,6 +331,71 @@ describe('connect Shortcuts', () => {
 
     await press('Reintentar');
     expect(await screen.findByText('No tienes un token activo.')).toBeTruthy();
+  });
+
+  it('opens the guide, which copies the address of this server and asks it nothing', async () => {
+    const { to, sent } = start({ [ROUTES.captureToken]: [active()] });
+    await openScreen();
+    await screen.findByText('Atajos · iPhone 17');
+    const before = sent.length;
+    await press('Ver cómo conectar Atajos');
+
+    expect(await screen.findByRole('header', { name: 'Cómo conectar Atajos' })).toBeTruthy();
+    expect(screen.getByText(`${BASE_URL}/api/v1/ingestions`).props.selectable).toBe(true);
+    await press('Copiar dirección');
+    expect(await screen.findByText('Dirección copiada. Pégala en Atajos.')).toBeTruthy();
+    expect(jest.mocked(Clipboard.setStringAsync).mock.calls.map(([text]) => text)).toEqual([
+      `${BASE_URL}/api/v1/ingestions`,
+    ]);
+    expect(sent).toHaveLength(before);
+
+    await press('Regresar');
+    expect(await screen.findByText('Atajos · iPhone 17')).toBeTruthy();
+    await waitFor(() => expect(to(ROUTES.captureToken)).toHaveLength(2));
+  });
+
+  it('says exactly what the server expects', async () => {
+    start();
+    await open('/shortcut-guide');
+
+    for (const literal of ['source', 'BANAMEX_APP', 'body', 'Prueba de conexión', 'Authorization', 'Bearer']) {
+      expect(await screen.findByText(literal)).toBeTruthy();
+    }
+    expect(screen.getByText(/método POST y el cuerpo JSON/)).toBeTruthy();
+    expect(screen.getByText(/escribe BANORTE_APP/)).toBeTruthy();
+    expect(screen.getByText(/duplica el atajo, cambia “source” y elige la otra app. Usa el mismo token/)).toBeTruthy();
+    expect(screen.getByText(/registra tu tarjeta con su terminación/)).toBeTruthy();
+  });
+
+  it('warns in the guide about Wallet, sharing the shortcut and repeated purchases', async () => {
+    start();
+    await open('/shortcut-guide');
+
+    expect(await screen.findByText(/elige la app de tu banco, no Wallet/)).toBeTruthy();
+    expect(screen.getByText('No compartas el atajo: contiene tu token.')).toBeTruthy();
+    expect(screen.getByText(/también la registras a mano, aparecerá dos veces/)).toBeTruthy();
+    expect(screen.getByText(/regístrala a mano/)).toBeTruthy();
+  });
+
+  it('tests the connection with a text that the server does not record', async () => {
+    start();
+    await open('/shortcut-guide');
+
+    // Without an amount, the server answers IGNORED and keeps nothing.
+    expect((await screen.findByText('Prueba de conexión')).props.children).not.toMatch(/[$\d]/);
+    expect(screen.getByText(/Si responde IGNORED, la conexión funciona/)).toBeTruthy();
+  });
+
+  it.each([
+    ['refuses', () => Promise.resolve(false)],
+    ['fails', () => Promise.reject(new Error('invented'))],
+  ])('explains how to copy the address by hand if the phone %s', async (_, answer) => {
+    start();
+    jest.mocked(Clipboard.setStringAsync).mockImplementation(answer);
+    await open('/shortcut-guide');
+    await press('Copiar dirección');
+
+    expect(await screen.findByText(/No pudimos copiar la dirección/)).toBeTruthy();
   });
 
   it('explains why the demo cannot, without asking the server', async () => {

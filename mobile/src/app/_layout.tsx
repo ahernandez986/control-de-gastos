@@ -85,6 +85,7 @@ function Navigation() {
           <Stack.Screen name="pending" />
           {/* Without the gesture: it would lose a token that is shown only once. */}
           <Stack.Screen name="connect-shortcuts" options={{ gestureEnabled: false }} />
+          <Stack.Screen name="shortcut-guide" />
           {/* Without the gesture: it would lose what the person wrote. */}
           <Stack.Screen name="new-account" options={{ gestureEnabled: false }} />
           <Stack.Screen name="new-purchase" options={{ gestureEnabled: false }} />
