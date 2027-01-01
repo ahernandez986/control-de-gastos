@@ -18,6 +18,7 @@ const [physical, virtual] = banamex.cards;
 const unknownCard = {
   id: '0d7ad0b0-0000-4000-8000-000000000001',
   source: 'BANAMEX_APP',
+  type: 'PURCHASE',
   reason: 'UNKNOWN_CARD',
   ending: '999',
   merchant: 'TIENDA AZUL',
@@ -28,14 +29,22 @@ const unknownCard = {
 const unknownText = {
   id: '0d7ad0b0-0000-4000-8000-000000000002',
   source: 'BANAMEX_APP',
+  type: 'PURCHASE',
   reason: 'UNKNOWN_TEXT',
   text: 'Cargo raro por $80.00 en TIENDA ROJA',
   // 23 December in Mexico City, and already 24 in UTC.
   receivedAt: '2026-12-24T05:30:00Z',
 } as const;
+const cancellation = {
+  ...unknownCard,
+  id: '0d7ad0b0-0000-4000-8000-000000000003',
+  type: 'REFUND',
+  reason: 'PURCHASE_NOT_FOUND',
+  ending: '111',
+} as const;
 type Item = Parameters<typeof formOfPending>[0];
 const waiting = (...notifications: object[]) => {
-  const amounts = notifications.map((one) => Number((one as Item).amount ?? 0));
+  const amounts = notifications.map((one) => ((one as Item).type === 'REFUND' ? 0 : Number((one as Item).amount ?? 0)));
   return json({
     count: notifications.length,
     withoutAmount: notifications.filter((one) => !(one as Item).amount).length,
@@ -68,6 +77,13 @@ describe('pending', () => {
       [2, 2, '0.00', '2 compras por revisar'],
     ])('tells %i with %i without an amount', (count, withoutAmount, knownAmount, text) => {
       expect(pendingSummary({ count, withoutAmount, knownAmount, notifications: [] })).toBe(text);
+    });
+
+    it('does not call a cancellation a purchase, nor add it', () => {
+      const summary = (count: number, withoutAmount: number, knownAmount: string) =>
+        pendingSummary({ count, withoutAmount, knownAmount, notifications: [cancellation] });
+      expect(summary(1, 0, '0.00')).toBe('1 notificación por revisar');
+      expect(summary(3, 1, '450.00')).toBe('3 notificaciones por revisar: $450.00 en compras y 1\u00A0sin\u00A0monto');
     });
 
     it('shows them with any account and never in its spending', async () => {
@@ -176,6 +192,19 @@ describe('pending', () => {
       const amount = await screen.findByText('$150.00');
       expect(StyleSheet.flatten(amount.parent!.props.style).flexDirection).toBe(direction);
       await act(async () => Dimensions.set({ window }));
+    });
+
+    it('says that it is a cancellation, and of which bank', async () => {
+      const fromBanorte = { ...unknownCard, source: 'BANORTE_APP', reason: 'MISSING_TIME', ending: '4444', operatedAt: undefined };
+      fakeServer({ ...person, ...done, [ROUTES.pending]: [waiting(cancellation, fromBanorte)] });
+      await open('/pending');
+
+      expect(await screen.findByText('No cambian tu gasto hasta que las completes.')).toBeTruthy();
+      expect(screen.getByText('Cancelación sin compra')).toBeTruthy();
+      expect(screen.getByLabelText(/^TIENDA AZUL, \$150\.00, cancelación, .*Banamex, terminación 1 1 1$/)).toBeTruthy();
+      expect(screen.getByText(/^Cancelación · .*Banamex/)).toBeTruthy();
+      expect(screen.getByText('Falta la hora')).toBeTruthy();
+      expect(screen.getByLabelText(/^TIENDA AZUL, \$150\.00, Llegó: .*Banorte, terminación 4 4 4 4$/)).toBeTruthy();
     });
 
     it('explains one whose message was already deleted', async () => {
@@ -387,6 +416,24 @@ describe('pending', () => {
       expect(screen.queryByText(/no pudo descartarla/)).toBeNull();
     });
 
+    it('opens a cancellation as a refund of its card', async () => {
+      const { to } = fakeServer({
+        ...person,
+        ...done,
+        [ROUTES.pending]: [waiting(cancellation)],
+        [review(cancellation)]: [noContent],
+      });
+      await open('/pending');
+      await press(/^Completar: TIENDA AZUL/);
+      expect(await screen.findByText('Completar devolución')).toBeTruthy();
+      await press('Guardar devolución');
+
+      expect(await screen.findByText('Tu devolución se guardó.')).toBeTruthy();
+      expect(to(review(cancellation))[0]!.body).toMatchObject({
+        transaction: { type: 'REFUND', cardId: physical!.id, amount: '150.00', date: '2026-12-22' },
+      });
+    });
+
     it('can record a refund of an earlier period', async () => {
       const closed = { ...banamex, startsOn: '2026-11-01', currentPeriod: { ...banamex.currentPeriod, start: '2026-12-23' } };
       const { to } = await start({ [ROUTES.accounts]: [accounts(closed)] });
@@ -484,6 +531,16 @@ describe('pending', () => {
       expect(formOfPending(withEnding, [known, { ...other, bank: 'BANORTE' }]).payment).toBe(payment);
       expect(formOfPending(withEnding, [known, other]).payment).toBeNull();
       expect(formOfPending(of({ ending: undefined }), [known]).payment).toBeNull();
+    });
+
+    it('chooses the account of Banorte with that ending, without a card', () => {
+      const account = banorte as unknown as typeof known;
+      const withEnding = of({ source: 'BANORTE_APP', ending: '4444' });
+      expect(formOfPending(withEnding, [known, account]).payment).toBe(banorte.id);
+      expect(formOfPending(withEnding, [account, { ...account, id: 'other', archived: true }]).payment).toBe(banorte.id);
+      expect(formOfPending(withEnding, [account, { ...account, id: 'other' }]).payment).toBeNull();
+      expect(formOfPending({ ...withEnding, ending: '5555' }, [account]).payment).toBeNull();
+      expect(formOfPending({ ...withEnding, source: 'BANAMEX_APP' }, [account]).payment).toBeNull();
     });
 
     it('uses the day of the bank, or the one of its arrival', () => {

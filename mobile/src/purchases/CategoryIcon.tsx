@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react-native';
+import Ban from 'lucide-react-native/icons/ban';
 import Car from 'lucide-react-native/icons/car';
 import Clapperboard from 'lucide-react-native/icons/clapperboard';
 import GraduationCap from 'lucide-react-native/icons/graduation-cap';
@@ -32,12 +33,18 @@ const ICONS: Record<Category, LucideIcon> = {
   OTHER: Receipt,
 };
 
-/** Decorative: VoiceOver always reads the category, and that it is a refund is always written next to it. */
-export function CategoryIcon({ category, refund = false }: { category?: Category; refund?: boolean }) {
-  const Icon = refund ? Undo2 : category ? ICONS[category] : Receipt;
+interface Props {
+  category?: Category;
+  refund?: boolean;
+  cancelled?: boolean;
+}
+
+/** Decorative: VoiceOver always reads the category, and that it is a refund or cancelled is always written next to it. */
+export function CategoryIcon({ category, refund = false, cancelled = false }: Props) {
+  const Icon = cancelled ? Ban : refund ? Undo2 : category ? ICONS[category] : Receipt;
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.box}>
-      <Icon color={colors.primary} size={18} strokeWidth={2} />
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.box, cancelled && styles.cancelled]}>
+      <Icon color={cancelled ? colors.textMuted : colors.primary} size={18} strokeWidth={2} />
     </View>
   );
 }
@@ -51,4 +58,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: iconBox.medium,
   },
+  cancelled: { backgroundColor: colors.neutralSoft },
 });

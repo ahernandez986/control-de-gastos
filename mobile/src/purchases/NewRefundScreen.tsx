@@ -84,7 +84,7 @@ function Form({ session, data, detail, onSaved, onOutdated, onBack, onHome }: Fo
         <Text accessibilityRole="header" style={styles.title}>
           Nueva devolución
         </Text>
-        <Text style={styles.lead}>{leftToRefund(refundable)}</Text>
+        {transaction.status === 'CONFIRMED' && <Text style={styles.lead}>{leftToRefund(refundable)}</Text>}
         {demo && <Text style={styles.lead}>Es una cuenta de prueba: usa datos inventados.</Text>}
       </View>
       <PurchaseFields

@@ -392,4 +392,22 @@ describe('transactions', () => {
     expect(await screen.findByText('1 movimiento')).toBeTruthy();
     expect(screen.getAllByText('$142.50')).toHaveLength(2);
   });
+
+  it('shows a cancelled purchase crossed out, without its months', async () => {
+    fakeServer({
+      ...person,
+      [ROUTES.accounts]: [accounts(banamex)],
+      [listOf(banamex)]: [listed([{ ...bought, status: 'CANCELLED', installments: 3 }])],
+    });
+    await open('/transactions');
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Café Ejemplo, compra cancelada de $142.50, no suma, Física, terminación 1 1 1',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Cancelada · no suma · Física •• 111')).toBeTruthy();
+    expect(screen.getByText('$142.50')).toHaveStyle({ textDecorationLine: 'line-through' });
+    expect(screen.queryByText('3 MSI')).toBeNull();
+  });
 });

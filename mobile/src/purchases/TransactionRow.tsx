@@ -24,7 +24,8 @@ interface Props {
 
 /** A purchase or a refund in a list, which opens its detail. */
 export function TransactionRow({ transaction, account, divided, day, installment, onPress }: Props) {
-  const { type, merchant, amount, category, cardId, movedByHand, installments, counted } = transaction;
+  const { type, merchant, amount, category, cardId, movedByHand, installments, counted, status } = transaction;
+  const cancelled = status === 'CANCELLED';
   const largeText = useLargeText();
   const card = account.cards.find(({ id }) => id === cardId);
   const refund = type === 'REFUND';
@@ -32,23 +33,25 @@ export function TransactionRow({ transaction, account, divided, day, installment
   // What it adds to the total of the list, which is not always the whole amount.
   const shown = installment?.amount ?? counted ?? own;
   const partial = shown !== own;
-  const plan = installment ? `Mensualidad ${installment.number} de ${installments}` : installments && `${installments} MSI`;
+  const plan = cancelled ? null : installment ? `Mensualidad ${installment.number} de ${installments}` : installments && `${installments} MSI`;
   const spokenPlan = installment ? `mensualidad ${installment.number} de ${installments}, ` : installments ? `a ${installments} meses, cuenta ` : '';
   // The one that completes a purchase cancels its installments, so it may not subtract anything.
   const effect = !refund || isNegative(shown) ? null : shown === '0.00' ? 'No cambia el total' : 'Suma en su corte';
   const spokenEffect = shown === '0.00' ? 'no cambia el total' : `${effect ? 'suma' : 'resta'} ${pesos(shown.replace('-', ''))} en su corte`;
-  const spokenAmount = refund
-    ? `devolución de ${pesos(amount)}${partial ? `, ${spokenEffect}` : ''}`
-    : `${spokenPlan}${pesos(shown)}${partial ? ` de ${pesos(amount)}` : ''}`;
-  const name = refund ? 'Devolución' : category ? CATEGORIES[category] : NO_CATEGORY;
-  const details = [...(day ? [day] : []), ...(!day || refund ? [name] : []), ...(card ? [cardName(card)] : [])];
+  const spokenAmount = cancelled
+    ? `compra cancelada de ${pesos(amount)}, no suma`
+    : refund
+      ? `devolución de ${pesos(amount)}${partial ? `, ${spokenEffect}` : ''}`
+      : `${spokenPlan}${pesos(shown)}${partial ? ` de ${pesos(amount)}` : ''}`;
+  const name = cancelled ? 'Cancelada · no suma' : refund ? 'Devolución' : category ? CATEGORIES[category] : NO_CATEGORY;
+  const details = [...(day ? [day] : []), ...(!day || refund || cancelled ? [name] : []), ...(card ? [cardName(card)] : [])];
   return (
     <Pressable
-      accessibilityHint={`Abre la ${nounOf(type)} para verla, editarla o borrarla.`}
+      accessibilityHint={`Abre la ${nounOf(type)} para verla${cancelled ? '' : ', editarla'} o borrarla.`}
       accessibilityLabel={[
         merchant,
         spokenAmount,
-        ...(refund ? [] : [name]),
+        ...(refund || cancelled ? [] : [name]),
         ...(day ? [day] : []),
         ...(card ? [spokenCard(card)] : []),
         ...(movedByHand ? ['movida a mano'] : []),
@@ -57,11 +60,11 @@ export function TransactionRow({ transaction, account, divided, day, installment
       onPress={onPress}
       style={({ pressed }) => [styles.row, divided && cardDivider, pressed && styles.pressed]}
     >
-      <CategoryIcon category={category} refund={refund} />
+      <CategoryIcon cancelled={cancelled} category={category} refund={refund} />
       <View style={[styles.content, largeText && styles.stacked]}>
         <View style={largeText ? undefined : styles.text}>
           <View style={styles.heading}>
-            <Text style={styles.merchant}>{merchant}</Text>
+            <Text style={[styles.merchant, cancelled && styles.cancelled]}>{merchant}</Text>
             {plan && (
               <View style={styles.badge}>
                 <Text style={styles.plan}>{plan}</Text>
@@ -73,7 +76,7 @@ export function TransactionRow({ transaction, account, divided, day, installment
           {movedByHand && <Text style={styles.detail}>Movida a mano</Text>}
         </View>
         <View style={!largeText && styles.amounts}>
-          <Text style={[styles.amount, refund && !effect && styles.refund]}>{pesos(shown)}</Text>
+          <Text style={[styles.amount, refund && !effect && styles.refund, cancelled && [styles.cancelled, styles.crossed]]}>{pesos(shown)}</Text>
           {partial && <Text style={[styles.detail, styles.figures]}>de {pesos(amount)}</Text>}
         </View>
       </View>
@@ -105,4 +108,6 @@ const styles = StyleSheet.create({
   detail: { ...typography.small, color: colors.textMuted },
   amount: { ...typography.bodyStrong, color: colors.text, fontVariant: ['tabular-nums'] },
   refund: { color: colors.primary },
+  cancelled: { color: colors.textMuted },
+  crossed: { textDecorationLine: 'line-through' },
 });

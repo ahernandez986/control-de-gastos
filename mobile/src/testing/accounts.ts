@@ -56,6 +56,7 @@ export const bought = {
   merchant: 'Café Ejemplo',
   date: '2026-12-23',
   category: 'RESTAURANTS',
+  status: 'CONFIRMED',
   periodNumber: 1,
   movedByHand: false,
 };

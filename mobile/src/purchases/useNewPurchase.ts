@@ -36,6 +36,7 @@ const PROBLEMS: Record<string, string> = {
   '/problems/demo-limit-reached': 'El demo guarda hasta 200 movimientos. Borra alguno para registrar otro.',
   '/problems/transaction-date-out-of-range': 'Esa fecha no se puede usar en esta cuenta. Elige otra.',
   '/problems/account-archived': 'Esa cuenta está archivada. Elige otra o restáurala en Tarjetas.',
+  '/problems/purchase-cancelled': 'Tu banco canceló esta compra, así que no admite devoluciones.',
   ...REFUND_PROBLEMS,
 };
 
@@ -75,7 +76,13 @@ export function useNewPurchase({ client }: Session, callbacks: Callbacks<Transac
 }
 
 /** Completes a notification that waits. Its identifier, and not the one of the form, keeps it from being recorded twice. */
-export function useCompletion({ client }: Session, notificationId: string, callbacks: Callbacks<unknown>, form: PurchaseForm) {
+export function useCompletion(
+  { client }: Session,
+  notificationId: string,
+  callbacks: Callbacks<unknown>,
+  form: PurchaseForm,
+  type: TransactionType,
+) {
   const send = useCallback(
     ({ requestId: _, purchaseId: __, ...transaction }: NewTransaction) =>
       callApi<unknown>(
@@ -90,7 +97,7 @@ export function useCompletion({ client }: Session, notificationId: string, callb
       ),
     [client, notificationId],
   );
-  return useMovementForm(send, callbacks, { form, kind: { type: 'PURCHASE' } }, UNKNOWN_NOTIFICATION);
+  return useMovementForm(send, callbacks, { form, kind: { type } }, UNKNOWN_NOTIFICATION);
 }
 
 function useMovementForm<T>(
