@@ -202,9 +202,76 @@ export type Notification = {
 
 export type NotificationResult = {
     /**
-     * RECORDED, there is a purchase. PENDING, it was stored and waits for the person. IGNORED, nothing was kept.
+     * RECORDED, there is a purchase. PENDING, it was stored and waits for the person. IGNORED, nothing was kept, or the person had already discarded it.
      */
     result: 'RECORDED' | 'PENDING' | 'IGNORED';
+};
+
+export type PendingNotificationList = {
+    /**
+     * All of them, also the ones that are not in the list.
+     */
+    count: number;
+    /**
+     * How many have no known amount.
+     */
+    withoutAmount: number;
+    /**
+     * What the ones with a known amount add up to.
+     */
+    knownAmount: TransactionTotal;
+    notifications: Array<PendingNotification>;
+};
+
+/**
+ * With what was recognized.
+ */
+export type PendingNotification = {
+    id: string;
+    source: 'BANAMEX_APP';
+    /**
+     * Why it could not be recorded alone.
+     */
+    reason: 'NOT_READ' | 'UNKNOWN_TEXT' | 'UNKNOWN_CARD' | 'SEVERAL_CARDS' | 'ACCOUNT_ARCHIVED' | 'DATE_OUT_OF_RANGE' | 'POSSIBLE_WITHDRAWAL' | 'INVALID_DATA' | 'DAILY_LIMIT_REACHED';
+    ending?: CardEnding;
+    merchant?: string;
+    amount?: TransactionAmount;
+    /**
+     * When the bank says that it was.
+     */
+    operatedAt?: string;
+    /**
+     * The original message. Only without the amount or the merchant, and for 30 days.
+     */
+    text?: string;
+    receivedAt: string;
+};
+
+export type NotificationReview = {
+    action: 'COMPLETE' | 'DISCARD';
+    /**
+     * Required to complete it, and not allowed to discard it.
+     */
+    transaction?: CompletedTransaction;
+};
+
+export type CompletedTransaction = {
+    /**
+     * A purchase if it is absent.
+     */
+    type?: TransactionType;
+    accountId: string;
+    /**
+     * A card of the account, also an inactive one. Required in Banamex.
+     */
+    cardId?: string;
+    amount: TransactionAmount;
+    merchant: Merchant;
+    /**
+     * In Mexico City, from the start of the account to today.
+     */
+    date: string;
+    category?: Category;
 };
 
 export type CaptureTokenStatus = {
@@ -905,6 +972,14 @@ export type InvalidTransactionProblem = {
 
 export type TransactionConflictProblem = {
     type: '/problems/transaction-already-created' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/demo-limit-reached' | '/problems/refund-exceeds-purchase' | '/problems/refund-before-purchase';
+    title: string;
+    status: number;
+    detail?: string;
+    instance?: string;
+};
+
+export type NotificationReviewProblem = {
+    type: '/problems/notification-already-reviewed' | '/problems/transaction-date-out-of-range' | '/problems/account-archived' | '/problems/daily-limit-reached' | '/problems/demo-limit-reached';
     title: string;
     status: number;
     detail?: string;
@@ -1798,6 +1873,43 @@ export type CreateCaptureTokenResponses = {
 
 export type CreateCaptureTokenResponse = CreateCaptureTokenResponses[keyof CreateCaptureTokenResponses];
 
+export type ListPendingNotificationsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/ingestions';
+};
+
+export type ListPendingNotificationsErrors = {
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ListPendingNotificationsError = ListPendingNotificationsErrors[keyof ListPendingNotificationsErrors];
+
+export type ListPendingNotificationsResponses = {
+    /**
+     * What waits, which can be nothing
+     */
+    200: PendingNotificationList;
+};
+
+export type ListPendingNotificationsResponse = ListPendingNotificationsResponses[keyof ListPendingNotificationsResponses];
+
 export type ReceiveNotificationData = {
     body: Notification;
     path?: never;
@@ -1838,6 +1950,61 @@ export type ReceiveNotificationResponses = {
 };
 
 export type ReceiveNotificationResponse = ReceiveNotificationResponses[keyof ReceiveNotificationResponses];
+
+export type ReviewNotificationData = {
+    body: NotificationReview;
+    path: {
+        ingestionId: string;
+    };
+    query?: never;
+    url: '/api/v1/ingestions/{ingestionId}/review';
+};
+
+export type ReviewNotificationErrors = {
+    /**
+     * Invalid data. Only a merchant with a card number has a type. The value is never repeated.
+     */
+    400: InvalidTransactionProblem;
+    /**
+     * Missing, invalid, expired or revoked token
+     */
+    401: Problem;
+    /**
+     * The user must accept the current privacy notice first
+     */
+    403: PrivacyNoticeProblem;
+    /**
+     * Unknown notification, account or card, or one of another user
+     */
+    404: Problem;
+    /**
+     * The notification was already resolved in another way, the date is in the future or before the start of the account, the account is archived, or the user reached the maximum of the day
+     */
+    409: NotificationReviewProblem;
+    /**
+     * Body of more than 4 KB
+     */
+    413: Problem;
+    /**
+     * Too many attempts
+     */
+    429: Problem;
+    /**
+     * Error
+     */
+    default: Problem;
+};
+
+export type ReviewNotificationError = ReviewNotificationErrors[keyof ReviewNotificationErrors];
+
+export type ReviewNotificationResponses = {
+    /**
+     * It no longer waits
+     */
+    204: void;
+};
+
+export type ReviewNotificationResponse = ReviewNotificationResponses[keyof ReviewNotificationResponses];
 
 export type ListCreditAccountsData = {
     body?: never;

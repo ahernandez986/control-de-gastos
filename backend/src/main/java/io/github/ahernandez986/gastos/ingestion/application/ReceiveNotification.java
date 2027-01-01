@@ -19,6 +19,7 @@ import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice;
 import io.github.ahernandez986.gastos.ingestion.domain.Reading;
 import io.github.ahernandez986.gastos.ingestion.domain.Reason;
 import io.github.ahernandez986.gastos.ingestion.domain.Source;
+import io.github.ahernandez986.gastos.ingestion.domain.Status;
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases;
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases.CapturedPurchase;
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases.Outcome;
@@ -77,7 +78,7 @@ public class ReceiveNotification {
 		/** It waits for the person. */
 		PENDING,
 
-		/** Nothing was kept. */
+		/** Nothing was kept, or the person had already discarded it. */
 		IGNORED
 
 	}
@@ -121,6 +122,20 @@ public class ReceiveNotification {
 	}
 
 	private Result read(UUID userId, UUID id, Source source, NotificationText text) {
+		// The person may have resolved it since it was saved.
+		Status status = notifications.statusOf(userId, id).orElse(Status.PENDING);
+		if (status != Status.PENDING) {
+			return resultOf(status);
+		}
+		// Without a moment, two equal texts can be two purchases.
+		if (text.hasMoment()) {
+			notifications.deleteUnreadCopies(userId, id, source, text);
+			Optional<Status> sameText = notifications.sameText(userId, id, source, text);
+			if (sameText.isPresent()) {
+				notifications.delete(userId, id);
+				return resultOf(sameText.get());
+			}
+		}
 		Reading reading = switch (source) {
 			case BANAMEX_APP -> banamex.read(text);
 		};
@@ -130,26 +145,24 @@ public class ReceiveNotification {
 				notifications.delete(userId, id);
 				yield Result.IGNORED;
 			}
-			case Reading.Unknown ignored -> {
-				// Without a moment, two equal texts can be two purchases.
-				if (text.hasMoment()) {
-					notifications.deleteUnreadCopies(userId, id, source, text);
-					if (notifications.isWaitingUnknown(userId, id, source, text)) {
-						notifications.delete(userId, id);
-						yield Result.PENDING;
-					}
-				}
-				yield leavePending(userId, id, Reason.UNKNOWN_TEXT, null);
-			}
+			case Reading.Unknown ignored -> leavePending(userId, id, Reason.UNKNOWN_TEXT, null);
 			case Reading.Purchase(PurchaseNotice notice) -> {
 				notifications.deleteUnreadCopies(userId, id, source, text);
-				Optional<Boolean> recordedBefore = notifications.recordedBefore(userId, id, source, notice);
-				if (recordedBefore.isPresent()) {
+				Optional<Status> samePurchase = notifications.samePurchase(userId, id, source, notice);
+				if (samePurchase.isPresent()) {
 					notifications.delete(userId, id);
-					yield recordedBefore.get() ? Result.RECORDED : Result.PENDING;
+					yield resultOf(samePurchase.get());
 				}
 				yield record(userId, id, notice);
 			}
+		};
+	}
+
+	private static Result resultOf(Status status) {
+		return switch (status) {
+			case PENDING -> Result.PENDING;
+			case RECORDED -> Result.RECORDED;
+			case DISCARDED -> Result.IGNORED;
 		};
 	}
 

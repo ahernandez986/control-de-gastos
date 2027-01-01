@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
 @Component
 class ExpiredNotifications implements ExpiredModuleData {
 
-	private static final Duration KEPT = Duration.ofDays(30);
+	static final Duration KEPT = Duration.ofDays(30);
 
 	private final IngestionStore notifications;
 
