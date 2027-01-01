@@ -13,7 +13,7 @@ import { CONNECTION_MESSAGES } from '../ui/connectionMessages';
 import { ConnectingView } from '../ui/ConnectingView';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
-import { OriginalText } from './PendingScreen';
+import { Origin, OriginalText } from './PendingScreen';
 import { formOfPending } from './pending';
 import { usePending } from './usePending';
 
@@ -38,7 +38,7 @@ export function CompleteScreen({ session, id, onSaved, onBack, onAddAccount, onC
     setNotification(found);
   }
   const { data } = accounts;
-  const failure = accounts.failure ?? pending.failure;
+  const failure = accounts.failure ?? (pending.loading ? null : pending.failure);
 
   if (notification && data?.accounts.some(({ archived }) => !archived)) {
     return (
@@ -132,6 +132,7 @@ function Form({ session, data, notification, onSaved, onBack, onOutdated }: Form
       usual={null}
       verb="Completar"
     >
+      <Origin notification={notification} />
       {notification.text && <OriginalText text={notification.text} />}
     </MovementForm>
   );

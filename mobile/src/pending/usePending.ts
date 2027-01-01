@@ -6,6 +6,7 @@ import { ALREADY_REVIEWED } from '../purchases/useNewPurchase';
 import { SESSION_TIMEOUT_MS, type Session } from '../session/session';
 import type { Message } from '../ui/Banner';
 import { useRefresh } from '../ui/useRefresh';
+import { useWhileFocused } from '../ui/useWhileFocused';
 
 const DISCARDED = 'La notificación se descartó.';
 const REVIEWED = 'Esta notificación ya se había completado o descartado.';
@@ -15,16 +16,20 @@ const NOT_DISCARDED = 'El servidor no pudo descartarla. Inténtalo de nuevo en u
 /** What waits for the person. Loads it each time that they come to the screen. */
 export function usePending({ client }: Session) {
   const [data, setData] = useState<PendingNotificationList | null>(null);
+  /** Stays until an attempt succeeds. */
   const [failure, setFailure] = useState<'offline' | 'unavailable' | null>(null);
+  const [loading, setLoading] = useState(true);
   const latest = useRef(0);
 
   const load = useCallback(async () => {
     const request = ++latest.current;
+    setLoading(true);
     const result = await callApi((signal) => listPendingNotifications({ client, signal }), SESSION_TIMEOUT_MS);
     // An older answer could show again what the person has just resolved.
     if (request !== latest.current) {
       return;
     }
+    setLoading(false);
     if (result.kind === 'ok') {
       setData(result.data);
       setFailure(null);
@@ -34,12 +39,9 @@ export function usePending({ client }: Session) {
   }, [client]);
   useRefresh(load);
 
-  const retry = useCallback(() => {
-    setFailure(null);
-    void load();
-  }, [load]);
+  const retry = useCallback(() => void load(), [load]);
 
-  return { data, failure, load, retry };
+  return { data, failure, loading, load, retry };
 }
 
 /** Discards the ones that the person does not want. `onResolved` runs when the list is no longer like that. */
@@ -47,6 +49,8 @@ export function useDiscard({ client }: Session, onResolved: () => Promise<void>)
   const [message, setMessage] = useState<Message | null>(null);
   const [discarding, setDiscarding] = useState<string | null>(null);
   const busy = useRef(false);
+  // It is about the last action here, and not about what the person completes in another screen.
+  useWhileFocused(useCallback(() => () => setMessage(null), []));
 
   const discard = useCallback(
     async (id: string) => {

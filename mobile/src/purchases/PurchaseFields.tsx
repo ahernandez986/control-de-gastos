@@ -56,7 +56,7 @@ export function PurchaseFields({ form, choices, errors, change, disabled, type =
   const dateName = `Fecha de la ${nounOf(type)}`;
   useAnnouncement(problem);
   const usual = days.find(({ value }) => value === date);
-  const another = payment !== null && valid && (!usual || (calendar && days.length > 2));
+  const another = valid && date >= first && (!usual || (calendar && days.length > 2));
 
   return (
     <Card>

@@ -109,7 +109,8 @@ export function purchaseChoices(
   const payment =
     form.payment === null ? usual : (payments.find(({ value }) => value === form.payment)?.value ?? null);
   const account = accounts.find(({ id }) => payment !== null && id === accountOf(payment));
-  const first = account?.startsOn ?? today;
+  // Without a card, any day that some account accepts.
+  const first = account?.startsOn ?? accounts.filter(({ archived }) => !archived).map(({ startsOn }) => startsOn).sort()[0] ?? today;
   const date = form.date ?? today;
   // Another account may have started later.
   return { payments, payment, today, first, date, valid: !account || (date >= first && date <= today) };

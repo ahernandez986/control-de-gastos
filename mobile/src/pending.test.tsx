@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
 import { router } from 'expo-router';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, Dimensions, StyleSheet } from 'react-native';
 
 import * as keychain from '../__mocks__/expo-secure-store';
 import { getBaseUrl } from './api/baseUrl';
@@ -63,7 +63,7 @@ describe('pending', () => {
     it.each([
       [1, 0, '150.00', '1 compra por revisar: $150.00'],
       [2, 0, '1450.00', '2 compras por revisar: $1,450.00'],
-      [3, 1, '450.00', '3 compras por revisar: $450.00 y 1 sin monto'],
+      [3, 1, '450.00', '3 compras por revisar: $450.00 y 1\u00A0sin\u00A0monto'],
       [1, 1, '0.00', '1 compra por revisar'],
       [2, 2, '0.00', '2 compras por revisar'],
     ])('tells %i with %i without an amount', (count, withoutAmount, knownAmount, text) => {
@@ -93,6 +93,20 @@ describe('pending', () => {
       expect(screen.getByText('Agrega tu tarjeta para empezar')).toBeTruthy();
     });
 
+    it('tells only once that Inicio could not be updated', async () => {
+      const { answer, to } = fakeServer({ ...person, ...done, [ROUTES.pending]: [waiting(unknownCard)] });
+      await open();
+      await screen.findByText('1 compra por revisar: $150.00');
+      answer(ROUTES.pending, noAnswer);
+      answer(ROUTES.accounts, noAnswer);
+      await act(async () => router.navigate('/settings'));
+      await act(async () => router.navigate('/'));
+      await waitFor(() => expect(screen.getAllByRole('button', { name: /^Reintentar/ })).toHaveLength(1));
+      const before = to(ROUTES.pending).length;
+      await press('Reintentar');
+      await waitFor(() => expect(to(ROUTES.pending)).toHaveLength(before + 1));
+    });
+
     it('says nothing when nothing waits', async () => {
       const { to } = fakeServer({ ...person, ...done });
       await open();
@@ -111,8 +125,26 @@ describe('pending', () => {
       expect(await screen.findByText('No pudimos comprobar si tienes compras por revisar.')).toBeTruthy();
       expect(screen.getByText('$35.00')).toBeTruthy();
       answer(ROUTES.pending, waiting(unknownCard));
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+      announce.mockClear();
       await press('Reintentar las compras por revisar');
       expect(await screen.findByText('1 compra por revisar: $150.00')).toBeTruthy();
+      expect(announce.mock.calls.map(([text]) => text)).toEqual([
+        'Comprobando tus compras por revisar…',
+        '1 compra por revisar: $150.00',
+      ]);
+      expect(screen.queryByText(/No pudimos/)).toBeNull();
+    });
+
+    it('keeps the last known ones when they cannot be updated', async () => {
+      const { answer } = fakeServer({ ...person, ...done, [ROUTES.pending]: [waiting(unknownCard)] });
+      await open();
+      await screen.findByText('1 compra por revisar: $150.00');
+      answer(ROUTES.pending, noAnswer);
+      await act(async () => router.navigate('/settings'));
+      await act(async () => router.navigate('/'));
+      expect(await screen.findByText('No pudimos actualizar tus compras por revisar.')).toBeTruthy();
+      expect(screen.getByText('1 compra por revisar: $150.00')).toBeTruthy();
     });
   });
 
@@ -133,6 +165,19 @@ describe('pending', () => {
       expect(screen.getByText('Cargo raro por $80.00 en TIENDA ROJA')).toBeTruthy();
     });
 
+    it.each([
+      [1, 'row'],
+      [2, 'column'],
+    ])('with letters of %s× puts the merchant and the amount in a %s', async (fontScale, direction) => {
+      const window = Dimensions.get('window');
+      await act(async () => Dimensions.set({ window: { ...window, fontScale } }));
+      fakeServer({ ...person, ...done, [ROUTES.pending]: [waiting(unknownCard)] });
+      await open('/pending');
+      const amount = await screen.findByText('$150.00');
+      expect(StyleSheet.flatten(amount.parent!.props.style).flexDirection).toBe(direction);
+      await act(async () => Dimensions.set({ window }));
+    });
+
     it('explains one whose message was already deleted', async () => {
       const { text: _, ...old } = unknownText;
       fakeServer({ ...person, ...done, [ROUTES.pending]: [waiting(old)] });
@@ -150,6 +195,31 @@ describe('pending', () => {
       });
       await open('/pending');
       expect(await screen.findByText('Aquí están las 1 más recientes de 120.')).toBeTruthy();
+    });
+
+    it('keeps the list while it retries, and tells the result', async () => {
+      const { answer } = fakeServer({
+        ...person,
+        ...done,
+        [ROUTES.pending]: [waiting(unknownCard, unknownText)],
+        [review(unknownCard)]: [noContent],
+      });
+      await open('/pending');
+      await press(/^Completar: TIENDA AZUL/);
+      await screen.findByText('Completar compra');
+      answer(ROUTES.pending, noAnswer);
+      await press('Regresar');
+      expect(await screen.findByText(/^No pudimos actualizar la lista/)).toBeTruthy();
+      const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibilityWithOptions');
+      announce.mockClear();
+      const late = delayed();
+      answer(ROUTES.pending, late.answer);
+      await press('Reintentar');
+      expect(screen.getByRole('button', { name: 'Actualizando…' })).toBeDisabled();
+      expect(screen.getByText('TIENDA AZUL')).toBeTruthy();
+      await act(async () => late.send(nothing));
+      expect(await screen.findByText('No tienes compras por revisar')).toBeTruthy();
+      expect(announce.mock.calls.map(([text]) => text)).toEqual(['Actualizando…', 'Lista actualizada.']);
     });
 
     it('has an empty state', async () => {
@@ -265,6 +335,9 @@ describe('pending', () => {
       const { to, answer } = await start();
       expect(screen.getByLabelText('Monto en pesos').props.value).toBe('150.00');
       expect(screen.getByLabelText('Comercio').props.value).toBe('TIENDA AZUL');
+      expect(screen.getByLabelText('Banamex, terminación 9 9 9')).toBeTruthy();
+      // The day of the purchase is chosen before the card.
+      expect(screen.getByRole('radio', { name: 'Fecha: Ayer' })).toBeChecked();
       // Not the last one used: the notification is of a card that the app does not know.
       expect(screen.getByRole('button', { name: 'Tarjeta: Elige una tarjeta' })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Guardar compra' })).toBeDisabled();
@@ -291,6 +364,27 @@ describe('pending', () => {
       // Back to Inicio, and not to the form.
       await press('Regresar');
       expect(await screen.findByText('Gasto del corte')).toBeTruthy();
+    });
+
+    it('tells the last thing that happened, even if the list cannot be updated', async () => {
+      const { answer } = fakeServer({
+        ...person,
+        ...done,
+        [ROUTES.pending]: [waiting(unknownCard, unknownText)],
+        [review(unknownCard)]: [noContent],
+        [review(unknownText)]: [problem(500)],
+      });
+      await open('/pending');
+      await press(/^Descartar: No se reconoció/);
+      await chooseInAlert('Descartar');
+      await screen.findByText(/no pudo descartarla/);
+      await press(/^Completar: TIENDA AZUL/);
+      await screen.findByText('Completar compra');
+      await chooseCard();
+      answer(ROUTES.pending, noAnswer);
+      await press('Guardar compra');
+      expect(await screen.findByText(/^Tu compra se guardó\. No pudimos actualizar la lista/)).toBeTruthy();
+      expect(screen.queryByText(/no pudo descartarla/)).toBeNull();
     });
 
     it('can record a refund of an earlier period', async () => {
