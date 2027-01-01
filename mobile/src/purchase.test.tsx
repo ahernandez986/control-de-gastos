@@ -382,6 +382,25 @@ describe('one purchase', () => {
       await waitFor(() => expect(to(remove(2))).toHaveLength(1));
     });
 
+    it('does not say that it counts in a period after trying to move it', async () => {
+      const moved = json({
+        transaction: { ...bought, movedByHand: true },
+        period: openPeriod,
+        refunds: [],
+        refundable: '142.50',
+        changes: [],
+        move: { moved: true, period: openPeriod },
+      });
+      const { answer } = server({ [READ]: [moved], [`PUT ${PATH}/period`]: [rejected(409, '/problems/transaction-changed')] });
+      await show();
+      await screen.findByText('Borrar compra');
+      answer(READ, cancelled);
+      await press(/corte de su fecha/);
+
+      expect(await screen.findByText('Tu banco canceló esta compra; tu cambio no se guardó.')).toBeTruthy();
+      expect(screen.queryByText(/ahora cuenta/)).toBeNull();
+    });
+
     it('closes the form of someone who was editing it', async () => {
       const { answer } = server({ [EDIT]: [rejected(409, '/problems/transaction-changed')] });
       await show();
@@ -391,7 +410,7 @@ describe('one purchase', () => {
       await press('Guardar cambios');
 
       expect(await screen.findByText('Tu banco canceló esta compra. No suma en tu gasto.')).toBeTruthy();
-      expect(screen.getByText(/tu cambio no se guardó/)).toBeTruthy();
+      expect(screen.getByText('Tu banco canceló esta compra; tu cambio no se guardó.')).toBeTruthy();
       expect(screen.queryByText('Guardar cambios')).toBeNull();
     });
   });

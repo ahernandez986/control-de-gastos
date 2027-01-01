@@ -76,6 +76,9 @@ const notNear = (noun: string) =>
   `Esta ${noun} ya no se puede mover: su corte no está confirmado o no es de sus últimos días.`;
 const UNCERTAIN_PLAN =
   'El servidor no respondió, así que no sabemos si se guardaron los meses. Inténtalo de nuevo.';
+/** It is not another device who changed it. */
+const CANCELLED_BY_BANK = 'Tu banco canceló esta compra; tu cambio no se guardó.';
+const NOT_DELETED_CANCELLED = 'Tu banco canceló esta compra; todavía no se borró.';
 const PLAN_CHANGED =
   'Esta compra cambió en otro dispositivo. Te mostramos los datos actuales; los meses no se guardaron.';
 /** For VoiceOver: the buttons that were there disappear. */
@@ -88,6 +91,8 @@ function planSaved({ transaction, period, installmentOptions }: TransactionDetai
     ? `La compra quedó a ${plan.months} meses: ${pesos(plan.amount)} por corte.`
     : `La compra volvió a pago único. Cuenta completa en el corte del ${dateRange(period.start, period.cutoff)}.`;
 }
+
+const isCancelled = ({ transaction }: TransactionDetail): boolean => transaction.status === 'CANCELLED';
 
 const monthsOf = ({ transaction }: TransactionDetail): InstallmentMonths | null => transaction.installments ?? null;
 
@@ -162,7 +167,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
       // Saving it now would overwrite what another phone just changed.
       changePlan(null);
       if (monthsOf(detail.data) !== plan.months) {
-        setMessage({ text: PLAN_CHANGED, failed: true });
+        setMessage({ text: isCancelled(detail.data) ? CANCELLED_BY_BANK : PLAN_CHANGED, failed: true });
       }
     }
     if (detail.data.refunds.length === 0) {
@@ -278,6 +283,11 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
         const current = await load();
         if (current === null) {
           setMessage({ text: NOT_CHECKED, failed: true });
+        } else if (current && isCancelled(current)) {
+          unanswered.current = [];
+          setUncertain(false);
+          setForm(null);
+          setMessage({ text: CANCELLED_BY_BANK, failed: true });
         } else if (current && isSame(current.transaction, values)) {
           // It was the one of this phone, whose answer was lost.
           saved(current);
@@ -301,7 +311,7 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
             unanswered.current = [];
             setUncertain(false);
             setForm(formOf(current.transaction));
-            setMessage({ text: changed(noun), failed: true });
+            setMessage({ text: isCancelled(current) ? CANCELLED_BY_BANK : changed(noun), failed: true });
           }
         }
       }
@@ -334,7 +344,9 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
         setMessage({ text: UNCERTAIN_MOVE, failed: true });
       } else {
         const current = await load();
-        if (current?.transaction.movedByHand === moved) {
+        if (current && isCancelled(current)) {
+          setMessage({ text: CANCELLED_BY_BANK, failed: true });
+        } else if (current?.transaction.movedByHand === moved) {
           // It was the one of this phone, whose answer was lost, or another one asked for the same.
           done(current);
         } else if (current !== undefined) {
@@ -418,7 +430,10 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
         setMessage({ text: UNCERTAIN_PLAN, failed: true });
       } else {
         const current = await load();
-        if (current && monthsOf(current) === months) {
+        if (current && isCancelled(current)) {
+          changePlan(null);
+          setMessage({ text: CANCELLED_BY_BANK, failed: true });
+        } else if (current && monthsOf(current) === months) {
           // It was the one of this phone, whose answer was lost, or another one asked for the same.
           done(current);
         } else if (current === null) {
@@ -466,7 +481,8 @@ export function usePurchase({ client }: Session, id: string, onDeleted: (type: T
     } else if (result.type === '/problems/transaction-changed') {
       const current = await load();
       if (current !== undefined) {
-        setMessage({ text: (current ? notDeleted : notDeletedOrLoaded)(noun), failed: true });
+        const text = current && isCancelled(current) ? NOT_DELETED_CANCELLED : (current ? notDeleted : notDeletedOrLoaded)(noun);
+        setMessage({ text, failed: true });
       }
     } else if (result.type === '/problems/purchase-has-refunds') {
       // Recorded from another phone.

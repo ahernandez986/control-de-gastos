@@ -6,6 +6,12 @@ import { pesos } from '../ui/money';
 
 type Reason = PendingNotification['reason'];
 
+/** Banorte sends the ending of the account, not of a card. */
+const UNKNOWN_ENDING =
+  'Si es de débito, descártala. Si es de crédito, revisa en Tarjetas la terminación de tu cuenta y después complétala.';
+const OLD_CANCELLATION =
+  'Su fecha no es de los últimos 7 días. Si la compra ya suma en tu gasto, complétala como devolución. Si no, descártala.';
+
 /** What each reason is called, and what the person can do. */
 export const REASONS: Record<Reason, { label: string; explanation: string }> = {
   UNKNOWN_CARD: {
@@ -66,11 +72,19 @@ export const REASONS: Record<Reason, { label: string; explanation: string }> = {
 /** The message is only there for 30 days. */
 const WITHOUT_TEXT = 'El mensaje ya se borró. Escribe los datos si los recuerdas, o descártala.';
 
-export const explanationOf = ({ reason, text, merchant, amount }: PendingNotification): string =>
-  !text && !merchant && !amount ? WITHOUT_TEXT : REASONS[reason].explanation;
-
 /** Whether the bank says that it cancelled a purchase, which is not spending. */
 export const isCancellation = ({ type }: PendingNotification): boolean => type === 'REFUND';
+
+export function explanationOf(notification: PendingNotification): string {
+  const { source, reason, text, merchant, amount } = notification;
+  if (!text && !merchant && !amount) {
+    return WITHOUT_TEXT;
+  }
+  if (reason === 'UNKNOWN_CARD' && source === 'BANORTE_APP') {
+    return UNKNOWN_ENDING;
+  }
+  return reason === 'DATE_OUT_OF_RANGE' && isCancellation(notification) ? OLD_CANCELLATION : REASONS[reason].explanation;
+}
 
 /** "3 compras por revisar: $450.00 y 1 sin monto". */
 export function pendingSummary({ count, withoutAmount, knownAmount, notifications }: PendingNotificationList): string {

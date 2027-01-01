@@ -34,7 +34,7 @@ export function PendingAlert({ pending: { data, failure, loading, retry }, onRev
             kind="secondary"
             label="Revisar"
             onPress={onReview}
-            spokenLabel="Revisar las compras pendientes"
+            spokenLabel="Revisar lo pendiente"
           />
         </Alert>
       )}
