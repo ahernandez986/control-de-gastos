@@ -10,7 +10,7 @@ Las migraciones V5 a V10 crean las tablas de cuentas, tarjetas, cortes, movimien
 
 ## Decisión
 
-**Se conservan los índices actuales, sin agregar ni quitar ninguno.**
+**Se conservan los índices actuales, sin agregar ni quitar ninguno.** La Fase 5 agregó uno, [descrito abajo](#con-categorías-por-comercio-fase-5).
 
 Medido en PostgreSQL 18 local, con la imagen del proyecto, sin consultas en paralelo y con los datos ya en memoria. Los datos son inventados: 2,000 usuarios, 4,000 cuentas, 12,000 tarjetas, 96,000 cortes confirmados, 666,354 movimientos y 199,060 cambios. Las lecturas son de una persona con unos 6,600 movimientos, más de cuatro años a cuatro por día. "Sin índice" es la misma consulta después de quitarlo, con los demás en su lugar.
 
@@ -90,6 +90,31 @@ La primera es nueva y lee todos los movimientos de la cuenta con el índice actu
 
 Al abrir la app, Inicio pide las cuentas y después el resumen, así que esos dos tiempos se suman. Se acepta: ni 300 compras a meses en una sola cuenta son un uso normal.
 
+## Con categorías por comercio (Fase 5)
+
+Cada compra que llega sola busca la última categoría que la persona eligió para ese comercio. **Se agrega un índice parcial**, `transactions (user_id, merchant_key, category_chosen_at DESC)`, solo con las compras donde alguien eligió.
+
+Medido el 1 de enero de 2027 en PostgreSQL 18 local, con 666,270 movimientos inventados de 2,000 usuarios, en una persona con 6,600 compras en 300 comercios y una elección en una de cada tres:
+
+| Consulta | Sin índice | Con índice |
+|---|---|---|
+| Última categoría elegida para un comercio | 7.8 ms | 0.04 ms |
+| Un comercio nuevo | 9.7 ms | 0.03 ms |
+| Escribir 330 compras con elección | 15.8 ms | 15.6 ms |
+
+```text
+Sin índice
+ Bitmap Heap Scan on transactions (actual time=1.930..7.674 rows=22.00 loops=1)
+   Rows Removed by Filter: 6578
+ Execution Time: 7.807 ms
+Con índice
+ Index Scan using transactions_chosen_category_idx (actual time=0.019..0.019 rows=1.00 loops=1)
+   Index Cond: ((user_id = $1) AND (merchant_key = $2))
+ Execution Time: 0.034 ms
+```
+
+Ocupa 17 MB para esos movimientos, que miden 114 MB. PostgreSQL solo usa un índice parcial si la consulta repite su condición, y aquí la repite tal cual. Una compra que heredó su categoría no entra en él.
+
 ## Alternativas
 
 - **Partir la consulta de un corte en dos, unidas con `UNION ALL`,** con otro índice para los movidos a mano. Usaría la fecha, pero complica las consultas que comparten esa condición para ganar unos milisegundos.
@@ -98,7 +123,7 @@ Al abrir la app, Inicio pide las cuentas y después el resumen, así que esos do
 
 ## Consecuencias
 
-- Cada movimiento escribe en cuatro índices, y en cinco si es una devolución ligada. Con los máximos diarios y el límite de peticiones por sesión, no pesa.
+- Cada movimiento escribe en cuatro índices, y en cinco si es una devolución ligada o una compra con categoría elegida. Con los máximos diarios y el límite de peticiones por sesión, no pesa.
 - Los tiempos son de una computadora local, no de Neon. Importa la proporción, no la cifra.
 
 ## Cuándo revisarla
