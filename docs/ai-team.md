@@ -1126,3 +1126,20 @@ La captura lee las compras de Banorte y quita el nombre de la persona antes de g
 | `designer` | "Guardar devolución" quedaba apagado sin explicación | El motivo se queda en pantalla |
 | `designer` | Con una terminación de Banorte sin registrar, se pedía agregar una tarjeta | Pide revisar la terminación de la cuenta |
 | `designer` | "No tienes compras por revisar" no menciona las cancelaciones | Sin cambio: también es cierto, y es un texto aprobado |
+
+### Categorías por comercio (tarea 5.5)
+
+Una compra que llega sola toma la última categoría que la persona eligió para ese comercio. Agrega la migración V16, con un índice medido en el [ADR 0016](adr/0016-indices-de-cards-y-transactions.md), y ninguna ruta, pantalla ni dependencia.
+
+**Decisiones del dueño**, al aprobar la propuesta: quitar la categoría también es elegir, y heredarla no.
+
+**Reglas rotas a propósito.** Catorce, en el servidor. Solo una pasó sin que fallara una prueba: ordenar por cuándo se registró la compra y no por cuándo se eligió la categoría. La prueba registraba las dos compras en el mismo instante; se corrigió.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama. Ninguna halló algo que bloqueara.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` | Una compra capturada antes de V16 pierde el nombre del banco si se renombra | Sin cambio: producción no tenía movimientos. La migración lo dice |
+| `qa` | La especificación no decía qué pasa al completar un pendiente sin elegir categoría | Agregado: decide la persona, y queda sin ella |
+| `qa` | Faltaban pruebas de un pendiente sin nombre del banco, de mover y cancelar de verdad, y de heredar tras cambiar la elección | Agregadas |
+| `security` | El nombre que escribió el banco ahora dura lo mismo que la compra, aunque la persona la renombre | Agregado al modelo de amenazas como riesgo restante. El dueño decide si lo aclara la próxima versión del aviso |

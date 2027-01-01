@@ -494,6 +494,7 @@ Cada comercio se consulta una sola vez y su respuesta se guarda. Un fallo no cue
 - Una compra capturada toma la última categoría que la persona eligió para ese comercio, en cualquier banco y en cualquiera de sus compras, también las hechas a mano. Sin una, suma y queda sin categoría.
 - Gana la elección más reciente, aunque sea en una compra vieja. Quitar la categoría también es elegir. Dejarla vacía en una compra nueva no, ni heredarla.
 - El comercio es el que escribió el banco, normalizado, aunque la persona renombre la compra. En una hecha a mano, el que tiene hoy.
+- Al completar un pendiente decide la persona: si no elige categoría, queda sin ella, y no cuenta como elección.
 - Sale de sus propias compras, sin una tabla de reglas: si borra aquellas donde eligió, se olvida. Cambiar una categoría no cambia las demás compras.
 
 **[Decidido]** No hay agente extractor: lo que el parser no reconoce queda `POR_REVISAR` y lo completa el usuario.
@@ -548,7 +549,7 @@ La app guarda datos financieros de personas autorizadas, así que incluye un avi
 | `statement_cutoffs` | Corte real confirmado por periodo |
 | `cards` | Cuenta, terminación, alias, tipo (física, virtual o adicional) y si está activa |
 | `ingestion_events` | Origen, texto temporal, datos reconocidos con su autorización, motivo, movimiento asociado, estado y fecha de llegada, de la que salen los 30 días |
-| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, cuándo la eligió la persona, comercio normalizado, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
+| `transactions` | Tipo, monto, moneda, comercio, fecha, autorización (como texto), categoría, cuándo la eligió la persona, comercio normalizado y si lo escribió el banco, estado, compra original, periodo al que se movió a mano y plazo en meses. Las mensualidades se calculan, no se guardan |
 | `transaction_changes` | Historial de ediciones |
 
 Los días inhábiles bancarios y las categorías del MVP no son tablas ([ADR 0014](adr/0014-periodos-calculados.md)).
