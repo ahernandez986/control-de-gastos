@@ -1,6 +1,6 @@
 # ADR 0018: recepción de notificaciones
 
-- **Estado:** propuesto
+- **Estado:** aceptado por el dueño el 1 de enero de 2027
 - **Fecha:** 30 de diciembre de 2026
 - **Decide:** el dueño, como Tech Lead
 

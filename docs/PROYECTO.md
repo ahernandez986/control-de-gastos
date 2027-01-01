@@ -735,7 +735,7 @@ Para que los agentes no reabran decisiones ya tomadas:
 
 ### Fase 5: captura automática
 
-- [ ] Token de captura, ingesta, parser de Banamex, reenvíos, "Por revisar" y guía de Atajos.
+- [x] Token de captura, ingesta, parser de Banamex, reenvíos, "Por revisar" y [guía de Atajos](shortcut-setup.md).
 - [x] Parser de Banorte cuando el primero funcione de principio a fin.
 - [x] Categoría por comercio, a partir de las compras del usuario, con su índice documentado.
 

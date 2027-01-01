@@ -87,7 +87,7 @@ The goal is a focused subset, not full ASVS coverage. References are to [OWASP A
 
 | Requirement | Control | Phase |
 |---|---|---|
-| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 5 and 6 |
+| ASVS V8.2.2, API1 | A user cannot read or change another user's data, on the routes that do not exist yet | 6 |
 | API10 | Output from Gemini is validated before it is used | 6 |
 | ASVS V15.1.2, V15.2.1 | Dependencies are inventoried and updated on time. Today Dependabot and CodeQL watch them, and actions and images are pinned, but Maven dependencies are not pinned by hash and there is no SBOM | Partly in place |
 

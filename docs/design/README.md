@@ -53,7 +53,7 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Movimientos`, `Detalle y MSI` | Una compra movida dice "Movida a mano". Se mueve y se regresa desde su detalle, con un botón secundario y sin confirmar | Se puede deshacer con el mismo botón |
 | `Detalle y MSI` | Primero muestra los datos y el historial; "Editar compra" abre el formulario de Nueva compra. El historial va debajo, no en otra pantalla | Un toque no debe cambiar nada por accidente |
 | `Detalle y MSI` | "Registrar devolución" es un botón secundario. Las devoluciones de una compra van en su propia tarjeta, con lo que queda por devolver, y cada una abre su detalle | Se ve de dónde sale el total sin salir de la compra |
-| `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. Todas las compras se capturan a mano por ahora |
+| `Detalle y MSI` | "Borrar compra" va en `danger` y pide confirmar. No muestra "Confirmada" ni el origen | Es definitivo. El origen no cambia lo que la persona puede hacer con la compra |
 | `Tarjetas` | Tocar una tarjeta abre su edición. "Agregar tarjeta a esta cuenta" es un botón secundario, sin borde punteado | Un solo estilo de botón. La flecha indica que la fila se abre |
 | `Tarjetas` | Las cuentas archivadas van al final, en su propia sección, y una tarjeta desactivada lo dice con texto | No deben confundirse con las que se usan |
 | `Nueva cuenta` | Editar una cuenta usa los mismos campos, sin banco ni fecha de inicio, y muestra "Tus fechas nuevas" antes de guardar otro corte | El dueño decidió que esos dos datos quedan fijos |
@@ -64,9 +64,10 @@ Donde un mockup y esta lista no coinciden, vale la lista.
 | `Detalle y MSI` | "Registrar devolución" va en `primary`, no en rojo | No es una alerta ni destruye datos |
 | `Nueva cuenta`, `Movimientos` | El borde de los campos y del buscador usa `inputBorder`, más oscuro | El de los campos tiene un contraste de 1.36:1 y el del buscador es más claro; se necesita 3:1 |
 | `Seguridad` | "Cerrar las demás sesiones" va en `danger`, como "Cerrar" | Es la misma acción destructiva |
-| `Tarjetas` | Lo relacionado con Atajos no se muestra | Llega en la Fase 5 |
-| `Seguridad` | "Conexión con Atajos" no va aquí: tiene su propia pantalla, "Conectar Atajos", que se abre desde `Ajustes`. Aquí quedan sus eventos | Un solo lugar para el token, que después tendrá también la guía |
+| `Tarjetas` | Lo relacionado con Atajos no se muestra | Tiene su propia pantalla, "Conectar Atajos" |
+| `Seguridad` | "Conexión con Atajos" no va aquí: tiene su propia pantalla, "Conectar Atajos", que se abre desde `Ajustes`. Aquí quedan sus eventos | Un solo lugar para el token y la guía |
 | `Seguridad` | En "Conectar Atajos", "Revocar" es un botón del ancho de la tarjeta y pide confirmar. "Crear token nuevo" va fuera de ella, y el dispositivo no lleva recuadro gris | Con letra grande no cabe junto al dispositivo, y las compras dejan de llegar |
+| Cómo conectar Atajos | No tiene mockup. Se abre desde "Conectar Atajos" con un botón secundario. Una tarjeta por paso, la dirección del servidor con su botón para copiarla, y los avisos al final | La persona va y viene entre esta pantalla y Atajos, así que cada paso se encuentra por su número |
 | `Detalle y MSI` | No lleva el plazo "Otro" ni el botón para elegir la primera mensualidad | Los seis plazos cubren lo habitual, y la primera mensualidad sigue el periodo de la compra. Vale para la Fase 4 |
 | `Detalle y MSI` | Los meses se guardan con su propio botón, "Guardar meses" o "Volver a pago único", dentro de su tarjeta. Al encender el interruptor ningún plazo viene marcado. Mientras haya un cambio sin guardar, las demás acciones no se muestran | Un toque no debe cambiar nada por accidente, y otra acción perdería lo elegido |
 | `Detalle y MSI` | Los plazos van en dos filas de tres. La vista previa dice las fechas del primer y del último corte, no solo el mes, y cuánto es la última mensualidad si cambia | Sin "Otro" quedan seis. La persona compara cortes, y un corte puede caer en el mes siguiente |

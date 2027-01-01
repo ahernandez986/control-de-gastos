@@ -30,6 +30,7 @@ interface Props {
   baseUrl: string;
   session: Session;
   onBack: () => void;
+  onOpenGuide: () => void;
 }
 
 export function CaptureScreen(props: Props) {
@@ -49,7 +50,7 @@ function InTheDemo({ onBack }: { onBack: () => void }) {
   );
 }
 
-function CaptureToken({ baseUrl, session, onBack }: Props) {
+function CaptureToken({ baseUrl, session, onBack, onOpenGuide }: Props) {
   const capture = useCaptureToken(baseUrl, session);
   const { step, status, unavailable, message, failure, working, token } = capture;
   const slow = useSlow(working !== null);
@@ -152,6 +153,7 @@ function CaptureToken({ baseUrl, session, onBack }: Props) {
           onPress={active ? askToReplace : () => void capture.create()}
         />
         <Text style={styles.note}>Te pediremos confirmar tu identidad con Google.</Text>
+        <Button disabled={working !== null} kind="secondary" label="Ver cómo conectar Atajos" onPress={onOpenGuide} />
       </View>
       {active && (
         <Text style={styles.explanation}>

@@ -1143,3 +1143,36 @@ Una compra que llega sola toma la última categoría que la persona eligió para
 | `qa` | La especificación no decía qué pasa al completar un pendiente sin elegir categoría | Agregado: decide la persona, y queda sin ella |
 | `qa` | Faltaban pruebas de un pendiente sin nombre del banco, de mover y cancelar de verdad, y de heredar tras cambiar la elección | Agregadas |
 | `security` | El nombre que escribió el banco ahora dura lo mismo que la compra, aunque la persona la renombre | Agregado al modelo de amenazas como riesgo restante. El dueño decide si lo aclara la próxima versión del aviso |
+
+### Guía de Atajos y cierre de la fase (tarea 5.6)
+
+La pantalla "Cómo conectar Atajos" y [`shortcut-setup.md`](shortcut-setup.md) explican cada paso. La prueba de conexión manda un texto sin monto: el servidor responde `IGNORED`, no guarda nada y actualiza "Último uso". No cambiaron el contrato, la base ni el código del servidor.
+
+**Decisiones del dueño**, al aprobar la propuesta: comparar durante 3 días lo que llega con los movimientos del banco antes de fusionar, aceptar tres alertas medias de Dependabot hasta cerrar la Fase 7, y dejar para la Fase 6 la versión del aviso que nombre el token y el comercio tal como lo escribe el banco.
+
+**Memoria.** En local, con el mismo método que en la Fase 4:
+
+| Momento | Fase 4 | Fase 5 |
+|---|---|---|
+| Al arrancar | 171 MB | 172 MB |
+| Tras tres demos con doce renovaciones | 175 MB | 180 MB |
+| Tras 200 peticiones, 20 a la vez | 186 MB | 189 MB |
+| Tras 30 notificaciones, 5 a la vez | No aplica | 190 MB |
+| Máximo | 190 MB | 194 MB, un 38 % del límite |
+
+La diferencia es menor que la variación entre arranques. Las 30 notificaciones quedaron por revisar, porque esa persona no tenía tarjetas.
+
+**Alertas de Dependabot.** Había doce. Nueve se corrigen: ocho de `node-forge` y una de `minimatch`. Las otras tres siguen aceptadas ([RP-04](threat-model.md#rp-04-dependencias-acciones-o-imágenes-comprometidas)). En Sentry no hay errores nuevos.
+
+**Reglas rotas a propósito.** Ocho, en la app. Todas hicieron fallar una prueba.
+
+**Lo que encontraron las revisiones**, hechas antes de publicar la rama. Ninguna halló algo grave.
+
+| Quién | Hallazgo | Resultado |
+|---|---|---|
+| `qa` y `designer` | Para el segundo banco, la pantalla no decía que se cambiaran `source` y la app, y repetir los pasos invalidaba el primer token | Lo explica al final del paso 5 |
+| `qa` | Sin la tarjeta registrada, la prueba funciona y cada compra queda por revisar | La guía lo pide antes de empezar |
+| `qa` | Ninguna prueba comprobaba los valores que hay que escribir | Agregada |
+| `designer` | No se distinguía el texto literal de la explicación, ni qué hacer si la prueba falla | Separados, con una frase para el error y otra para la espera |
+| `security` | La guía decía que el token solo registra compras, pero también puede cancelar una conocida | Corregido en el documento |
+| `security` y `qa` | El consejo para demasiados envíos no cubría el máximo del día | Agregado |
