@@ -1,12 +1,15 @@
 import CircleAlert from 'lucide-react-native/icons/circle-alert';
 import CircleCheck from 'lucide-react-native/icons/circle-check';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import type { PendingNotification } from '../api/generated';
 import { spokenEnding } from '../cards/labels';
+import { DemoBanner } from '../session/DemoBanner';
 import type { Session } from '../session/session';
 import { colors, radius, spacing, typography } from '../theme/tokens';
 import { BackButton } from '../ui/BackButton';
+import { Banner, type Message } from '../ui/Banner';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { confirm } from '../ui/confirm';
@@ -17,6 +20,7 @@ import { FormScreen } from '../ui/FormScreen';
 import { pesos } from '../ui/money';
 import { Screen } from '../ui/Screen';
 import { StatusView } from '../ui/StatusView';
+import { announce, useAnnouncement } from '../ui/useAnnouncement';
 import { useLargeText } from '../ui/useLargeText';
 import { useSeen } from '../ui/useSeen';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
@@ -35,16 +39,19 @@ interface Props {
 
 /** What could not be recorded alone, with a single design for every reason. */
 export function PendingScreen({ session, saved, onBack, onComplete }: Props) {
-  const { data, failure, load, retry } = usePending(session);
+  const { data, failure, loading, load, retry } = usePending(session);
   const { discard, discarding, message } = useDiscard(session, load);
   const seen = useSeen(saved?.id);
   const slow = useSlow(discarding !== null);
+  const [retrying, setRetrying] = useState(false);
+  useAnnouncement(data && retrying && !loading ? (failure ? NOT_UPDATED : 'Lista actualizada.') : null);
 
   if (!data) {
     return (
       <Screen>
+        <DemoBanner />
         <BackButton onPress={onBack} />
-        {failure ? (
+        {failure && !loading ? (
           <StatusView tone="danger" {...CONNECTION_MESSAGES[failure]}>
             <Button label="Reintentar" onPress={retry} />
           </StatusView>
@@ -63,36 +70,54 @@ export function PendingScreen({ session, saved, onBack, onComplete }: Props) {
       () => void discard(id),
       true,
     );
-  return (
-    <FormScreen
-      busy={discarding !== null}
-      message={
-        slow
-          ? { text: SLOW_MESSAGE }
-          : (message ??
-            (failure
-              ? { text: 'No pudimos actualizar la lista. Quizá no veas lo más reciente.', failed: true }
-              : saved && !seen
-                ? { text: saved.text }
-                : null))
-      }
-      onBack={onBack}
-    >
-      <View style={styles.heading}>
-        <Text accessibilityRole="header" style={styles.title}>
-          Por revisar
-        </Text>
-        {count > 0 && <Text style={styles.lead}>No se suman a tu gasto hasta que las completes.</Text>}
-      </View>
-      {failure && <Button compact kind="secondary" label="Reintentar" onPress={retry} />}
-      {count === 0 && (
+  const shown = slow
+    ? { text: SLOW_MESSAGE }
+    : (message ?? listMessage(failure !== null, saved && !seen ? saved.text : null));
+  const title = (
+    <Text accessibilityRole="header" style={styles.title}>
+      Por revisar
+    </Text>
+  );
+  const retryButton = failure && (
+    <Button
+      compact
+      disabled={loading}
+      kind="secondary"
+      label={loading ? 'Actualizando…' : 'Reintentar'}
+      onPress={() => {
+        announce('Actualizando…');
+        setRetrying(true);
+        retry();
+      }}
+    />
+  );
+  if (count === 0) {
+    return (
+      <Screen>
+        <DemoBanner />
+        <BackButton onPress={onBack} />
+        <View style={styles.banner}>
+          <Banner message={shown} />
+        </View>
         <StatusView
           announced={false}
           detail="Aquí verás las notificaciones de tu banco que no se puedan registrar solas."
           icon={CircleCheck}
           title="No tienes compras por revisar"
-        />
-      )}
+          top={title}
+        >
+          {retryButton}
+        </StatusView>
+      </Screen>
+    );
+  }
+  return (
+    <FormScreen busy={discarding !== null} message={shown} onBack={onBack}>
+      <View style={styles.heading}>
+        {title}
+        <Text style={styles.lead}>No se suman a tu gasto hasta que las completes.</Text>
+      </View>
+      {retryButton}
       {notifications.map((notification) => (
         <Pending
           disabled={discarding !== null}
@@ -110,6 +135,16 @@ export function PendingScreen({ session, saved, onBack, onComplete }: Props) {
       )}
     </FormScreen>
   );
+}
+
+const NOT_UPDATED = 'No pudimos actualizar la lista. Quizá no veas lo más reciente.';
+
+/** What was saved goes first: the old list could still show it. */
+function listMessage(failed: boolean, saved: string | null): Message | null {
+  if (!failed) {
+    return saved ? { text: saved } : null;
+  }
+  return { text: saved ? `${saved} ${NOT_UPDATED}` : NOT_UPDATED, failed: true };
 }
 
 interface PendingProps {
@@ -135,7 +170,13 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
           <Text style={styles.badgeText}>{label}</Text>
         </View>
         <View
-          accessibilityLabel={[merchant, amount && pesos(amount), when, BANKS[source], ending && spokenEnding(ending)]
+          accessibilityLabel={[
+            merchant ?? (amount && 'Sin comercio'),
+            amount && pesos(amount),
+            when,
+            BANKS[source],
+            ending && spokenEnding(ending),
+          ]
             .filter(Boolean)
             .join(', ')}
           accessible
@@ -154,8 +195,8 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
         </View>
         <Text style={styles.explanation}>{explanationOf(notification)}</Text>
         {text && <OriginalText text={text} />}
-        <View style={[styles.actions, largeText && styles.stackedActions]}>
-          <View style={!largeText && styles.action}>
+        <View style={styles.actions}>
+          <View style={styles.action}>
             <Button
               compact
               disabled={disabled}
@@ -165,7 +206,7 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
               spokenLabel={`${discarding ? 'Descartando' : 'Descartar'}: ${name}`}
             />
           </View>
-          <View style={!largeText && styles.action}>
+          <View style={styles.action}>
             <Button
               compact
               disabled={disabled}
@@ -180,6 +221,19 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
   );
 }
 
+/** The bank and the ending, also where the person chooses the card. */
+export function Origin({ notification: { source, ending } }: { notification: PendingNotification }) {
+  return (
+    <Text
+      accessibilityLabel={[BANKS[source], ending && spokenEnding(ending)].filter(Boolean).join(', ')}
+      style={styles.lead}
+    >
+      {BANKS[source]}
+      {ending && ` ••\u00A0${ending}`}
+    </Text>
+  );
+}
+
 /** What the bank wrote, when something has to be read from it. */
 export function OriginalText({ text }: { text: string }) {
   return (
@@ -191,6 +245,7 @@ export function OriginalText({ text }: { text: string }) {
 }
 
 const styles = StyleSheet.create({
+  banner: { paddingHorizontal: spacing.large, paddingTop: spacing.small },
   heading: { gap: spacing.small },
   title: { ...typography.title, color: colors.text },
   lead: { ...typography.description, color: colors.textMuted },
@@ -224,7 +279,7 @@ const styles = StyleSheet.create({
   },
   originalLabel: { ...typography.small, color: colors.textMuted },
   originalText: { ...typography.description, color: colors.text },
-  actions: { flexDirection: 'row', gap: spacing.compact },
-  stackedActions: { flexDirection: 'column' },
-  action: { flex: 1 },
+  // Without a basis: when both words do not fit, each button takes its own line.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.compact },
+  action: { flexGrow: 1 },
 });

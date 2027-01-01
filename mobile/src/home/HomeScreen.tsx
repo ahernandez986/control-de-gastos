@@ -112,6 +112,7 @@ export function HomeScreen(props: Props) {
     setRetrying(true);
     retry();
     void retryDetails();
+    pending.retry();
   };
   const problem = failure || differs ? NOT_UPDATED : summary ? OLD_DETAILS : NO_DETAILS;
   const savedBanner = saved && !seen && (
@@ -140,7 +141,8 @@ export function HomeScreen(props: Props) {
             />
           )}
           <Spending account={account} named={open.length === 1} summary={summary} />
-          <PendingAlert onReview={onPending} pending={pending} />
+          {/* One message and one button are enough for the same failure. */}
+          <PendingAlert hideProblem={outdated} onReview={onPending} pending={pending} />
           {updating && (
             <View style={styles.loading}>
               <ActivityIndicator accessibilityElementsHidden color={colors.primary} />
@@ -165,12 +167,12 @@ export function HomeScreen(props: Props) {
           )}
         </ScrollView>
       ) : data ? (
-        <>
-          <View style={styles.banner}>
-            <PendingAlert onReview={onPending} pending={pending} />
-          </View>
-          <NoAccounts archived={data.accounts.length > 0} onAdd={onAddAccount} onCards={onCards} />
-        </>
+        <NoAccounts
+          archived={data.accounts.length > 0}
+          onAdd={onAddAccount}
+          onCards={onCards}
+          top={<PendingAlert onReview={onPending} pending={pending} />}
+        />
       ) : failure ? (
         <StatusView tone="danger" {...CONNECTION_MESSAGES[failure]}>
           <Button label="Reintentar" onPress={retry} />

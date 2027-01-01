@@ -58,7 +58,7 @@ export function pendingSummary({ count, withoutAmount, knownAmount }: PendingNot
   if (withoutAmount === count) {
     return title;
   }
-  return `${title}: ${pesos(knownAmount)}${withoutAmount > 0 ? ` y ${withoutAmount} sin monto` : ''}`;
+  return `${title}: ${pesos(knownAmount)}${withoutAmount > 0 ? ` y ${withoutAmount}\u00A0sin\u00A0monto` : ''}`;
 }
 
 /** The card in use with that ending, or null if there is none or several: the person chooses. */

@@ -11,6 +11,8 @@ interface Props {
   tone?: 'neutral' | 'danger';
   title: string;
   detail: string;
+  /** Above the message. It moves with it, so that large letters fit. */
+  top?: ReactNode;
   /** Buttons at the bottom. */
   children?: ReactNode;
   /** An empty state is part of its screen, so it is not announced. */
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** The loading, empty and error states of docs/design. */
-export function StatusView({ icon: Icon, tone = 'neutral', title, detail, children, announced = true }: Props) {
+export function StatusView({ icon: Icon, tone = 'neutral', title, detail, top, children, announced = true }: Props) {
   // VoiceOver only pauses between both with a sign.
   const spokenTitle = /[.…?!]$/.test(title) ? title : `${title}.`;
   useAnnouncement(announced ? `${spokenTitle} ${detail}` : null);
@@ -26,6 +28,7 @@ export function StatusView({ icon: Icon, tone = 'neutral', title, detail, childr
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.scroll}>
+      {top}
       <View style={styles.message}>
         {Icon ? (
           <View
