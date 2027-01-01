@@ -184,8 +184,8 @@ class TransactionEditTests extends CreditAccountApi {
 		Map<String, Object> edited = ok(put(phone, purchasePath(id),
 				changes(1, second.get("id"), null, "99.50", " Café Luna ", TODAY)));
 
-		assertThat(transaction(edited)).containsEntry("status", "CONFIRMED").containsAllEntriesOf(Map.of("id", id, "version", 2L, "type", "PURCHASE", "accountId",
-				second.get("id"), "amount", "99.50", "merchant", "Café Luna", "date", TODAY, "periodNumber", 1L,
+		assertThat(edited.get("transaction")).isEqualTo(Map.of("id", id, "version", 2L, "type", "PURCHASE", "status",
+				"CONFIRMED", "accountId", second.get("id"), "amount", "99.50", "merchant", "Café Luna", "date", TODAY, "periodNumber", 1L,
 				"movedByHand", false));
 		assertThat(history(edited)).containsExactlyInAnyOrder(
 				change("ACCOUNT", first.get("id"), second.get("id")), change("CARD", cardId(first, 0), null),
