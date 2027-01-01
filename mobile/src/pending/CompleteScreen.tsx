@@ -112,6 +112,7 @@ function Form({ session, data, notification, onSaved, onBack, onOutdated }: Form
       onOutdated,
     },
     form,
+    notification.type,
   );
   if (completion.reviewed) {
     return (

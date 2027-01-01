@@ -60,10 +60,12 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
 
   if (state.name === 'ready') {
     const { detail, accounts } = state;
-    const { type, accountId } = detail.transaction;
+    const { type, accountId, status } = detail.transaction;
+    // It can only be seen or deleted, also if the bank cancelled it while the person was editing it.
+    const cancelled = status === 'CANCELLED';
     const noun = nounOf(type);
     const archived = accounts.accounts.some((account) => account.id === accountId && account.archived);
-    const refundable = type === 'PURCHASE' && detail.refundable !== '0.00';
+    const refundable = type === 'PURCHASE' && !cancelled && detail.refundable !== '0.00';
     // Without a term there is nothing to lose yet.
     const unsaved = planDraft !== null && (!planDraft.on || planDraft.months !== null);
     const leave = () =>
@@ -77,7 +79,7 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
         : !unsaved
           ? onBack()
           : confirm('¿Descartar tus cambios?', 'Los meses de esta compra no cambiarán.', 'Descartar', onBack);
-    return form ? (
+    return form && !cancelled ? (
       <Editor accounts={accounts} detail={detail} form={form} message={shown} purchase={purchase} />
     ) : (
       <FormScreen busy={working !== null} message={shown} onBack={leave}>
@@ -98,7 +100,7 @@ export function PurchaseScreen({ session, id, onBack, onDeleted, onOpen, onRefun
         {/* They would lose the months that are not saved. */}
         {!planDraft && (
           <>
-            <Button disabled={working !== null} label={`Editar ${noun}`} onPress={edit} />
+            {!cancelled && <Button disabled={working !== null} label={`Editar ${noun}`} onPress={edit} />}
             {refundable && !archived && (
               <Button disabled={working !== null} kind="secondary" label="Registrar devolución" onPress={onRefund} />
             )}
@@ -179,7 +181,8 @@ const cardOf = (accounts: CreditAccount[], id: string | undefined) =>
   accounts.flatMap(({ cards }) => cards).find((card) => card.id === id);
 
 function Summary({ detail: { transaction, period }, accounts }: { detail: TransactionDetail; accounts: CreditAccount[] }) {
-  const { type, merchant, date, accountId, cardId, category } = transaction;
+  const { type, merchant, date, accountId, cardId, category, status } = transaction;
+  const cancelled = status === 'CANCELLED';
   const amount = type === 'REFUND' ? `-${transaction.amount}` : transaction.amount;
   const account = accounts.find(({ id }) => id === accountId);
   const card = cardOf(accounts, cardId);
@@ -189,9 +192,10 @@ function Summary({ detail: { transaction, period }, accounts }: { detail: Transa
         <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.merchant}>
           {merchant}
         </Text>
-        <Text accessibilityLabel={type === 'REFUND' ? `${merchant}, devolución de ${pesos(transaction.amount)}` : `${merchant}, ${pesos(amount)}`} accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={styles.amount}>
+        <Text accessibilityLabel={cancelled ? `${merchant}, compra cancelada de ${pesos(amount)}` : type === 'REFUND' ? `${merchant}, devolución de ${pesos(transaction.amount)}` : `${merchant}, ${pesos(amount)}`} accessibilityRole="header" adjustsFontSizeToFit numberOfLines={1} style={[styles.amount, cancelled && styles.cancelled]}>
           {pesos(amount)}
         </Text>
+        {cancelled && <Text style={styles.notice}>Tu banco canceló esta compra. No suma en tu gasto.</Text>}
       </View>
       <Card>
         <Field label="Fecha" value={calendarDate(date)} />
@@ -442,6 +446,8 @@ const styles = StyleSheet.create({
   heading: { alignItems: 'center', gap: spacing.tiny },
   merchant: { ...typography.lead, color: colors.textMuted, textAlign: 'center' },
   amount: { ...typography.amount, color: colors.text, fontVariant: ['tabular-nums'] },
+  cancelled: { color: colors.textMuted, textDecorationLine: 'line-through' },
+  notice: { ...typography.description, color: colors.text, textAlign: 'center' },
   field: {
     flexDirection: 'row',
     gap: spacing.compact,

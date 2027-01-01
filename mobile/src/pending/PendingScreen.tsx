@@ -24,10 +24,10 @@ import { announce, useAnnouncement } from '../ui/useAnnouncement';
 import { useLargeText } from '../ui/useLargeText';
 import { useSeen } from '../ui/useSeen';
 import { SLOW_MESSAGE, useSlow } from '../ui/useSlow';
-import { REASONS, explanationOf } from './pending';
+import { REASONS, explanationOf, isCancellation } from './pending';
 import { useDiscard, usePending } from './usePending';
 
-const BANKS = { BANAMEX_APP: 'Banamex' } as const;
+const BANKS = { BANAMEX_APP: 'Banamex', BANORTE_APP: 'Banorte' } as const;
 
 interface Props {
   session: Session;
@@ -62,12 +62,14 @@ export function PendingScreen({ session, saved, onBack, onComplete }: Props) {
     );
   }
   const { count, notifications } = data;
-  const askToDiscard = (id: string) =>
+  const askToDiscard = (notification: PendingNotification) =>
     confirm(
       '¿Descartar esta notificación?',
-      'No se registrará ni se sumará a tu gasto. No se puede deshacer.',
+      isCancellation(notification)
+        ? 'Tu gasto no cambiará. No se puede deshacer.'
+        : 'No se registrará ni se sumará a tu gasto. No se puede deshacer.',
       'Descartar',
-      () => void discard(id),
+      () => void discard(notification.id),
       true,
     );
   const shown = slow
@@ -115,7 +117,11 @@ export function PendingScreen({ session, saved, onBack, onComplete }: Props) {
     <FormScreen busy={discarding !== null} message={shown} onBack={onBack}>
       <View style={styles.heading}>
         {title}
-        <Text style={styles.lead}>No se suman a tu gasto hasta que las completes.</Text>
+        <Text style={styles.lead}>
+          {notifications.some(isCancellation)
+            ? 'No cambian tu gasto hasta que las completes.'
+            : 'No se suman a tu gasto hasta que las completes.'}
+        </Text>
       </View>
       {retryButton}
       {notifications.map((notification) => (
@@ -125,7 +131,7 @@ export function PendingScreen({ session, saved, onBack, onComplete }: Props) {
           key={notification.id}
           notification={notification}
           onComplete={() => onComplete(notification.id)}
-          onDiscard={() => askToDiscard(notification.id)}
+          onDiscard={() => askToDiscard(notification)}
         />
       ))}
       {count > notifications.length && (
@@ -159,6 +165,7 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
   const { source, reason, merchant, amount, ending, operatedAt, receivedAt, text } = notification;
   const largeText = useLargeText();
   const { label } = REASONS[reason];
+  const cancellation = isCancellation(notification);
   const when = operatedAt ? recentDate(operatedAt) : `Llegó: ${recentDate(receivedAt)}`;
   // So that VoiceOver tells apart the buttons of each one.
   const name = [merchant, amount && pesos(amount)].filter(Boolean).join(', ') || `${label}, ${when}`;
@@ -173,6 +180,7 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
           accessibilityLabel={[
             merchant ?? (amount && 'Sin comercio'),
             amount && pesos(amount),
+            cancellation && 'cancelación',
             when,
             BANKS[source],
             ending && spokenEnding(ending),
@@ -189,6 +197,7 @@ function Pending({ notification, disabled, discarding, onComplete, onDiscard }: 
             </View>
           )}
           <Text style={styles.detail}>
+            {cancellation && 'Cancelación · '}
             {when} · {BANKS[source]}
             {ending && ` ••\u00A0${ending}`}
           </Text>

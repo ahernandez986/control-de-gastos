@@ -357,4 +357,42 @@ describe('one purchase', () => {
     await act(async () => {});
     expect(screen.queryByRole('button', { name: /^Café Ejemplo/ })).toBeNull();
   });
+
+  describe('that the bank cancelled', () => {
+    const cancelled = json({
+      transaction: { ...bought, version: 2, status: 'CANCELLED', installments: 3 },
+      period: openPeriod,
+      refunds: [],
+      changes: [],
+    });
+
+    it('can only be seen or deleted', async () => {
+      jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+      const { to } = server({ [READ]: [cancelled], [remove(2)]: [noContent] });
+      await show();
+
+      expect(await screen.findByRole('header', { name: 'Café Ejemplo, compra cancelada de $142.50' })).toBeTruthy();
+      expect(screen.getByText('Tu banco canceló esta compra. No suma en tu gasto.')).toBeTruthy();
+      for (const name of ['Editar compra', 'Registrar devolución', 'Pasar al siguiente corte']) {
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      }
+      expect(screen.queryByText(/meses/i)).toBeNull();
+      await press('Borrar compra');
+      await chooseInAlert('Borrar');
+      await waitFor(() => expect(to(remove(2))).toHaveLength(1));
+    });
+
+    it('closes the form of someone who was editing it', async () => {
+      const { answer } = server({ [EDIT]: [rejected(409, '/problems/transaction-changed')] });
+      await show();
+      await press('Editar compra');
+      await write('Monto en pesos', '99.5');
+      answer(READ, cancelled);
+      await press('Guardar cambios');
+
+      expect(await screen.findByText('Tu banco canceló esta compra. No suma en tu gasto.')).toBeTruthy();
+      expect(screen.getByText(/tu cambio no se guardó/)).toBeTruthy();
+      expect(screen.queryByText('Guardar cambios')).toBeNull();
+    });
+  });
 });

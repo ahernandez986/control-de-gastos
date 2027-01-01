@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { useFonts } from 'expo-font';
 import { AccessibilityInfo, Alert } from 'react-native';
 
@@ -385,5 +385,18 @@ describe('refunds', () => {
     await press(/^Categoría/);
     await choose('Categoría: Viajes');
     expect(await screen.findByLabelText('1 movimiento, menos $200.00 de menos $57.50')).toBeTruthy();
+  });
+
+  it('explains that the bank has just cancelled the purchase', async () => {
+    const { answer } = server({ [ROUTES.createPurchase]: [rejected(409, '/problems/purchase-cancelled')] });
+    await show();
+    await press('Registrar devolución');
+    await write('Monto en pesos', '10');
+    answer(READ, json({ transaction: { ...bought, status: 'CANCELLED' }, period: openPeriod, refunds: [], changes: [] }));
+    await press('Guardar devolución');
+
+    expect(await screen.findByText('Tu banco canceló esta compra, así que no admite devoluciones.')).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar devolución' })).toBeDisabled());
+    expect(screen.queryByText('Ya se devolvió completa.')).toBeNull();
   });
 });
