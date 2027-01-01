@@ -84,7 +84,7 @@ public class TransactionEdits {
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), edited,
 				stored.kind().linked() ? stored.category() : edited.category(),
 				sameAccount && stored.movement().date().equals(edited.date()) ? stored.movedToPeriod() : null,
-				stored.installments(), stored.createdAt(), false);
+				stored.installments(), stored.createdAt(), false, stored.choice().after(changes, edited, now));
 		transactions.update(userId, changed, changes, now);
 		return views.detail(userId, changed, today);
 	}
@@ -108,7 +108,7 @@ public class TransactionEdits {
 			throw new TransactionConflictException(Reason.NOT_NEAR_CONFIRMED_CUTOFF);
 		}
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
-				stored.category(), next, stored.installments(), stored.createdAt(), false);
+				stored.category(), next, stored.installments(), stored.createdAt(), false, stored.choice());
 		transactions.update(userId, changed, List.of(), now);
 		return views.detail(userId, changed, today);
 	}
@@ -132,7 +132,7 @@ public class TransactionEdits {
 		}
 		requirePossible(stored.movement(), months);
 		Stored changed = new Stored(stored.id(), stored.version() + 1, stored.kind(), stored.movement(),
-				stored.category(), stored.movedToPeriod(), months, stored.createdAt(), false);
+				stored.category(), stored.movedToPeriod(), months, stored.createdAt(), false, stored.choice());
 		transactions.update(userId, changed, List.of(), now);
 		return views.detail(userId, changed, today);
 	}

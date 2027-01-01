@@ -55,7 +55,7 @@ public interface CapturedPurchases {
 
 	}
 
-	/** Without a category, because nobody chose one. */
+	/** It takes the last category that the person chose for that merchant, if there is one. */
 	record CapturedPurchase(UUID accountId, UUID cardId, LocalDate date, BigDecimal amount, String merchant) {
 
 		/** Records print their fields, and these are personal data. */

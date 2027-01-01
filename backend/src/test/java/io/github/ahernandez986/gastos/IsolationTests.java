@@ -181,6 +181,10 @@ class IsolationTests {
 			// So that its installments would also show in the totals of someone else.
 			jdbc.update("UPDATE transactions SET installments = 3 WHERE user_id = ? AND type = 'PURCHASE'",
 					victim.phone().user());
+			// The attacker captures a purchase of the same merchant.
+			jdbc.update("""
+					UPDATE transactions SET category = 'TRAVEL', merchant_key = 'TIENDA ROBLE', category_chosen_at = now()
+					WHERE user_id = ? AND type = 'PURCHASE'""", victim.phone().user());
 			if (!victimIsDemo) {
 				assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body(CAPTURED), victim.captureToken()).body())
 					.contains("RECORDED");
@@ -342,7 +346,10 @@ class IsolationTests {
 		assertThat(jdbc.queryForList("SELECT reason FROM ingestion_events WHERE user_id = ? AND type = 'CANCELLATION'",
 				String.class, attacker.phone().user())).containsExactly("PURCHASE_NOT_FOUND");
 		assertThat(own.body()).isEqualTo("{\"result\":\"RECORDED\"}");
-		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).hasSize(1);
+		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).singleElement()
+			.satisfies(row -> assertThat(JSONObjectUtils.parse(row)).as("the category that the victim chose")
+				.containsEntry("merchant_key", "TIENDA ROBLE")
+				.containsEntry("category", null));
 	}
 
 	private void listWhatWaits(Person attacker, Person victim) throws Exception {

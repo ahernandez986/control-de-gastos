@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 import io.github.ahernandez986.gastos.cards.AccountCutoffs.MovedDays;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
+import io.github.ahernandez986.gastos.transactions.domain.CategoryChoice;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
@@ -35,9 +36,10 @@ class JdbcTransactionStore implements TransactionStore {
 
 	private static final String INSERT = """
 			INSERT INTO transactions (id, user_id, request_id, type, purchase_id, account_id, card_id, amount, merchant,
-			                          date, category, installments, created_at, status)
+			                          date, category, installments, created_at, status, merchant_key, from_bank,
+			                          category_chosen_at)
 			VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category,
-			        :installments, :now, :status)
+			        :installments, :now, :status, :merchantKey, :fromBank, CAST(:chosenAt AS TIMESTAMPTZ))
 			""";
 
 	private final JdbcClient jdbc;
@@ -73,6 +75,23 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("id", id)
 			.query((row, index) -> stored(row))
 			.optional();
+	}
+
+	/** Its conditions are the ones of transactions_chosen_category_idx. */
+	@Override
+	public Optional<Category> lastChosenCategory(UUID userId, String merchantKey) {
+		return jdbc.sql("""
+				SELECT category FROM transactions
+				WHERE user_id = :userId AND merchant_key = :merchantKey
+				  AND category_chosen_at IS NOT NULL AND type = 'PURCHASE'
+				ORDER BY category_chosen_at DESC
+				LIMIT 1
+				""")
+			.param("userId", userId)
+			.param("merchantKey", merchantKey)
+			.query((row, index) -> Optional.ofNullable(category(row.getString("category"))))
+			.optional()
+			.flatMap(chosen -> chosen);
 	}
 
 	@Override
@@ -364,7 +383,10 @@ class JdbcTransactionStore implements TransactionStore {
 			.addValue("category", movement.category() == null ? null : movement.category().name())
 			.addValue("installments", transaction.installments())
 			.addValue("now", transaction.createdAt().atOffset(ZoneOffset.UTC))
-			.addValue("status", status(transaction));
+			.addValue("status", status(transaction))
+			.addValue("merchantKey", transaction.choice().merchantKey())
+			.addValue("fromBank", transaction.choice().fromBank())
+			.addValue("chosenAt", chosenAt(transaction));
 	}
 
 	@Override
@@ -374,7 +396,8 @@ class JdbcTransactionStore implements TransactionStore {
 				UPDATE transactions
 				SET version = :version, account_id = :accountId, card_id = :cardId, amount = :amount,
 				    merchant = :merchant, date = :date, category = :category, moved_to_period = :movedToPeriod,
-				    installments = :installments, status = :status
+				    installments = :installments, status = :status, merchant_key = :merchantKey,
+				    category_chosen_at = CAST(:chosenAt AS TIMESTAMPTZ)
 				WHERE id = :id AND user_id = :userId
 				""")
 			.param("id", transaction.id())
@@ -389,6 +412,8 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("movedToPeriod", transaction.movedToPeriod())
 			.param("installments", transaction.installments())
 			.param("status", status(transaction))
+			.param("merchantKey", transaction.choice().merchantKey())
+			.param("chosenAt", chosenAt(transaction))
 			.update();
 		for (FieldChange change : changes) {
 			jdbc.sql("""
@@ -431,7 +456,14 @@ class JdbcTransactionStore implements TransactionStore {
 						row.getObject("date", LocalDate.class), category),
 				kind.linked() ? category(row.getString("purchase_category")) : category,
 				row.getObject("moved_to_period", Integer.class), row.getObject("installments", Integer.class),
-				instant(row, "created_at"), row.getString("status").equals("CANCELLED"));
+				instant(row, "created_at"), row.getString("status").equals("CANCELLED"),
+				new CategoryChoice(row.getString("merchant_key"), row.getBoolean("from_bank"),
+						row.getObject("category_chosen_at") == null ? null : instant(row, "category_chosen_at")));
+	}
+
+	private static OffsetDateTime chosenAt(Stored transaction) {
+		Instant chosenAt = transaction.choice().chosenAt();
+		return chosenAt == null ? null : chosenAt.atOffset(ZoneOffset.UTC);
 	}
 
 	private static String status(Stored transaction) {

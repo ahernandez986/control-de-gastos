@@ -6,6 +6,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases;
+import io.github.ahernandez986.gastos.transactions.application.RecordTransaction.Origin;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
@@ -37,10 +38,13 @@ class PurchasesWithoutThePerson implements CapturedPurchases {
 	@Transactional(propagation = Propagation.MANDATORY)
 	public Outcome record(UUID userId, UUID requestId, CapturedPurchase purchase) {
 		try {
-			Movement movement = new Movement(purchase.accountId(), purchase.cardId(), purchase.amount(),
-					new Merchant(purchase.merchant()), purchase.date(), null);
+			Merchant merchant = new Merchant(purchase.merchant());
+			Movement movement = new Movement(purchase.accountId(), purchase.cardId(), purchase.amount(), merchant,
+					purchase.date(),
+					transactions.lastChosenCategory(userId, Merchant.normalized(merchant.value())).orElse(null));
 			return new Outcome(recording
-				.addWithLockedUser(userId, requestId, new Kind(Kind.Type.PURCHASE, null), movement)
+				.addWithLockedUser(userId, requestId, new Kind(Kind.Type.PURCHASE, null), movement,
+						new Origin(merchant.value(), false))
 				.transaction()
 				.id(), null);
 		}
@@ -80,7 +84,8 @@ class PurchasesWithoutThePerson implements CapturedPurchases {
 		// In the period of its date: one that the person can no longer move must not block a cutoff.
 		transactions.update(userId,
 				new Stored(purchase.id(), purchase.version() + 1, purchase.kind(), purchase.movement(),
-						purchase.category(), null, purchase.installments(), purchase.createdAt(), true),
+						purchase.category(), null, purchase.installments(), purchase.createdAt(), true,
+						purchase.choice()),
 				List.of(), clock.instant());
 		return new Cancellation(purchase.id(), null);
 	}

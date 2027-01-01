@@ -104,7 +104,8 @@ public class PendingNotifications {
 			return new Review(status == Status.RECORDED && movements.isRecorded(userId, id, movement) ? Result.DONE
 					: Result.ALREADY_REVIEWED);
 		}
-		Outcome outcome = movements.record(userId, id, movement);
+		Outcome outcome = movements.record(userId, id, movement,
+				notifications.merchantOf(userId, id).orElse(null));
 		if (outcome.rejection() != null) {
 			return new Review(Result.REJECTED, outcome.rejection());
 		}

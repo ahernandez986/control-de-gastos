@@ -10,8 +10,10 @@ public interface CompletedMovements {
 	/**
 	 * Needs the transaction of the caller, who has already locked the user. A rejection changes nothing.
 	 * @param requestId the same one never records two movements
+	 * @param bankMerchant how the bank wrote the merchant, or null if it is not known. The next purchases that
+	 * arrive with that name take the category that the person chose here
 	 */
-	Outcome record(UUID userId, UUID requestId, CompletedMovement movement);
+	Outcome record(UUID userId, UUID requestId, CompletedMovement movement, String bankMerchant);
 
 	/** Whether that request recorded exactly this, and it is still like that. */
 	boolean isRecorded(UUID userId, UUID requestId, CompletedMovement movement);

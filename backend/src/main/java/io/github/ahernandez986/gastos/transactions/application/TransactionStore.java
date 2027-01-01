@@ -10,6 +10,7 @@ import java.util.UUID;
 
 import io.github.ahernandez986.gastos.cards.AccountCutoffs.MovedDays;
 import io.github.ahernandez986.gastos.transactions.domain.Category;
+import io.github.ahernandez986.gastos.transactions.domain.CategoryChoice;
 import io.github.ahernandez986.gastos.transactions.domain.FieldChange;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
@@ -24,9 +25,10 @@ public interface TransactionStore {
 	 * @param movedToPeriod where the person put it, or null if it counts in the period of its date
 	 * @param installments the months of a purchase, or null if it is a single payment
 	 * @param cancelled whether the bank cancelled it, so it is in no total
+	 * @param choice what it teaches about the category of its merchant
 	 */
 	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Integer movedToPeriod,
-			Integer installments, Instant createdAt, boolean cancelled) {
+			Integer installments, Instant createdAt, boolean cancelled, CategoryChoice choice) {
 
 		/** Records print their fields, and these are personal data. */
 		@Override
@@ -101,6 +103,12 @@ public interface TransactionStore {
 	Optional<Stored> findByRequest(UUID userId, UUID requestId);
 
 	Optional<Stored> find(UUID userId, UUID id);
+
+	/**
+	 * The last category that the user chose for that merchant in any of their purchases. Empty if they never
+	 * did, or if the last time they chose to have none.
+	 */
+	Optional<Category> lastChosenCategory(UUID userId, String merchantKey);
 
 	/** The refunds of a purchase, the newest first. */
 	List<Stored> refundsOf(UUID userId, UUID purchaseId);
