@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCaptureTokenData, CreateCaptureTokenErrors, CreateCaptureTokenResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetAccountSummaryData, GetAccountSummaryErrors, GetAccountSummaryResponses, GetCaptureTokenData, GetCaptureTokenErrors, GetCaptureTokenResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, ReceiveNotificationData, ReceiveNotificationErrors, ReceiveNotificationResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RemoveInstallmentPlanData, RemoveInstallmentPlanErrors, RemoveInstallmentPlanResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, RevokeCaptureTokenData, RevokeCaptureTokenErrors, RevokeCaptureTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, SetInstallmentPlanData, SetInstallmentPlanErrors, SetInstallmentPlanResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
+import type { AcceptPrivacyNoticeData, AcceptPrivacyNoticeErrors, AcceptPrivacyNoticeResponses, AddCardData, AddCardErrors, AddCardResponses, ArchiveCreditAccountData, ArchiveCreditAccountErrors, ArchiveCreditAccountResponses, ConfirmCutoffData, ConfirmCutoffErrors, ConfirmCutoffResponses, CreateCaptureTokenData, CreateCaptureTokenErrors, CreateCaptureTokenResponses, CreateCreditAccountData, CreateCreditAccountErrors, CreateCreditAccountResponses, CreateTransactionData, CreateTransactionErrors, CreateTransactionResponses, DeleteCardData, DeleteCardErrors, DeleteCardResponses, DeleteCreditAccountData, DeleteCreditAccountErrors, DeleteCreditAccountResponses, DeleteMeData, DeleteMeErrors, DeleteMeResponses, DeleteTransactionData, DeleteTransactionErrors, DeleteTransactionResponses, ExchangeLoginCodeData, ExchangeLoginCodeErrors, ExchangeLoginCodeResponses, ExchangeReauthenticationCodeData, ExchangeReauthenticationCodeErrors, ExchangeReauthenticationCodeResponses, FinishGoogleLoginData, FinishGoogleLoginErrors, FinishGoogleLoginResponses, GetAccountSummaryData, GetAccountSummaryErrors, GetAccountSummaryResponses, GetCaptureTokenData, GetCaptureTokenErrors, GetCaptureTokenResponses, GetHealthData, GetHealthErrors, GetHealthResponses, GetJwksData, GetJwksErrors, GetJwksResponses, GetMeData, GetMeErrors, GetMeResponses, GetPrivacyNoticeData, GetPrivacyNoticeErrors, GetPrivacyNoticeResponses, GetTransactionData, GetTransactionErrors, GetTransactionResponses, ListCreditAccountsData, ListCreditAccountsErrors, ListCreditAccountsResponses, ListPendingNotificationsData, ListPendingNotificationsErrors, ListPendingNotificationsResponses, ListSecurityEventsData, ListSecurityEventsErrors, ListSecurityEventsResponses, ListSessionsData, ListSessionsErrors, ListSessionsResponses, ListTransactionsData, ListTransactionsErrors, ListTransactionsResponses, LogoutData, LogoutErrors, LogoutResponses, MoveTransactionData, MoveTransactionErrors, MoveTransactionResponses, PreviewCreditAccountChangesData, PreviewCreditAccountChangesErrors, PreviewCreditAccountChangesResponses, PreviewCreditAccountData, PreviewCreditAccountErrors, PreviewCreditAccountResponses, ReceiveNotificationData, ReceiveNotificationErrors, ReceiveNotificationResponses, RefreshSessionData, RefreshSessionErrors, RefreshSessionResponses, RemoveConfirmedCutoffData, RemoveConfirmedCutoffErrors, RemoveConfirmedCutoffResponses, RemoveInstallmentPlanData, RemoveInstallmentPlanErrors, RemoveInstallmentPlanResponses, RequestReauthenticationData, RequestReauthenticationErrors, RequestReauthenticationResponses, ReviewNotificationData, ReviewNotificationErrors, ReviewNotificationResponses, RevokeCaptureTokenData, RevokeCaptureTokenErrors, RevokeCaptureTokenResponses, RevokeOtherSessionsData, RevokeOtherSessionsErrors, RevokeOtherSessionsResponses, RevokeSessionData, RevokeSessionErrors, RevokeSessionResponses, SetInstallmentPlanData, SetInstallmentPlanErrors, SetInstallmentPlanResponses, StartDemoData, StartDemoErrors, StartDemoResponses, StartGoogleLoginData, StartGoogleLoginErrors, StartGoogleLoginResponses, StartReauthenticationData, StartReauthenticationErrors, StartReauthenticationResponses, UpdateCardData, UpdateCardErrors, UpdateCardResponses, UpdateCreditAccountData, UpdateCreditAccountErrors, UpdateCreditAccountResponses, UpdateTransactionData, UpdateTransactionErrors, UpdateTransactionResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -282,6 +282,21 @@ export const createCaptureToken = <ThrowOnError extends boolean = false>(options
 });
 
 /**
+ * List the notifications that wait for the person
+ *
+ * The ones that could not be recorded alone, the newest first, up to 100. They are in no total of the accounts.
+ */
+export const listPendingNotifications = <ThrowOnError extends boolean = false>(options?: Options<ListPendingNotificationsData, ThrowOnError>): RequestResult<ListPendingNotificationsResponses, ListPendingNotificationsErrors, ThrowOnError> => (options?.client ?? client).get<ListPendingNotificationsResponses, ListPendingNotificationsErrors, ThrowOnError>({
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/v1/ingestions',
+    ...options
+});
+
+/**
  * Record what a bank notification says
  *
  * For Shortcuts, not for the app. The answer never repeats anything of the notification. Sending the same one again records nothing and returns the result of the first one. A text without any amount is not stored. Every user can store 200 notifications a day.
@@ -293,6 +308,25 @@ export const receiveNotification = <ThrowOnError extends boolean = false>(option
             type: 'http'
         }],
     url: '/api/v1/ingestions',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Complete or discard a notification that waits
+ *
+ * COMPLETE records a purchase or a refund, with the same rules as createTransaction. DISCARD records nothing, and a resend does not bring it back. Neither can be undone, and sending the same again changes nothing.
+ */
+export const reviewNotification = <ThrowOnError extends boolean = false>(options: Options<ReviewNotificationData, ThrowOnError>): RequestResult<ReviewNotificationResponses, ReviewNotificationErrors, ThrowOnError> => (options.client ?? client).post<ReviewNotificationResponses, ReviewNotificationErrors, ThrowOnError>({
+    security: [{
+            key: 'accessToken',
+            scheme: 'bearer',
+            type: 'http'
+        }],
+    url: '/api/v1/ingestions/{ingestionId}/review',
     ...options,
     headers: {
         'Content-Type': 'application/json',

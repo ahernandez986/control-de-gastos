@@ -47,6 +47,8 @@ class LoginFlow {
 
 	static final String INGESTIONS = "/api/v1/ingestions";
 
+	static final String REVIEW = INGESTIONS + "/{ingestionId}/review";
+
 	static final String PERMISSION = "Reauthentication-Permission";
 
 	/** The current version of the privacy notice. */

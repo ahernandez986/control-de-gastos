@@ -97,6 +97,8 @@ class IsolationTests {
 			entry("POST " + LoginFlow.CAPTURE_TOKEN, this::createACaptureToken),
 			entry("DELETE " + LoginFlow.CAPTURE_TOKEN, this::revokeTheCaptureToken),
 			entry("POST " + LoginFlow.INGESTIONS, this::captureAPurchase),
+			entry("GET " + LoginFlow.INGESTIONS, this::listWhatWaits),
+			entry("POST " + LoginFlow.REVIEW, this::reviewANotification),
 			entry("GET " + CreditAccountTests.PATH, this::listTheAccounts),
 			entry("POST " + CreditAccountTests.PATH, this::createAnAccount),
 			entry("POST " + CreditAccountTests.PREVIEW, this::previewAnAccount),
@@ -184,6 +186,8 @@ class IsolationTests {
 				// Only one purchase in the account, as the attacks expect.
 				jdbc.update("DELETE FROM transactions WHERE user_id = ? AND amount = 35", victim.phone().user());
 			}
+			// A demo cannot capture, but nobody should reach what it had.
+			leavePending(victim);
 			jdbc.update("UPDATE users SET privacy_notice_version = ? WHERE NOT is_demo", OLD_NOTICE);
 			Map<String, List<String>> before = rowsOf(victim);
 			rememberSecrets(victim, before);
@@ -328,6 +332,67 @@ class IsolationTests {
 				IngestionTests.body(CAPTURED.replace("BANAMEX 111", "BANAMEX 222")), attacker.captureToken());
 		assertThat(own.body()).isEqualTo("{\"result\":\"RECORDED\"}");
 		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).hasSize(1);
+	}
+
+	private void listWhatWaits(Person attacker, Person victim) throws Exception {
+		leavePending(attacker);
+
+		String own = read(LoginFlow.INGESTIONS, attacker, victim);
+
+		assertThat(own).contains("\"count\":1,", "\"knownAmount\":\"77.00\"", pendingOf(attacker).toString(),
+				attacker.device()).doesNotContain(victim.device());
+	}
+
+	/** To discard it, to complete it in their own account, and their own one in the account of the victim. */
+	private void reviewANotification(Person attacker, Person victim) throws Exception {
+		leavePending(attacker);
+		String discard = "{\"action\":\"DISCARD\"}";
+		assertUnknownNotification(attack("POST", LoginFlow.REVIEW, discard, attacker, victim), discard, attacker);
+		String complete = completed(accountOf(attacker), cardOf(attacker));
+		assertUnknownNotification(call("POST", reviewPath(pendingOf(victim)), complete, attacker), complete, attacker);
+		String own = reviewPath(pendingOf(attacker));
+
+		for (String body : List.of(completed(accountOf(victim), cardOf(victim)),
+				completed(accountOf(attacker), cardOf(victim)))) {
+			HttpResponse<String> ofTheirs = call("POST", own, body, attacker);
+			HttpResponse<String> ofNobody = call("POST", own, completed(UUID.randomUUID(), UUID.randomUUID()), attacker);
+			assertThat(List.of(ofTheirs.statusCode(), ofNobody.statusCode())).containsExactly(404, 404);
+			assertThat(ofTheirs.body()).isEqualTo(ofNobody.body());
+		}
+		assertThat(rows("transactions", "user_id = ? AND amount = 77", attacker.phone().user())).isEmpty();
+
+		assertThat(call("POST", own, complete, attacker).statusCode()).isEqualTo(204);
+		assertThat(rows("transactions", "user_id = ? AND amount = 77", attacker.phone().user())).hasSize(1);
+	}
+
+	private void assertUnknownNotification(HttpResponse<String> ofTheVictim, String body, Person attacker)
+			throws Exception {
+		HttpResponse<String> ofNobody = call("POST", reviewPath(UUID.randomUUID()), body, attacker);
+
+		assertThat(List.of(ofTheVictim.statusCode(), ofNobody.statusCode())).containsExactly(404, 404);
+		assertThat(withoutInstance(ofTheVictim)).isEqualTo(withoutInstance(ofNobody));
+		ContractTests.assertResponseMatches(ofTheVictim.request().uri().getPath(), "POST", ofTheVictim);
+	}
+
+	private static String completed(UUID account, UUID card) {
+		return PendingTests.completed(account, card, "77.00", "Otra", LoginFlow.today());
+	}
+
+	private static String reviewPath(UUID notification) {
+		return LoginFlow.REVIEW.replace("{ingestionId}", notification.toString());
+	}
+
+	/** The merchant is the name of the device, which is a secret of the victim. */
+	private void leavePending(Person person) throws Exception {
+		jdbc.update("""
+				INSERT INTO ingestion_events (id, user_id, source, status, reason, merchant, amount, created_at)
+				VALUES (?, ?, 'BANAMEX_APP', 'PENDING', 'UNKNOWN_CARD', ?, 77, now())""", UUID.randomUUID(),
+				person.phone().user(), person.device());
+	}
+
+	private UUID pendingOf(Person person) throws Exception {
+		return jdbc.queryForObject("SELECT id FROM ingestion_events WHERE user_id = ? AND status = 'PENDING'", UUID.class,
+				person.phone().user());
 	}
 
 	private void listTheAccounts(Person attacker, Person victim) throws Exception {
@@ -649,7 +714,9 @@ class IsolationTests {
 		UUID account = accountOf(victim);
 		UUID card = cardOf(victim);
 		UUID purchase = purchaseOf(victim);
+		UUID notification = pendingOf(victim);
 		String address = path.replace("{id}", session.toString())
+			.replace("{ingestionId}", notification.toString())
 			.replace("{transactionId}", purchase.toString())
 			.replace("{accountId}", account.toString())
 			.replace("{cardId}", card.toString())
@@ -664,7 +731,8 @@ class IsolationTests {
 
 		// An error repeats the path that the attacker sent.
 		String answer = response.body();
-		for (var sent : Map.of("{id}", session, "{accountId}", account, "{cardId}", card, "{transactionId}", purchase)
+		for (var sent : Map.of("{id}", session, "{accountId}", account, "{cardId}", card, "{transactionId}", purchase,
+				"{ingestionId}", notification)
 			.entrySet()) {
 			answer = path.contains(sent.getKey()) ? answer.replace(sent.getValue().toString(), "id") : answer;
 		}

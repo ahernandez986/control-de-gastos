@@ -233,7 +233,7 @@ class PrivacyNoticeTests {
 				}
 			}
 		}
-		assertThat(refused).hasSize(28);
+		assertThat(refused).hasSize(30);
 		assertThat(allowed).containsExactlyInAnyOrder("GET " + ME, "DELETE " + ME, "POST " + ACCEPTANCE,
 				"POST /api/v1/auth/logout", "POST /api/v1/auth/reauth", "POST /api/v1/auth/reauth/exchange",
 				// With the capture token, which goes on with an older notice.

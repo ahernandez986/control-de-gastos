@@ -74,6 +74,18 @@ class IngestionTests extends CreditAccountApi {
 		return LocalDate.parse(date).format(DateTimeFormatter.ofPattern("dd/MM/yy"));
 	}
 
+	/** What the person resolved stays 30 days at most, like what was recorded. */
+	@Test
+	void afterThirtyDaysADiscardedOneIsDeleted() throws Exception {
+		assertResult("PENDING", "Texto de $5");
+		jdbc.update("UPDATE ingestion_events SET status = 'DISCARDED', reason = NULL");
+
+		assertThat(purge(NOW.plus(Duration.ofDays(30)).minusMillis(1), 100)).isZero();
+		assertThat(purge(NOW.plus(Duration.ofDays(30)), 100)).isEqualTo(1);
+
+		assertThat(count("ingestion_events")).isZero();
+	}
+
 	static String body(String text) {
 		return JSONObjectUtils.toJSONString(Map.of("source", "BANAMEX_APP", "body", text));
 	}

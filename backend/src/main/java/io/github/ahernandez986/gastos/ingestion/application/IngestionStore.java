@@ -4,10 +4,12 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.ahernandez986.gastos.ingestion.application.PendingNotifications.Pending;
 import io.github.ahernandez986.gastos.ingestion.domain.NotificationText;
 import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice;
 import io.github.ahernandez986.gastos.ingestion.domain.Reason;
 import io.github.ahernandez986.gastos.ingestion.domain.Source;
+import io.github.ahernandez986.gastos.ingestion.domain.Status;
 
 /** The notifications of each user. Every change needs the user locked. */
 public interface IngestionStore {
@@ -20,12 +22,12 @@ public interface IngestionStore {
 
 	/**
 	 * Whether another notification of the user is the same purchase: bank, card, authorization, amount and
-	 * day. It says if that one was recorded, or is empty if there is none.
+	 * day. It says how that one is, or is empty if there is none.
 	 */
-	Optional<Boolean> recordedBefore(UUID userId, UUID id, Source source, PurchaseNotice notice);
+	Optional<Status> samePurchase(UUID userId, UUID id, Source source, PurchaseNotice notice);
 
-	/** Whether another notification with this text is waiting because nobody understood it. */
-	boolean isWaitingUnknown(UUID userId, UUID id, Source source, NotificationText text);
+	/** How another notification with exactly this text is, or empty if there is none that someone read or resolved. */
+	Optional<Status> sameText(UUID userId, UUID id, Source source, NotificationText text);
 
 	/** The copies of this text that were saved and never read, because the server stopped. */
 	void deleteUnreadCopies(UUID userId, UUID id, Source source, NotificationText text);
@@ -39,6 +41,21 @@ public interface IngestionStore {
 	void markRecorded(UUID userId, UUID id, PurchaseNotice notice, UUID transactionId);
 
 	void delete(UUID userId, UUID id);
+
+	/** Empty if the user has no such notification. */
+	Optional<Status> statusOf(UUID userId, UUID id);
+
+	/**
+	 * The person decided, so it no longer waits. It keeps what the bank wrote, to recognize a resend.
+	 * @param transactionId null if it was discarded
+	 */
+	void resolve(UUID userId, UUID id, Status status, UUID transactionId);
+
+	/**
+	 * What waits for the person.
+	 * @param textsAfter when the oldest text that can still be shown arrived
+	 */
+	Pending pending(UUID userId, Instant textsAfter, int maximum);
 
 	/** Everything that this module keeps about the user. Without anything it does nothing. */
 	void deleteAll(UUID userId);

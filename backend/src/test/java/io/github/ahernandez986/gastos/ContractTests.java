@@ -126,6 +126,16 @@ class ContractTests {
 		examples.put("POST " + LoginFlow.INGESTIONS, () -> new Example("POST", LoginFlow.INGESTIONS,
 				"{\"source\":\"BANAMEX_APP\",\"body\":\"Un texto de $1\"}", "",
 				new LoginFlow(port, google).captureToken(phone(), PERSON)));
+		examples.put("GET " + LoginFlow.INGESTIONS, () -> new Example("GET", LoginFlow.INGESTIONS, phone()));
+		examples.put("POST " + LoginFlow.REVIEW, () -> {
+			LoginFlow.Phone phone = phone();
+			UUID pending = UUID.randomUUID();
+			jdbc.update("""
+					INSERT INTO ingestion_events (id, user_id, source, status, reason, text, created_at)
+					VALUES (?, ?, 'BANAMEX_APP', 'PENDING', 'UNKNOWN_TEXT', 'inventado $1', now())""", pending, phone.user());
+			return new Example("POST", LoginFlow.REVIEW.replace("{ingestionId}", pending.toString()),
+					"{\"action\":\"DISCARD\"}", "", phone.accessToken());
+		});
 		examples.put("GET " + CreditAccountTests.PATH, () -> new Example("GET", CreditAccountTests.PATH, phone()));
 		examples.put("POST " + CreditAccountTests.PATH, () -> new Example("POST", CreditAccountTests.PATH,
 				CreditAccountTests.banamex(UUID.randomUUID(), LoginFlow.today()), "", phone().accessToken()));
