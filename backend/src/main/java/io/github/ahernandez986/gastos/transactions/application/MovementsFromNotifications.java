@@ -28,9 +28,10 @@ class MovementsFromNotifications implements CompletedMovements {
 	/** An exception that left this method would undo the transaction of the caller, so the expected ones do not. */
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
-	public Outcome record(UUID userId, UUID requestId, CompletedMovement completed) {
+	public Outcome record(UUID userId, UUID requestId, CompletedMovement completed, String bankMerchant) {
 		try {
-			return new Outcome(recording.addWithLockedUser(userId, requestId, kind(completed), movement(completed))
+			return new Outcome(recording.addWithLockedUser(userId, requestId, kind(completed), movement(completed),
+						new RecordTransaction.Origin(bankMerchant, true))
 				.transaction()
 				.id(), null);
 		}

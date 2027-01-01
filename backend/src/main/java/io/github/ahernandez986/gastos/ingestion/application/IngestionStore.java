@@ -31,6 +31,9 @@ public interface IngestionStore {
 	/** How the bank wrote the merchant of each transaction that a purchase with that amount recorded. */
 	Map<UUID, String> merchantsOf(UUID userId, Source source, BigDecimal amount);
 
+	/** How the bank wrote the merchant of a notification. Empty if it was not recognized or not allowed. */
+	Optional<String> merchantOf(UUID userId, UUID id);
+
 	/** How another notification with exactly this text is, or empty if there is none that someone read or resolved. */
 	Optional<Status> sameText(UUID userId, UUID id, Source source, NotificationText text);
 

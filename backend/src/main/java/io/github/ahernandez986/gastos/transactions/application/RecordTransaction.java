@@ -9,6 +9,7 @@ import java.util.UUID;
 import io.github.ahernandez986.gastos.auth.CurrentSessions;
 import io.github.ahernandez986.gastos.transactions.application.TransactionConflictException.Reason;
 import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
+import io.github.ahernandez986.gastos.transactions.domain.CategoryChoice;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Movement;
 import org.springframework.stereotype.Service;
@@ -51,6 +52,22 @@ public class RecordTransaction {
 	}
 
 	/**
+	 * @param bankMerchant how the bank wrote the merchant, or null if it did not
+	 * @param categoryByPerson false if the category was inherited from another purchase
+	 */
+	record Origin(String bankMerchant, boolean categoryByPerson) {
+
+		static final Origin BY_HAND = new Origin(null, true);
+
+		/** Records print their fields, and these are personal data. */
+		@Override
+		public String toString() {
+			return "Origin";
+		}
+
+	}
+
+	/**
 	 * The lock of the user makes simultaneous requests wait, so the same one never records two transactions,
 	 * and nobody deletes the account or the card meanwhile.
 	 * @throws AccountNotFoundException if the account or the card is not of the user
@@ -61,11 +78,11 @@ public class RecordTransaction {
 	public Recorded add(UUID userId, UUID sessionId, UUID requestId, Kind kind, Movement movement) {
 		kind.check(movement);
 		sessions.requireOpenAndLockUser(userId, sessionId);
-		return addWithLockedUser(userId, requestId, kind, movement);
+		return addWithLockedUser(userId, requestId, kind, movement, Origin.BY_HAND);
 	}
 
 	/** Without a session, for what arrives without the person. The caller has checked who it is of. */
-	Recorded addWithLockedUser(UUID userId, UUID requestId, Kind kind, Movement movement) {
+	Recorded addWithLockedUser(UUID userId, UUID requestId, Kind kind, Movement movement, Origin origin) {
 		Optional<Stored> existing = transactions.findByRequest(userId, requestId);
 		// Before the other checks: the account may have changed since the first attempt.
 		if (existing.isPresent()) {
@@ -86,7 +103,8 @@ public class RecordTransaction {
 			throw new TransactionConflictException(Reason.DAILY_LIMIT_REACHED);
 		}
 		Stored recorded = new Stored(UUID.randomUUID(), 1, kind, movement,
-				purchase == null ? movement.category() : purchase.category(), null, null, now, false);
+				purchase == null ? movement.category() : purchase.category(), null, null, now, false,
+				CategoryChoice.ofNew(movement, origin.bankMerchant(), origin.categoryByPerson(), now));
 		transactions.add(userId, requestId, recorded);
 		return new Recorded(recorded, period, true);
 	}

@@ -123,6 +123,13 @@ class JdbcIngestionStore implements IngestionStore {
 	}
 
 	@Override
+	public Optional<String> merchantOf(UUID userId, UUID id) {
+		return jdbc.sql("""
+				SELECT merchant FROM ingestion_events WHERE user_id = :userId AND id = :id AND merchant IS NOT NULL
+				""").param("userId", userId).param("id", id).query(String.class).optional();
+	}
+
+	@Override
 	public Optional<Status> sameText(UUID userId, UUID id, Source source, NotificationText text) {
 		return jdbc.sql("""
 				SELECT status FROM ingestion_events
