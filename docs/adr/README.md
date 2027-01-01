@@ -21,7 +21,7 @@ Cada ADR explica una decisión que cuesta revertir: el contexto, lo que se decid
 | [0015](0015-monitoreo-de-errores.md) | Monitoreo de errores con Sentry | Aceptado |
 | [0016](0016-indices-de-cards-y-transactions.md) | Índices de las tablas de `cards` y `transactions` | Aceptado |
 | [0017](0017-token-de-captura.md) | Token de captura | Aceptado |
-| [0018](0018-recepcion-de-notificaciones.md) | Recepción de notificaciones | Propuesto |
+| [0018](0018-recepcion-de-notificaciones.md) | Recepción de notificaciones | Aceptado |
 
 ## Cómo escribir uno
 

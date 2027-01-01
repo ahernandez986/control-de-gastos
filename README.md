@@ -11,7 +11,7 @@ Personal app that records credit card purchases from bank notifications and show
 
 ## Status
 
-**Phases 1 to 4 are complete: the foundation, the login, cards with manual transactions, and interest-free installments.** The app signs in with Google or with a demo full of invented data. It records purchases and refunds by hand, adds them up by statement period, and warns about the spending limit, the cutoff and the payment. A purchase can be spread over 3 to 24 months, and each period only counts its installment. Bank notifications come in phase 5. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
+**Phases 1 to 5 are complete: the foundation, the login, cards with manual transactions, interest-free installments, and automatic capture.** The app signs in with Google or with a demo full of invented data. It records purchases and refunds by hand, adds them up by statement period, and warns about the spending limit, the cutoff and the payment. A purchase can be spread over 3 to 24 months, and each period only counts its installment. iOS Shortcuts sends the notifications of Banamex and Banorte, and the app records the purchase with the category that the person chose for that merchant. Whatever it cannot record alone waits for the person. The [guide](docs/shortcut-setup.md) (Spanish) explains how to connect it. See the [phases](docs/PROYECTO.md#13-fases) (Spanish).
 
 The login is also a [template repository](https://github.com/ahernandez986/expo-spring-login-template), to start other apps with Expo and Spring Boot.
 

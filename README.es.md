@@ -11,7 +11,7 @@ App personal que registra las compras con tarjeta de crédito a partir de las no
 
 ## Estado
 
-**Las fases 1 a 4 están terminadas: la base del proyecto, el login, las tarjetas con movimientos a mano y los meses sin intereses.** La app entra con Google o con un demo lleno de datos inventados. Registra compras y devoluciones a mano, las suma por corte y avisa del límite de gasto, del corte y del pago. Una compra se puede poner de 3 a 24 meses, y cada corte solo cuenta su mensualidad. Las notificaciones del banco llegan en la Fase 5. Consulta las [fases](docs/PROYECTO.md#13-fases).
+**Las fases 1 a 5 están terminadas: la base del proyecto, el login, las tarjetas con movimientos a mano, los meses sin intereses y la captura automática.** La app entra con Google o con un demo lleno de datos inventados. Registra compras y devoluciones a mano, las suma por corte y avisa del límite de gasto, del corte y del pago. Una compra se puede poner de 3 a 24 meses, y cada corte solo cuenta su mensualidad. Atajos envía las notificaciones de Banamex y Banorte, y la app registra la compra con la categoría que la persona eligió para ese comercio. Lo que no puede registrar sola espera a la persona. La [guía](docs/shortcut-setup.md) explica cómo conectarlo. Consulta las [fases](docs/PROYECTO.md#13-fases).
 
 El login es también un [repositorio plantilla](https://github.com/ahernandez986/expo-spring-login-template), para empezar otras apps con Expo y Spring Boot.
 
