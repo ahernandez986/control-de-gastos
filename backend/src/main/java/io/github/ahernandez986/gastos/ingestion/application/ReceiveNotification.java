@@ -7,13 +7,16 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import io.github.ahernandez986.gastos.auth.CaptureTokens;
 import io.github.ahernandez986.gastos.auth.UnexpectedErrors;
 import io.github.ahernandez986.gastos.cards.NotificationCards;
 import io.github.ahernandez986.gastos.cards.NotificationCards.RegisteredCard;
 import io.github.ahernandez986.gastos.ingestion.domain.BanamexParser;
+import io.github.ahernandez986.gastos.ingestion.domain.BanorteParser;
 import io.github.ahernandez986.gastos.ingestion.domain.NotificationText;
 import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice;
 import io.github.ahernandez986.gastos.ingestion.domain.Reading;
@@ -21,6 +24,8 @@ import io.github.ahernandez986.gastos.ingestion.domain.Reason;
 import io.github.ahernandez986.gastos.ingestion.domain.Source;
 import io.github.ahernandez986.gastos.ingestion.domain.Status;
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases;
+import io.github.ahernandez986.gastos.transactions.CapturedPurchases.CancelledPurchase;
+import io.github.ahernandez986.gastos.transactions.CapturedPurchases.Cancellation;
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases.CapturedPurchase;
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases.Outcome;
 import org.slf4j.Logger;
@@ -58,6 +63,8 @@ public class ReceiveNotification {
 
 	private final BanamexParser banamex = new BanamexParser();
 
+	private final BanorteParser banorte = new BanorteParser();
+
 	ReceiveNotification(CaptureTokens tokens, IngestionStore notifications, NotificationCards cards,
 			CapturedPurchases purchases, TransactionOperations transaction, UnexpectedErrors errors, Clock clock) {
 		this.tokens = tokens;
@@ -72,7 +79,7 @@ public class ReceiveNotification {
 	/** Says nothing about the purchase, because whoever has the token cannot read anything. */
 	public enum Result {
 
-		/** Also if it had already been recorded. */
+		/** Also if it had already been recorded, and if it cancelled a purchase. */
 		RECORDED,
 
 		/** It waits for the person. */
@@ -138,6 +145,7 @@ public class ReceiveNotification {
 		}
 		Reading reading = switch (source) {
 			case BANAMEX_APP -> banamex.read(text);
+			case BANORTE_APP -> banorte.read(text);
 		};
 		return switch (reading) {
 			case Reading.NotOfCredit ignored -> {
@@ -148,12 +156,17 @@ public class ReceiveNotification {
 			case Reading.Unknown ignored -> leavePending(userId, id, Reason.UNKNOWN_TEXT, null);
 			case Reading.Purchase(PurchaseNotice notice) -> {
 				notifications.deleteUnreadCopies(userId, id, source, text);
-				Optional<Status> samePurchase = notifications.samePurchase(userId, id, source, notice);
+				// Without its moment, two equal ones can be two purchases.
+				Optional<Status> samePurchase = notice.operatedAt() == null ? Optional.empty()
+						: notifications.samePurchase(userId, id, source, notice);
 				if (samePurchase.isPresent()) {
 					notifications.delete(userId, id);
 					yield resultOf(samePurchase.get());
 				}
-				yield record(userId, id, notice);
+				yield switch (notice.type()) {
+					case PURCHASE -> record(userId, id, source, notice);
+					case CANCELLATION -> cancel(userId, id, source, notice);
+				};
 			}
 		};
 	}
@@ -166,13 +179,16 @@ public class ReceiveNotification {
 		};
 	}
 
-	private Result record(UUID userId, UUID id, PurchaseNotice notice) {
+	private Result record(UUID userId, UUID id, Source source, PurchaseNotice notice) {
 		if (notice.possibleWithdrawal()) {
 			return leavePending(userId, id, Reason.POSSIBLE_WITHDRAWAL, notice);
 		}
-		List<RegisteredCard> found = choose(cards.withBanamexEnding(userId, notice.ending()));
+		List<RegisteredCard> found = choose(cardsOf(userId, source, notice));
 		if (found.size() != 1) {
 			return leavePending(userId, id, found.isEmpty() ? Reason.UNKNOWN_CARD : Reason.SEVERAL_CARDS, notice);
+		}
+		if (notice.operatedAt() == null) {
+			return leavePending(userId, id, Reason.MISSING_TIME, notice);
 		}
 		RegisteredCard card = found.getFirst();
 		Outcome outcome = purchases.record(userId, id, new CapturedPurchase(card.accountId(), card.cardId(),
@@ -187,6 +203,33 @@ public class ReceiveNotification {
 		}
 		notifications.markRecorded(userId, id, notice, outcome.transactionId());
 		return Result.RECORDED;
+	}
+
+	/** With any card of that ending, also the ones that are no longer used: the purchase already has its own. */
+	private Result cancel(UUID userId, UUID id, Source source, PurchaseNotice notice) {
+		Set<UUID> found = cardsOf(userId, source, notice).stream().map(RegisteredCard::cardId).collect(Collectors.toSet());
+		if (found.isEmpty()) {
+			return leavePending(userId, id, Reason.UNKNOWN_CARD, notice);
+		}
+		Cancellation cancellation = purchases.cancel(userId,
+				new CancelledPurchase(found, notice.operatedAt().toLocalDate(), notice.amount(), notice.merchant(),
+						notifications.merchantsOf(userId, source, notice.amount())));
+		if (cancellation.obstacle() != null) {
+			return leavePending(userId, id, switch (cancellation.obstacle()) {
+				case NOT_FOUND -> Reason.PURCHASE_NOT_FOUND;
+				case SEVERAL -> Reason.SEVERAL_PURCHASES;
+				case WITH_REFUNDS -> Reason.PURCHASE_WITH_REFUNDS;
+			}, notice);
+		}
+		notifications.markRecorded(userId, id, notice, cancellation.transactionId());
+		return Result.RECORDED;
+	}
+
+	private List<RegisteredCard> cardsOf(UUID userId, Source source, PurchaseNotice notice) {
+		return switch (source) {
+			case BANAMEX_APP -> cards.withBanamexEnding(userId, notice.ending());
+			case BANORTE_APP -> cards.withBanorteEnding(userId, notice.ending());
+		};
 	}
 
 	/** An ending can return in another account. The card in use is the one that bought. */

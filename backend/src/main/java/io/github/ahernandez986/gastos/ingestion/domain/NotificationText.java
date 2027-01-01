@@ -2,7 +2,7 @@ package io.github.ahernandez986.gastos.ingestion.domain;
 
 import java.util.regex.Pattern;
 
-/** The message of a notification, as the phone sent it but without what the database cannot store. */
+/** The message of a notification, as the phone sent it but without the name of the person, nor what the database cannot store. */
 public record NotificationText(String value) {
 
 	public static final int MAX_LENGTH = 1000;
@@ -17,14 +17,14 @@ public record NotificationText(String value) {
 		.compile("\\$ {0,3}\\d|\\d[.,]\\d{2}(?!\\d)|\\d,\\d{3}(?!\\d)|\\d {0,3}(?:MXN|USD|EUR|M\\.? ?N\\b|pesos|d[oó]lares|euros)"
 				+ "|\\b(?:MXN|USD|EUR) {0,3}\\d", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
-	private static final Pattern MOMENT = Pattern.compile("\\d{2}/\\d{2}/\\d{2,4}\\s{1,3}\\d{2}:\\d{2}:\\d{2}");
+	private static final Pattern MOMENT = Pattern.compile("\\d{2}/(?:\\d{2}|\\p{L}{3})/\\d{2,4}\\s{1,3}(?:a las\\s{1,3})?\\d{2}:\\d{2}:\\d{2}");
 
 	/** @throws IllegalArgumentException without the text, which is personal */
 	public NotificationText {
 		if (value == null || value.length() > MAX_LENGTH) {
 			throw new IllegalArgumentException("Missing or too long");
 		}
-		value = NOT_STORABLE.matcher(value).replaceAll("").strip();
+		value = Greeting.remove(NOT_STORABLE.matcher(value).replaceAll("")).strip();
 	}
 
 	/** Without any, it is usually advertising or a security code. */

@@ -39,7 +39,7 @@ public class PendingNotifications {
 
 	/**
 	 * @param count all of them, also the ones that are not in the list
-	 * @param knownAmount what the ones with an amount add up to
+	 * @param knownAmount what the purchases with an amount add up to, without the cancellations
 	 * @param latest the newest first
 	 */
 	public record Pending(int count, int withoutAmount, BigDecimal knownAmount, List<PendingNotification> latest) {

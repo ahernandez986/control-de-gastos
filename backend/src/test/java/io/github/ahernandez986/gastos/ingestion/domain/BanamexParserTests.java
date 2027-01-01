@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 
+import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice.Type;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -29,7 +30,7 @@ class BanamexParserTests {
 	void thePurchasesOfTheSpecificationAreRead(String text, String ending, String merchant, BigDecimal amount,
 			LocalDateTime operatedAt, String authorization) {
 		assertThat(read(text)).isEqualTo(new Reading.Purchase(
-				new PurchaseNotice(ending, merchant, amount, operatedAt, authorization, false)));
+				new PurchaseNotice(Type.PURCHASE, ending, merchant, amount, operatedAt, authorization, false)));
 	}
 
 	@ParameterizedTest
@@ -41,10 +42,26 @@ class BanamexParserTests {
 		assertThat(read(text)).isEqualTo(new Reading.NotOfCredit());
 	}
 
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', textBlock = """
+			CLASICA BANAMEX 111 en TIENDA AZUL          | TIENDA AZUL
+			CLASICA BANAMEX ADICIONAL 111 en TIENDA AZUL | TIENDA AZUL
+			CLASICA BANAMEX111 en CAFE en el CENTRO Tep | CAFE en el CENTRO Tep
+			CLASICA BANAMEX 111 en CAJERO 12            | CAJERO 12
+			""")
+	void aCancellationIsRead(String middle, String merchant) {
+		assertThat(read("CANCELADA compra por $ 150.00 con su tarjeta " + middle + " el 05/01/2027 02:00:00 PM"))
+			.isEqualTo(new Reading.Purchase(new PurchaseNotice(Type.CANCELLATION, "111", merchant,
+					new BigDecimal("150.00"), LocalDateTime.parse("2027-01-05T14:00:00"), null, false)));
+	}
+
 	/** Only what is recognized with certainty is ignored or recorded. */
 	@ParameterizedTest
 	@ValueSource(strings = {
-			"CANCELADA compra por $ 150.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL el 05/01/2027 02:00:00 PM",
+			"CANCELADA compra por $ 150.00 con su tarjeta ORO BANAMEX 111 en TIENDA AZUL el 05/01/2027 02:00:00 PM",
+			"CANCELADA compra por $ 150.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL",
+			"CANCELADA compra por $ 0.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL el 05/01/2027 02:00:00 PM",
+			"CANCELADA compra por $ 150.00 con su tarjeta CLASICA BANAMEX 111 en TIENDA AZUL el 31/02/2027 02:00:00 PM",
 			"Compra RECHAZADA de $150.00", "Retiro/Compra Cheques M.N. 333 monto $500.00",
 			"Deposito de $500.00", "Promo: Retiro/Compra Cheques M.N. 333 monto $500.00 el 05/01/27 12:00:00 PM. Auto. 12345",
 			"Retiro/Compra TIENDA AZUL CIU - ORO BANAMEX 111 monto $ 150.00 el 05/01/27 01:10:20 PM. Auto. 012345" })
@@ -142,7 +159,8 @@ class BanamexParserTests {
 	@ParameterizedTest
 	@ValueSource(strings = { " ", "a ", "  -", "CLASICA BANAMEX 111 ", "$1,111", "Cheques " })
 	void noTextTakesLong(String repeated) {
-		for (String start : new String[] { "Retiro/Compra ", "Retiro/Compra a", "Deposito a", "" }) {
+		for (String start : new String[] { "Retiro/Compra ", "Retiro/Compra a", "Deposito a",
+				"CANCELADA compra por $1.00 con su tarjeta CLASICA BANAMEX 111 en a", "" }) {
 			String text = (start + repeated.repeat(1000)).substring(0, NotificationText.MAX_LENGTH);
 			assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
 				new NotificationText(text).hasAmount();

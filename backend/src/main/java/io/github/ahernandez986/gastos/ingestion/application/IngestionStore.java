@@ -1,6 +1,8 @@
 package io.github.ahernandez986.gastos.ingestion.application;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,9 +24,12 @@ public interface IngestionStore {
 
 	/**
 	 * Whether another notification of the user is the same purchase: bank, card, authorization, amount and
-	 * day. It says how that one is, or is empty if there is none.
+	 * day. Without an authorization, also its merchant and its second. It says how that one is, or is empty if there is none.
 	 */
 	Optional<Status> samePurchase(UUID userId, UUID id, Source source, PurchaseNotice notice);
+
+	/** How the bank wrote the merchant of each transaction that a purchase with that amount recorded. */
+	Map<UUID, String> merchantsOf(UUID userId, Source source, BigDecimal amount);
 
 	/** How another notification with exactly this text is, or empty if there is none that someone read or resolved. */
 	Optional<Status> sameText(UUID userId, UUID id, Source source, NotificationText text);

@@ -1,8 +1,12 @@
 package io.github.ahernandez986.gastos.transactions.application;
 
+import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import io.github.ahernandez986.gastos.transactions.CapturedPurchases;
+import io.github.ahernandez986.gastos.transactions.application.TransactionStore.Stored;
 import io.github.ahernandez986.gastos.transactions.domain.InvalidMovementException;
 import io.github.ahernandez986.gastos.transactions.domain.Kind;
 import io.github.ahernandez986.gastos.transactions.domain.Merchant;
@@ -14,10 +18,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 class PurchasesWithoutThePerson implements CapturedPurchases {
 
+	private static final int DAYS_TO_CANCEL = 30;
+
 	private final RecordTransaction recording;
 
-	PurchasesWithoutThePerson(RecordTransaction recording) {
+	private final TransactionStore transactions;
+
+	private final Clock clock;
+
+	PurchasesWithoutThePerson(RecordTransaction recording, TransactionStore transactions, Clock clock) {
 		this.recording = recording;
+		this.transactions = transactions;
+		this.clock = clock;
 	}
 
 	/** An exception that left this method would undo the transaction of the caller, so the expected ones do not. */
@@ -43,6 +55,34 @@ class PurchasesWithoutThePerson implements CapturedPurchases {
 				default -> throw ex;
 			});
 		}
+	}
+
+	/** Another version, so that whoever had it open does not change it without seeing this. */
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
+	public Cancellation cancel(UUID userId, CancelledPurchase cancelled) {
+		String merchant = Merchant.normalized(cancelled.merchant());
+		List<Stored> found = transactions
+			.purchasesOf(userId, cancelled.cardIds(), cancelled.amount(), cancelled.date().minusDays(DAYS_TO_CANCEL),
+					cancelled.date())
+			.stream()
+			.filter(purchase -> Stream
+				.of(purchase.movement().merchant().value(), cancelled.originalMerchants().get(purchase.id()))
+				.anyMatch(name -> name != null && Merchant.normalized(name).equals(merchant)))
+			.toList();
+		if (found.size() != 1) {
+			return new Cancellation(null, found.isEmpty() ? Obstacle.NOT_FOUND : Obstacle.SEVERAL);
+		}
+		Stored purchase = found.getFirst();
+		if (!transactions.refundsOf(userId, purchase.id()).isEmpty()) {
+			return new Cancellation(null, Obstacle.WITH_REFUNDS);
+		}
+		// In the period of its date: one that the person can no longer move must not block a cutoff.
+		transactions.update(userId,
+				new Stored(purchase.id(), purchase.version() + 1, purchase.kind(), purchase.movement(),
+						purchase.category(), null, purchase.installments(), purchase.createdAt(), true),
+				List.of(), clock.instant());
+		return new Cancellation(purchase.id(), null);
 	}
 
 	@Override

@@ -3,6 +3,7 @@ package io.github.ahernandez986.gastos;
 import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.net.http.HttpResponse;
 import java.util.List;
 import java.util.Map;
@@ -330,6 +331,16 @@ class IsolationTests {
 		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).isEmpty();
 		HttpResponse<String> own = app().post(LoginFlow.INGESTIONS,
 				IngestionTests.body(CAPTURED.replace("BANAMEX 111", "BANAMEX 222")), attacker.captureToken());
+		// The same card, amount, merchant and day as the purchase of the victim. With it, the reason would be its refund.
+		String cancelled = "CANCELADA compra por $ %s con su tarjeta CLASICA BANAMEX 111 en %s el %s 11:59:59 PM"
+			.formatted(jdbc.queryForObject("SELECT amount FROM transactions WHERE id = ?", BigDecimal.class, purchaseOf(victim)),
+					jdbc.queryForObject("SELECT merchant FROM transactions WHERE id = ?", String.class, purchaseOf(victim)),
+					IngestionTests.day(LoginFlow.today()));
+		jdbc.update("UPDATE cards SET ending = '111' WHERE user_id = ?", attacker.phone().user());
+		assertThat(app().post(LoginFlow.INGESTIONS, IngestionTests.body(cancelled), attacker.captureToken()).body())
+			.isEqualTo("{\"result\":\"PENDING\"}");
+		assertThat(jdbc.queryForList("SELECT reason FROM ingestion_events WHERE user_id = ? AND type = 'CANCELLATION'",
+				String.class, attacker.phone().user())).containsExactly("PURCHASE_NOT_FOUND");
 		assertThat(own.body()).isEqualTo("{\"result\":\"RECORDED\"}");
 		assertThat(rows("transactions", "user_id = ?", attacker.phone().user())).hasSize(1);
 	}

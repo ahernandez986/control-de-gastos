@@ -15,6 +15,7 @@ import io.github.ahernandez986.gastos.ingestion.application.PendingNotifications
 import io.github.ahernandez986.gastos.ingestion.application.PendingNotifications.Review;
 import io.github.ahernandez986.gastos.ingestion.application.PendingNotifications.Target;
 import io.github.ahernandez986.gastos.ingestion.domain.PendingNotification;
+import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice.Type;
 import io.github.ahernandez986.gastos.ingestion.domain.Reason;
 import io.github.ahernandez986.gastos.ingestion.domain.Source;
 import io.github.ahernandez986.gastos.transactions.CompletedMovements.CompletedMovement;
@@ -54,13 +55,21 @@ class PendingController {
 		this.notifications = notifications;
 	}
 
+	/** The type of movement that the contract proposes to complete it. */
+	enum CompletedAs {
+
+		PURCHASE, REFUND
+
+	}
+
 	/** The contract leaves out what has no value. */
 	@JsonInclude(JsonInclude.Include.NON_NULL)
-	record PendingItem(UUID id, Source source, Reason reason, String ending, String merchant, String amount,
+	record PendingItem(UUID id, Source source, CompletedAs type, Reason reason, String ending, String merchant, String amount,
 			Instant operatedAt, String text, Instant receivedAt) {
 
 		static PendingItem of(PendingNotification pending) {
-			return new PendingItem(pending.id(), pending.source(), pending.reason(), pending.ending(),
+			return new PendingItem(pending.id(), pending.source(),
+					pending.type() == Type.CANCELLATION ? CompletedAs.REFUND : CompletedAs.PURCHASE, pending.reason(), pending.ending(),
 					pending.merchant(), pending.amount() == null ? null : pending.amount().toPlainString(),
 					pending.operatedAt() == null ? null : pending.operatedAt().atZone(ZONE).toInstant(), pending.text(),
 					pending.receivedAt());

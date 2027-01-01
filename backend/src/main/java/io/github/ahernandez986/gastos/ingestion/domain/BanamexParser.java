@@ -9,31 +9,35 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.ahernandez986.gastos.ingestion.domain.PurchaseNotice.Type;
+
 /** Reads the notifications of Banamex, whose format is in docs/PROYECTO.md, section 5. */
 public final class BanamexParser {
-
-	private static final String AMOUNT = "\\$ ?(?<amount>\\d{1,3}(?:,\\d{3}){0,3}\\.\\d{2}|\\d{1,10}\\.\\d{2})";
 
 	private static final String MOMENT = " +el +(?<date>\\d{2}/\\d{2}/)(?<year>\\d{4}|\\d{2}) +(?<time>\\d{2}:\\d{2}:\\d{2} +[AP]M)";
 
 	private static final String LAST_PART = "\\. +Auto\\. +(?<number>\\d{1,20})\\.?";
 
 	/** The only product seen so far. A text with another one stays unknown. */
+	private static final String CARD = "CLASICA BANAMEX(?: +ADICIONAL)? *(?<ending>\\d{3})";
+
 	private static final Pattern PURCHASE = Pattern
-		.compile("Retiro/Compra +(?<merchant>\\S.*?)(?: +-)? +CLASICA BANAMEX(?: +ADICIONAL)? *(?<ending>\\d{3}) +monto +"
-				+ AMOUNT + MOMENT + LAST_PART);
+		.compile("Retiro/Compra +(?<merchant>\\S.*?)(?: +-)? +" + CARD + " +monto +" + NoticeAmount.PATTERN
+				+ MOMENT + LAST_PART);
+
+	/** Without an authorization, and it can leave out that the card is an additional one. */
+	private static final Pattern CANCELLATION = Pattern.compile("CANCELADA compra por +" + NoticeAmount.PATTERN
+			+ " +con su tarjeta +" + CARD + " +en +(?<merchant>\\S.*?)" + MOMENT + "\\.?");
 
 	private static final Pattern CHECKING_ACCOUNT = Pattern
-		.compile("Retiro/Compra +Cheques +M\\.N\\. *\\d{3,4} +monto +" + AMOUNT + MOMENT + LAST_PART);
+		.compile("Retiro/Compra +Cheques +M\\.N\\. *\\d{3,4} +monto +" + NoticeAmount.PATTERN + MOMENT + LAST_PART);
 
-	private static final Pattern DEPOSIT = Pattern.compile("Dep[oó]sito +\\S.*? +monto +" + AMOUNT + MOMENT + ".*");
+	private static final Pattern DEPOSIT = Pattern.compile("Dep[oó]sito +\\S.*? +monto +" + NoticeAmount.PATTERN + MOMENT + ".*");
 
 	private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}]");
 
 	private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu hh:mm:ss a", Locale.ENGLISH)
 		.withResolverStyle(ResolverStyle.STRICT);
-
-	private static final BigDecimal MAX_AMOUNT = new BigDecimal("9999999.99");
 
 	public Reading read(NotificationText text) {
 		String line = text.value().replaceAll("[\\h\\v]", " ");
@@ -41,19 +45,22 @@ public final class BanamexParser {
 			return new Reading.NotOfCredit();
 		}
 		Matcher purchase = PURCHASE.matcher(line);
-		return purchase.matches() ? purchase(purchase) : new Reading.Unknown();
+		if (purchase.matches()) {
+			return read(Type.PURCHASE, purchase, purchase.group("number"));
+		}
+		Matcher cancellation = CANCELLATION.matcher(line);
+		return cancellation.matches() ? read(Type.CANCELLATION, cancellation, null) : new Reading.Unknown();
 	}
 
-	private static Reading purchase(Matcher found) {
-		BigDecimal amount = new BigDecimal(found.group("amount").replace(",", ""));
+	private static Reading read(Type type, Matcher found, String number) {
+		BigDecimal amount = NoticeAmount.read(found.group("amount"));
 		LocalDateTime operatedAt = moment(found);
 		String merchant = found.group("merchant");
-		if (operatedAt == null || amount.signum() == 0 || amount.compareTo(MAX_AMOUNT) > 0
-				|| !NAME.matcher(merchant).find()) {
+		if (operatedAt == null || amount == null || !NAME.matcher(merchant).find()) {
 			return new Reading.Unknown();
 		}
-		return new Reading.Purchase(new PurchaseNotice(found.group("ending"), BanamexMerchant.clean(merchant), amount,
-				operatedAt, found.group("number"), BanamexMerchant.looksLikeCash(merchant)));
+		return new Reading.Purchase(new PurchaseNotice(type, found.group("ending"), BanamexMerchant.clean(merchant),
+				amount, operatedAt, number, type == Type.PURCHASE && BanamexMerchant.looksLikeCash(merchant)));
 	}
 
 	/** Null if that moment does not exist. */

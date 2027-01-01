@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
@@ -34,9 +35,9 @@ class JdbcTransactionStore implements TransactionStore {
 
 	private static final String INSERT = """
 			INSERT INTO transactions (id, user_id, request_id, type, purchase_id, account_id, card_id, amount, merchant,
-			                          date, category, installments, created_at)
+			                          date, category, installments, created_at, status)
 			VALUES (:id, :userId, :requestId, :type, :purchaseId, :accountId, :cardId, :amount, :merchant, :date, :category,
-			        :installments, :now)
+			        :installments, :now, :status)
 			""";
 
 	private final JdbcClient jdbc;
@@ -89,6 +90,23 @@ class JdbcTransactionStore implements TransactionStore {
 	}
 
 	@Override
+	public List<Stored> purchasesOf(UUID userId, Set<UUID> cardIds, BigDecimal amount, LocalDate first,
+			LocalDate last) {
+		return jdbc.sql("""
+				SELECT t.*, t.category AS purchase_category FROM transactions t
+				WHERE t.user_id = :userId AND t.card_id IN (:cardIds) AND t.amount = :amount
+				  AND t.date BETWEEN :first AND :last AND t.type = 'PURCHASE' AND t.status = 'CONFIRMED'
+				""")
+			.param("userId", userId)
+			.param("cardIds", cardIds)
+			.param("amount", amount)
+			.param("first", first)
+			.param("last", last)
+			.query((row, index) -> stored(row))
+			.list();
+	}
+
+	@Override
 	public List<PastChange> changesOf(UUID userId, UUID id) {
 		return jdbc.sql("""
 				SELECT field, old_value, new_value, changed_at FROM transaction_changes
@@ -107,7 +125,7 @@ class JdbcTransactionStore implements TransactionStore {
 		return in(days, filter, """
 				SELECT coalesce(sum(amount), 0) AS spent, count(*) FILTER (WHERE matches) AS matching_count,
 				       coalesce(sum(amount) FILTER (WHERE matches), 0) AS matching
-				FROM (SELECT CASE WHEN coalesce(t.installments, p.installments) IS NOT NULL THEN 0
+				FROM (SELECT CASE WHEN t.status = 'CANCELLED' OR coalesce(t.installments, p.installments) IS NOT NULL THEN 0
 				                  WHEN t.type = 'REFUND' THEN -t.amount ELSE t.amount END AS amount,
 				             (CAST(:cardId AS UUID) IS NULL OR t.card_id IS NOT DISTINCT FROM CAST(:cardId AS UUID))
 				             AND (CAST(:category AS TEXT) IS NULL
@@ -168,7 +186,7 @@ class JdbcTransactionStore implements TransactionStore {
 				     OR (t.moved_to_period IS NULL AND t.date BETWEEN d.first_day AND d.last_day)
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
 				WHERE t.user_id = :userId AND t.account_id = :accountId
-				  AND t.installments IS NULL AND p.installments IS NULL
+				  AND t.installments IS NULL AND p.installments IS NULL AND t.status = 'CONFIRMED'
 				GROUP BY d.period, t.card_id, counted_category
 				""")
 			.param("userId", userId)
@@ -188,7 +206,7 @@ class JdbcTransactionStore implements TransactionStore {
 				SELECT t.*, p.category AS purchase_category FROM transactions t
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
 				WHERE t.user_id = :userId AND t.account_id IN (:accounts)
-				  AND (t.installments IS NOT NULL OR p.installments IS NOT NULL)
+				  AND (t.installments IS NOT NULL OR p.installments IS NOT NULL) AND t.status = 'CONFIRMED'
 				""")
 			.param("userId", userId)
 			.param("accounts", accountIds)
@@ -204,7 +222,7 @@ class JdbcTransactionStore implements TransactionStore {
 				FROM transactions t
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
 				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.moved_to_period IS NULL
-				  AND t.date BETWEEN :from AND :last
+				  AND t.date BETWEEN :from AND :last AND t.status = 'CONFIRMED'
 				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
 				LIMIT :limit
 				""")
@@ -235,6 +253,7 @@ class JdbcTransactionStore implements TransactionStore {
 				  ON t.date BETWEEN d.first_day AND d.last_day
 				LEFT JOIN transactions p ON p.id = t.purchase_id AND p.user_id = t.user_id
 				WHERE t.user_id = :userId AND t.account_id = :accountId AND t.moved_to_period IS NULL
+				  AND t.status = 'CONFIRMED'
 				ORDER BY t.date DESC, t.created_at DESC, t.id DESC
 				LIMIT :limit
 				""")
@@ -344,7 +363,8 @@ class JdbcTransactionStore implements TransactionStore {
 			.addValue("date", movement.date())
 			.addValue("category", movement.category() == null ? null : movement.category().name())
 			.addValue("installments", transaction.installments())
-			.addValue("now", transaction.createdAt().atOffset(ZoneOffset.UTC));
+			.addValue("now", transaction.createdAt().atOffset(ZoneOffset.UTC))
+			.addValue("status", status(transaction));
 	}
 
 	@Override
@@ -354,7 +374,7 @@ class JdbcTransactionStore implements TransactionStore {
 				UPDATE transactions
 				SET version = :version, account_id = :accountId, card_id = :cardId, amount = :amount,
 				    merchant = :merchant, date = :date, category = :category, moved_to_period = :movedToPeriod,
-				    installments = :installments
+				    installments = :installments, status = :status
 				WHERE id = :id AND user_id = :userId
 				""")
 			.param("id", transaction.id())
@@ -368,6 +388,7 @@ class JdbcTransactionStore implements TransactionStore {
 			.param("category", movement.category() == null ? null : movement.category().name())
 			.param("movedToPeriod", transaction.movedToPeriod())
 			.param("installments", transaction.installments())
+			.param("status", status(transaction))
 			.update();
 		for (FieldChange change : changes) {
 			jdbc.sql("""
@@ -410,7 +431,11 @@ class JdbcTransactionStore implements TransactionStore {
 						row.getObject("date", LocalDate.class), category),
 				kind.linked() ? category(row.getString("purchase_category")) : category,
 				row.getObject("moved_to_period", Integer.class), row.getObject("installments", Integer.class),
-				instant(row, "created_at"));
+				instant(row, "created_at"), row.getString("status").equals("CANCELLED"));
+	}
+
+	private static String status(Stored transaction) {
+		return transaction.cancelled() ? "CANCELLED" : "CONFIRMED";
 	}
 
 	/** ARRAY[...] does not accept an empty list. */

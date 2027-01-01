@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import io.github.ahernandez986.gastos.cards.AccountCutoffs.MovedDays;
@@ -22,9 +23,10 @@ public interface TransactionStore {
 	 * @param category the one that it counts in: a refund with a purchase uses the one of that purchase
 	 * @param movedToPeriod where the person put it, or null if it counts in the period of its date
 	 * @param installments the months of a purchase, or null if it is a single payment
+	 * @param cancelled whether the bank cancelled it, so it is in no total
 	 */
 	record Stored(UUID id, int version, Kind kind, Movement movement, Category category, Integer movedToPeriod,
-			Integer installments, Instant createdAt) {
+			Integer installments, Instant createdAt, boolean cancelled) {
 
 		/** Records print their fields, and these are personal data. */
 		@Override
@@ -55,6 +57,7 @@ public interface TransactionStore {
 
 	/**
 	 * Without the amounts of the purchases in installments and their refunds, which {@link PlannedPurchase} adds.
+	 * A cancelled one counts, because it is in the list, but it adds nothing.
 	 * @param spent in that period, whatever the filter. Negative if the refunds exceed the purchases
 	 * @param count of the ones that match it
 	 * @param matching what those add up to
@@ -102,6 +105,9 @@ public interface TransactionStore {
 	/** The refunds of a purchase, the newest first. */
 	List<Stored> refundsOf(UUID userId, UUID purchaseId);
 
+	/** The ones that are not cancelled, with any of those cards and exactly that amount. Both days are included. */
+	List<Stored> purchasesOf(UUID userId, Set<UUID> cardIds, BigDecimal amount, LocalDate first, LocalDate last);
+
 	/** The newest first. */
 	List<PastChange> changesOf(UUID userId, UUID id);
 
@@ -116,13 +122,13 @@ public interface TransactionStore {
 	/** The sums of each card and category in several periods of an account, with the same rule as {@link #totals}. */
 	List<PeriodPart> parts(UUID userId, UUID accountId, List<Days> periods);
 
-	/** The purchases in installments of those accounts and their refunds, of any period and in any order. */
+	/** The purchases in installments of those accounts and their refunds, without the cancelled ones, of any period and in any order. */
 	List<Stored> planned(UUID userId, List<UUID> accountIds);
 
-	/** The ones dated in the period from that day on, without the ones moved by hand. */
+	/** The ones dated in the period from that day on, without the cancelled ones and the ones moved by hand. */
 	Listing datedFrom(Days days, LocalDate from, int limit);
 
-	/** The ones of an account in those days, without the ones moved by hand, which stay where they are. */
+	/** The ones of an account in those days, without the ones moved by hand, which stay where they are, and the cancelled ones. */
 	Relocations relocated(UUID userId, UUID accountId, List<MovedDays> days, int limit);
 
 	/** The ones of an account that the person moved to any of those periods, or from any of those days, the newest first. */

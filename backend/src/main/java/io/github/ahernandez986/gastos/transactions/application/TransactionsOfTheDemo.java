@@ -36,14 +36,14 @@ class TransactionsOfTheDemo implements SampleTransactions {
 			Movement bought = new Movement(sample.accountId(), sample.cardId(), sample.amount(),
 					new Merchant(sample.merchant()), sample.date(), category);
 			Stored purchase = new Stored(UUID.randomUUID(), 1, new Kind(Kind.Type.PURCHASE, null), bought, category, null,
-					sample.installments(), recordedAt);
+					sample.installments(), recordedAt, false);
 			stored.add(purchase);
 			if (sample.refund() != null) {
 				Movement refund = new Movement(sample.accountId(), sample.cardId(), sample.refund().amount(),
 						bought.merchant(), sample.refund().date(), null);
 				RefundRules.check(bought, List.of(refund));
 				stored.add(new Stored(UUID.randomUUID(), 1, new Kind(Kind.Type.REFUND, purchase.id()), refund, category,
-						null, null, recordedAt));
+						null, null, recordedAt, false));
 			}
 		}
 		transactions.addAll(userId, stored);

@@ -29,4 +29,13 @@ class CardsByEnding implements NotificationCards {
 			.toList();
 	}
 
+	@Override
+	public List<RegisteredCard> withBanorteEnding(UUID userId, String ending) {
+		return accounts.findAll(userId)
+			.stream()
+			.filter(account -> account.bank() == Bank.BANORTE && account.notificationEnding().equals(ending))
+			.map(account -> new RegisteredCard(account.id(), null, true, account.archived()))
+			.toList();
+	}
+
 }
